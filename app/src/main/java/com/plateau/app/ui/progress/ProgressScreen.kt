@@ -56,11 +56,20 @@ import com.plateau.app.ui.theme.Spacing
 
 @Composable
 fun ProgressScreen(
-    viewModel: ProgressViewModel
+    viewModel: ProgressViewModel,
+    onOpenProfile: () -> Unit = {},
+    top: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+            ) {
+                androidx.compose.material3.TextButton(onClick = onOpenProfile) { Text("Profilo") }
+            }
+            top()
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 ProgressContent(state = state, onExerciseSelected = viewModel::onExerciseSelected)
             }

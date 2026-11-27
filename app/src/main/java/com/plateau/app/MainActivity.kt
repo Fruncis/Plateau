@@ -47,6 +47,9 @@ import com.plateau.app.ui.plans.PlansActions
 import com.plateau.app.ui.plans.PlansScreen
 import com.plateau.app.ui.plans.PlansViewModel
 import com.plateau.app.ui.progress.ProgressScreen
+import com.plateau.app.ui.profile.ProfileGateViewModel
+import com.plateau.app.ui.profile.ProfileSetupScreen
+import com.plateau.app.ui.profile.ProfileSetupViewModel
 import com.plateau.app.ui.progress.ProgressViewModel
 import com.plateau.app.ui.session.SessionScreen
 import com.plateau.app.ui.session.SessionViewModel
@@ -100,6 +103,17 @@ fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) 
         }
     }
 
+    // Primo avvio senza profilo: si apre il setup (Fase 2, Task 9).
+    val gate: ProfileGateViewModel = hiltViewModel()
+    val hasProfile by gate.hasProfile.collectAsStateWithLifecycle()
+    LaunchedEffect(hasProfile) {
+        if (hasProfile == false && navController.currentDestination?.route != Destination.Profile.route) {
+            navController.navigate(Destination.Profile.route) {
+                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+            }
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val selectedTab = Destination.tabFor(backStackEntry?.destination?.route)
     val navigateToTab: (Destination) -> Unit = { dest ->
@@ -141,7 +155,15 @@ fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) 
                 DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>())
             }
             composable(Destination.Progress.route) {
-                ProgressScreen(viewModel = hiltViewModel<ProgressViewModel>())
+                ProgressScreen(
+                    viewModel = hiltViewModel<ProgressViewModel>(),
+                    onOpenProfile = { navController.navigate(Destination.Profile.route) }
+                )
+            }
+            composable(Destination.Profile.route) {
+                ProfileSetupScreen(viewModel = hiltViewModel<ProfileSetupViewModel>(), onDone = {
+                    if (!navController.popBackStack()) navController.navigate(Destination.Home.route)
+                })
             }
             composable(Destination.Photo.route) {
                 PhotoScreen(viewModel = hiltViewModel<PhotoViewModel>())

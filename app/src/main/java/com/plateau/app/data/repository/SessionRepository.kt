@@ -42,6 +42,9 @@ class SessionRepository @Inject constructor(
 
     fun observeSession(sessionId: String): Flow<WorkoutSession?> = sessionDao.observeById(sessionId)
 
+    fun observeSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<WorkoutSession>> =
+        sessionDao.getByDateRange(startMillis, endMillis)
+
     suspend fun logSet(setLog: SetLog) = setLogDao.insertAll(listOf(setLog))
 
     fun getSetsForSession(sessionId: String): Flow<List<SetLog>> = setLogDao.getBySessionId(sessionId)

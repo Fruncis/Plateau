@@ -1,157 +1,144 @@
 package com.plateau.app.ui.plans
 
-import com.plateau.app.ui.theme.PlateauTheme
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.plateau.app.ui.components.MuscleChip
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.plateau.app.data.local.entity.Plan
+import com.plateau.app.domain.model.PlanDetail
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.navigation.Destination
+import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Spacing
-import com.plateau.app.ui.theme.Size
+
+/** Azioni secondarie della schermata Schede che portano ad altri flussi (import, generatore). */
+data class PlansActions(
+    val onNewPlan: () -> Unit = {},
+    val onImport: (() -> Unit)? = null,
+    val onGenerate: (() -> Unit)? = null
+)
 
 @Composable
-fun PlansScreen(
-    viewModel: PlansViewModel
+fun PlansScreen(viewModel: PlansViewModel, actions: PlansActions, header: @Composable () -> Unit = {}) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    PlansContent(state, actions, viewModel::activate, viewModel::delete, header)
+}
+
+@Composable
+internal fun PlansContent(
+    state: PlansUiState,
+    actions: PlansActions,
+    onActivate: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    header: @Composable () -> Unit = {}
 ) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
-            // Main content
-            androidx.compose.foundation.layout.Box(modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(Spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Le mie schede", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-                        PlateauButton("Nuova scheda", onClick = {})
-                    }
-
-                    // Active plan card
-                    ActivePlanCard()
-
-                    // Archived plans placeholder
-                    ArchivedPlansSection()
+            Text("Schede", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            // Azione primaria: l'import se disponibile (Fase 2), altrimenti la nuova scheda manuale.
+            val primaryImport = actions.onImport
+            if (primaryImport != null) {
+                PlateauButton("Importa scheda", onClick = primaryImport, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    OutlinedButton(onClick = actions.onNewPlan) { Text("Nuova scheda") }
+                    actions.onGenerate?.let { OutlinedButton(onClick = it) { Text("Genera scheda") } }
                 }
+            } else {
+                PlateauButton("Nuova scheda", onClick = actions.onNewPlan, modifier = Modifier.fillMaxWidth())
+                actions.onGenerate?.let { OutlinedButton(onClick = it) { Text("Genera scheda") } }
+            }
+            header()
+            ActivePlanCard(state.active)
+            if (state.drafts.isNotEmpty()) {
+                SectionTitle("Bozze")
+                state.drafts.forEach { PlanRow(it, "Attiva", onActivate, onDelete) }
+            }
+            SectionTitle("Archivio")
+            if (state.archived.isEmpty()) {
+                Text("Nessuna scheda archiviata", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            state.archived.forEach { PlanRow(it, "Attiva", onActivate, onDelete) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) =
+    Text(text, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+
+@Composable
+private fun ActivePlanCard(active: PlanDetail?) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("Scheda attiva", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (active == null) {
+                Text("Nessuna scheda attiva", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                return@Column
+            }
+            Text(active.plan.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            active.days.forEach { day ->
+                Text(
+                    "${weekdayName(day.day.weekday)} · ${day.day.label}: " + day.exercises.joinToString { it.exercise.name },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ActivePlanCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Scheda attiva", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("PPL 6 giorni", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                }
-                MuscleChip("Attiva", emphasized = true)
+private fun PlanRow(plan: Plan, activateLabel: String, onActivate: (String) -> Unit, onDelete: (String) -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(plan.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(originLabel(plan.origin), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            // Day preview
-            PlanDayRow("Push A", "Petto, Spalle, Tricipiti", true)
-            PlanDayRow("Pull A", "Dorso, Bicipiti, Rear delts", false)
-            PlanDayRow("Legs A", "Quad, Femorali, Glutei, Polpacci", false)
-            PlanDayRow("Push B", "Petto, Spalle, Tricipiti", false)
-            PlanDayRow("Pull B", "Dorso, Bicipiti, Rear delts", false)
-            PlanDayRow("Legs B", "Quad, Femorali, Glutei, Polpacci", false)
-            PlanDayRow("Riposo", "", false)
-
-            PlateauButton("Vai all'allenamento di oggi", onClick = {}, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { onActivate(plan.id) }) { Text(activateLabel) }
+            TextButton(onClick = { onDelete(plan.id) }) { Text("Elimina") }
         }
     }
 }
 
+internal fun weekdayName(weekday: Int?): String = when (weekday) {
+    1 -> "Lunedì"; 2 -> "Martedì"; 3 -> "Mercoledì"; 4 -> "Giovedì"
+    5 -> "Venerdì"; 6 -> "Sabato"; 7 -> "Domenica"; else -> "Non assegnato"
+}
+
+private fun originLabel(origin: String) = when (origin) {
+    "imported" -> "Importata"
+    "generated" -> "Generata"
+    "rotated" -> "Rotazione"
+    else -> "Manuale"
+}
+
+private val PreviewState = PlansUiState(
+    archived = listOf(Plan("a", "Forza 2025", 2, "BULK", 0, "archived", "manual", null, 0, 0)),
+    isLoading = false
+)
+
+@Preview(name = "Schede scuro")
 @Composable
-private fun PlanDayRow(label: String, muscles: String, isToday: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = Spacing.md),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            if (muscles.isNotBlank()) {
-                Text(muscles, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (isToday) {
-            Text("OGGI", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
+private fun PlansDark() = PlateauTheme(darkTheme = true) { PlansContent(PreviewState, PlansActions(), {}, {}) }
 
+@Preview(name = "Schede chiaro")
 @Composable
-private fun ArchivedPlansSection() {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Text("Archivio", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        ArchivedPlanCard("Upper/Lower 4 giorni", "Gen–Mar 2026", "Completata")
-        ArchivedPlanCard("Full Body 3 giorni", "Ott–Dic 2025", "Completata")
-    }
-}
-
-@Composable
-private fun ArchivedPlanCard(name: String, period: String, status: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg)
-                .height(56.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(period, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(status, style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.progressText)
-        }
-    }
-}
+private fun PlansLight() = PlateauTheme(darkTheme = false) { PlansContent(PreviewState, PlansActions(), {}, {}) }

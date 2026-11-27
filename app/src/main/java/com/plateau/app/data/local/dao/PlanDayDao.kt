@@ -15,6 +15,9 @@ interface PlanDayDao {
     @Query("SELECT * FROM plan_days WHERE planId = :planId ORDER BY \"order\"")
     fun getByPlanId(planId: String): Flow<List<PlanDay>>
 
+    @Query("SELECT * FROM plan_days WHERE planId = :planId ORDER BY \"order\"")
+    suspend fun getByPlanIdOnce(planId: String): List<PlanDay>
+
     @Query("SELECT * FROM plan_days WHERE id = :id")
     suspend fun getById(id: String): PlanDay?
 

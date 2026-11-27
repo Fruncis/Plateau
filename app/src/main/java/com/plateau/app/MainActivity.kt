@@ -33,6 +33,9 @@ import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.home.HomeViewModel
 import com.plateau.app.ui.session.SessionViewModel
 import com.plateau.app.ui.plans.PlansViewModel
+import com.plateau.app.ui.plans.PlansActions
+import com.plateau.app.ui.plans.PlanEditorScreen
+import com.plateau.app.ui.plans.PlanEditorViewModel
 import com.plateau.app.ui.discover.DiscoverViewModel
 import com.plateau.app.ui.progress.ProgressViewModel
 import com.plateau.app.ui.photo.PhotoViewModel
@@ -125,7 +128,13 @@ fun AppNavHost(sharedText: LimitedSharedText? = null, onSharedTextHandled: () ->
                 SessionScreen(viewModel = hiltViewModel<SessionViewModel>(), onExit = { navController.popBackStack() })
             }
             composable(Destination.Plans.route) {
-                PlansScreen(viewModel = hiltViewModel<PlansViewModel>())
+                PlansScreen(
+                    viewModel = hiltViewModel<PlansViewModel>(),
+                    actions = PlansActions(onNewPlan = { navController.navigate(Destination.PlanEditor.route) })
+                )
+            }
+            composable(Destination.PlanEditor.route) {
+                PlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
             }
             composable(Destination.Discover.route) {
                 DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>())

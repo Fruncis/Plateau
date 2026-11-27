@@ -37,6 +37,15 @@ interface PlanExerciseDao {
     @Query("SELECT * FROM plan_exercises WHERE id = :id")
     suspend fun getById(id: String): PlanExercise?
 
+    @Query("DELETE FROM plan_exercises WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE plan_exercises SET \"order\" = :order WHERE id = :id")
+    suspend fun updateOrder(id: String, order: Int)
+
+    @Query("UPDATE plan_exercises SET sets = :sets, repsMin = :repsMin, repsMax = :repsMax, restSec = :restSec WHERE id = :id")
+    suspend fun updatePrescription(id: String, sets: Int, repsMin: Int, repsMax: Int, restSec: Int)
+
     @Query("DELETE FROM plan_exercises WHERE planDayId = :planDayId")
     suspend fun deleteByPlanDayId(planDayId: String)
 }

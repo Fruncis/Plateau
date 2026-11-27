@@ -13,6 +13,7 @@ object DaySegmenter {
         "sabato" to 6, "sab" to 6, "saturday" to 6, "sat" to 6,
         "domenica" to 7, "dom" to 7, "sunday" to 7, "sun" to 7
     )
+    private val connectors = setOf("e", "ed", "and", "o")
     private val prescription = Regex("\\d\\s*x\\s*\\d")
     private val dayPattern = Regex("^(?:giorno|day|allenamento|workout|seduta|sessione|session)\\s+[a-z0-9]{1,3}(?:\\s|$)")
 
@@ -52,10 +53,13 @@ object DaySegmenter {
         }
         // Riga normale che inizia con "Giorno A", "Day 1"... e non contiene una prescrizione (3x8).
         if (dayPattern.containsMatchIn(normalized) && !prescription.containsMatchIn(normalized)) return emptyList()
-        // Riga normale: un weekday come prima parola seguito da ':' o '-' ("Lunedì: petto", "Lun/Gio - Push").
-        if (weekdayTokens[tokens.first()] == null) return null
-        val afterFirstWord = line.text.trimStart().dropWhile { it.isLetter() }.trimStart()
-        val separatorFollows = afterFirstWord.startsWith(":") || afterFirstWord.startsWith("-") || afterFirstWord.startsWith("/")
-        return if (separatorFollows) weekdays else null
+        // Riga normale: solo giorni (e congiunzioni) prima di ':' o ' - ' ("Lunedì: petto", "Mar e Ven: lower", "Lun/Gio - Push").
+        val head = line.text.split(':', limit = 2).takeIf { it.size == 2 }?.first()
+            ?: line.text.split(" - ", limit = 2).takeIf { it.size == 2 }?.first()
+            ?: return null
+        val headTokens = ExerciseMatcher.normalize(head).split(' ').filter { it.isNotEmpty() }
+        val headDays = headTokens.mapNotNull { weekdayTokens[it] }
+        val onlyDays = headTokens.isNotEmpty() && headTokens.all { it in weekdayTokens || it in connectors }
+        return if (onlyDays && headDays.isNotEmpty()) headDays.distinct() else null
     }
 }

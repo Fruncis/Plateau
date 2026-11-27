@@ -21,7 +21,7 @@ object MatcherThresholds {
     const val TOKEN_RULE_CONFIDENCE = 0.8
     const val MAX_SUGGESTIONS = 3
     /** Oltre questa lunghezza l'input non è un nome di esercizio: si confronta solo il prefisso. */
-    const val MAX_COMPARED_LENGTH = 120
+    const val MAX_COMPARED_LENGTH = 60
 }
 
 /** Associa un nome scritto dall'utente a un esercizio del catalogo (nome o alias, IT/EN). */
@@ -44,11 +44,18 @@ object ExerciseMatcher {
         return (listOf(exercise.name) + aliases).map(::normalize).filter { it.isNotEmpty() }.distinct()
     }
 
-    fun match(input: String, catalog: List<Exercise>): MatchResult {
+    /** Catalogo con nomi e alias già normalizzati: da riusare quando si associano molte righe. */
+    class CatalogIndex internal constructor(internal val entries: List<Pair<Exercise, List<String>>>)
+
+    fun index(catalog: List<Exercise>): CatalogIndex = CatalogIndex(catalog.map { it to names(it) })
+
+    fun match(input: String, catalog: List<Exercise>): MatchResult = match(input, index(catalog))
+
+    fun match(input: String, index: CatalogIndex): MatchResult {
         val normalized = normalize(input.take(MatcherThresholds.MAX_COMPARED_LENGTH * 4))
             .take(MatcherThresholds.MAX_COMPARED_LENGTH).trim()
         if (normalized.isEmpty()) return MatchResult.None(emptyList())
-        val indexed = catalog.map { it to names(it) }
+        val indexed = index.entries
 
         indexed.firstOrNull { (_, names) -> normalized in names }?.let { return MatchResult.Exact(it.first) }
 

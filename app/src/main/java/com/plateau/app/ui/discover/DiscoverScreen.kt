@@ -1,207 +1,220 @@
 package com.plateau.app.ui.discover
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.MuscleGroup
-import com.plateau.app.data.repository.MuscleGroupGap
+import com.plateau.app.domain.service.RecommendationReason
 import com.plateau.app.ui.components.MuscleChip
-import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.theme.PlateauTheme
-import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 
 @Composable
-fun DiscoverScreen(
-    viewModel: DiscoverViewModel
-) {
-    val state by viewModel.uiState.collectAsState()
-    val muscles by viewModel.muscleGroups.collectAsState(initial = emptyList())
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        DiscoverContent(
-            state = state,
-            muscles = muscles,
-            equipmentOptions = viewModel.equipmentOptions,
+fun DiscoverScreen(viewModel: DiscoverViewModel, onCreatePlan: () -> Unit = {}) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf<Exercise?>(null) }
+    DiscoverContent(
+        state = state,
+        equipmentOptions = viewModel.equipmentOptions,
+        actions = DiscoverActions(
             onSearch = viewModel::onSearchChanged,
             onMuscle = viewModel::onMuscleSelected,
             onEquipment = viewModel::onEquipmentSelected,
             onDifficulty = viewModel::onDifficultySelected,
             onMovement = viewModel::onMovementPatternSelected,
             onClear = viewModel::clearFilters,
-            modifier = Modifier.weight(1f)
+            onAdd = { ex -> if (viewModel.onAddRequested()) adding = ex }
+        )
+    )
+    adding?.let { ex ->
+        AddToPlanSheet(
+            exercise = ex,
+            days = state.planDays,
+            defaults = DiscoverViewModel.addToPlanDefaults(ex),
+            onDismiss = { adding = null },
+            onConfirm = { dayId, sets, min, max, rest ->
+                viewModel.onAddToPlan(ex.id, dayId, sets, min, max, rest); adding = null
+            }
+        )
+    }
+    if (state.showCreatePlanPrompt) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPrompt,
+            title = { Text("Nessuna scheda attiva") },
+            text = { Text("Crea o importa una scheda per aggiungere esercizi.") },
+            confirmButton = { TextButton(onClick = { viewModel.dismissPrompt(); onCreatePlan() }) { Text("Vai alle schede") } },
+            dismissButton = { TextButton(onClick = viewModel::dismissPrompt) { Text("Chiudi") } }
         )
     }
 }
 
+internal data class DiscoverActions(
+    val onSearch: (String) -> Unit = {},
+    val onMuscle: (String?) -> Unit = {},
+    val onEquipment: (String?) -> Unit = {},
+    val onDifficulty: (Int?) -> Unit = {},
+    val onMovement: (String?) -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onAdd: (Exercise) -> Unit = {}
+)
+
 @Composable
-internal fun DiscoverContent(
-    state: DiscoverUiState,
-    muscles: List<MuscleGroup>,
-    equipmentOptions: List<String>,
-    onSearch: (String) -> Unit,
-    onMuscle: (String?) -> Unit,
-    onEquipment: (String?) -> Unit,
-    onDifficulty: (Int?) -> Unit,
-    onMovement: (String?) -> Unit,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md)
-    ) {
-        item {
-            Text("Scopri esercizi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-            OutlinedTextField(
-                value = state.activeFilters.searchQuery,
-                onValueChange = onSearch,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Cerca esercizio") },
-                singleLine = true
-            )
-            if (state.activeFilters.hasActiveFilters) {
-                Text(
-                    text = "Azzera filtri",
-                    modifier = Modifier
-                        .heightIn(min = Size.minTouch)
-                        .clickable(role = Role.Button, onClick = onClear)
-                        .padding(vertical = Spacing.sm),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-        item {
-            FilterRow("Muscoli", muscles.map { it.name to it.id }, state.activeFilters.muscleId, onMuscle)
-        }
-        item {
-            FilterRow("Attrezzi", equipmentOptions.map { it.toEquipmentLabel() to it }, state.activeFilters.equipment, onEquipment)
-        }
-        item {
-            FilterRow("Difficoltà massima", listOf("Principiante" to "1", "Intermedio" to "2", "Avanzato" to "3"), state.activeFilters.maxDifficulty?.toString()) {
-                onDifficulty(it?.toIntOrNull())
-            }
-        }
-        item {
-            FilterRow("Schema motorio", MOVEMENT_PATTERNS.map { it.toMovementLabel() to it }, state.activeFilters.movementPattern, onMovement)
-        }
-        if (state.recommendations.isNotEmpty()) {
+internal fun DiscoverContent(state: DiscoverUiState, equipmentOptions: List<String>, actions: DiscoverActions) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
             item {
-                Text("Consigliati per te", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(Spacing.xs))
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text("Scopri", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = Spacing.lg))
+                    OutlinedTextField(
+                        value = state.activeFilters.searchQuery,
+                        onValueChange = actions.onSearch,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Cerca esercizio") },
+                        singleLine = true
+                    )
+                }
             }
-            items(state.recommendations.take(5), key = { "recommend-${it.exercise.id}" }) { recommendation ->
-                ExerciseCard(recommendation.exercise, "${recommendation.volumeGap.muscleGroup.name} · ${recommendation.volumeGap.deficitPercent}% del volume settimanale mancante")
+            item { FilterRow("Gruppo muscolare", state.muscles.map { it.name to it.id }, state.activeFilters.muscleId, actions.onMuscle) }
+            item {
+                FilterRow(
+                    "Difficoltà",
+                    listOf("Beginner" to "1", "Fino a Intermedio" to "2", "Fino a Esperto" to "3"),
+                    state.activeFilters.maxDifficulty?.toString()
+                ) { actions.onDifficulty(it?.toIntOrNull()) }
             }
-        }
-        item { Text("Catalogo completo", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface) }
-        if (state.filteredExercises.isEmpty()) {
-            item { Text("Nessun esercizio trovato", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(state.filteredExercises, key = { it.id }) { exercise -> ExerciseCard(exercise) }
+            item { FilterRow("Attrezzatura", equipmentOptions.map { equipmentLabel(it) to it }, state.activeFilters.equipment, actions.onEquipment) }
+            item { FilterRow("Schema motorio", MOVEMENT_PATTERNS.map { patternLabel(it) to it }, state.activeFilters.movementPattern, actions.onMovement) }
+            if (state.activeFilters.hasActiveFilters) {
+                item { TextButton(onClick = actions.onClear) { Text("Rimuovi filtri") } }
+            }
+            if (!state.activeFilters.hasActiveFilters) {
+                item {
+                    Text("Consigliati per te", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    if (!state.hasActivePlan && !state.isLoading) {
+                        Text(
+                            "Senza una scheda attiva ti proponiamo i fondamentali adatti al tuo livello. Crea una scheda per consigli mirati.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(state.recommendations.take(5), key = { "rec-${it.card.exercise.id}" }) { rec ->
+                    ExerciseCard(rec.card, reasonText(rec.reasons), actions.onAdd)
+                }
+            }
+            item { Text("Catalogo", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground) }
+            if (state.isEmptyForFilters) {
+                item {
+                    Column {
+                        Text("Nessun esercizio con questi filtri", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = actions.onClear) { Text("Rimuovi filtri") }
+                    }
+                }
+            }
+            items(state.filteredExercises, key = { it.exercise.id }) { card -> ExerciseCard(card, null, actions.onAdd) }
         }
     }
 }
 
 @Composable
-private fun FilterRow(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String?,
-    onSelect: (String?) -> Unit
-) {
+private fun FilterRow(title: String, options: List<Pair<String, String>>, selected: String?, onSelect: (String?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             options.forEach { (label, value) ->
                 val isSelected = selected == value
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = Size.minTouch)
-                        .semantics { this.selected = isSelected }
-                        .clickable(role = Role.Button) { onSelect(if (isSelected) null else value) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    MuscleChip(label = label, emphasized = isSelected)
-                }
+                FilterChip(selected = isSelected, onClick = { onSelect(if (isSelected) null else value) }, label = { Text(label) })
             }
         }
     }
 }
 
 @Composable
-private fun ExerciseCard(exercise: Exercise, note: String? = null) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(exercise.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(note ?: "${exercise.movementPattern.toMovementLabel()} · ${exercise.difficulty.toDifficultyLabel()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun ExerciseCard(card: ExerciseCardModel, note: String?, onAdd: (Exercise) -> Unit) {
+    val ex = card.exercise
+    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(ex.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                MuscleChip(card.muscleName, emphasized = true)
             }
-            MuscleChip(exercise.equipment.toEquipmentLabel(), emphasized = exercise.isCompound)
+            Text(
+                listOfNotNull(card.secondaryMuscleName?.let { "anche $it" }, equipmentLabel(ex.equipment), difficultyLabel(ex.difficulty)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PlateauTheme.extras.accentText) }
+            if (card.inPlan) {
+                Text("Già in scheda", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.progressText)
+            } else {
+                TextButton(onClick = { onAdd(ex) }) { Text("Aggiungi alla scheda") }
+            }
         }
     }
 }
 
-private val MOVEMENT_PATTERNS = listOf("push", "pull", "hinge", "squat", "lunge", "carry", "rotation", "core")
-private fun String.toEquipmentLabel() = replaceFirstChar { it.uppercase() }
-private fun String.toMovementLabel() = replaceFirstChar { it.uppercase() }
-private fun Int.toDifficultyLabel() = when (this) { 1 -> "Principiante"; 2 -> "Intermedio"; else -> "Avanzato" }
+private fun reasonText(reasons: List<RecommendationReason>) = reasons.joinToString(" · ") {
+    when (it) {
+        RecommendationReason.MUSCLE_BELOW_TARGET -> "gruppo sotto il volume consigliato"
+        RecommendationReason.MISSING_MOVEMENT_PATTERN -> "schema motorio assente dalla scheda"
+        RecommendationReason.COMPOUND -> "multiarticolare"
+    }
+}.replaceFirstChar { it.uppercase() }
 
-private val PreviewChest = MuscleGroup("chest", "Petto", "Chest", 1)
-private val PreviewLegs = MuscleGroup("legs", "Gambe", "Legs", 2)
-private val PreviewBench = Exercise(
-    "bench", "Panca piana", "[]", "chest", null, "push", "barbell", 2, true, "", "catalog"
-)
-private val PreviewSquat = PreviewBench.copy(id = "squat", name = "Squat", primaryMuscleId = "legs", movementPattern = "squat")
+private val MOVEMENT_PATTERNS = listOf("push", "pull", "hinge", "squat", "lunge", "carry", "rotation", "core")
+
+internal fun equipmentLabel(id: String) = when (id) {
+    "barbell" -> "Bilanciere"; "dumbbell" -> "Manubri"; "machine" -> "Macchina"; "cable" -> "Cavi"
+    "bodyweight" -> "Corpo libero"; "band" -> "Elastico"; else -> id
+}
+
+private fun patternLabel(id: String) = when (id) {
+    "push" -> "Spinta"; "pull" -> "Tirata"; "hinge" -> "Hinge"; "squat" -> "Squat"; "lunge" -> "Affondo"
+    "carry" -> "Trasporto"; "rotation" -> "Rotazione"; "core" -> "Core"; else -> id
+}
+
+private fun difficultyLabel(d: Int) = when (d) { 1 -> "Beginner"; 2 -> "Intermedio"; else -> "Esperto" }
+
+private val PreviewBench = Exercise("bench", "Panca piana", "[]", "chest", "triceps", "push", "barbell", 2, true, "", "catalog")
 private val PreviewState = DiscoverUiState(
-    filteredExercises = listOf(PreviewBench, PreviewSquat),
-    recommendations = listOf(ExerciseRecommendation(PreviewSquat, MuscleGroupGap(PreviewLegs, 2, 10, 80), 0.8f)),
-    activeFilters = DiscoverFilters(equipment = "barbell"),
+    filteredExercises = listOf(ExerciseCardModel(PreviewBench, "Petto", "Tricipiti", true)),
+    recommendations = listOf(RecommendationCard(ExerciseCardModel(PreviewBench.copy(id = "sq", name = "Squat"), "Quadricipiti", null, false), listOf(RecommendationReason.COMPOUND), 0.4)),
+    muscles = listOf(MuscleGroup("chest", "Petto", "Chest", 1)),
+    hasActivePlan = true,
     isLoading = false
 )
 
+@Preview(name = "Scopri scuro")
 @Composable
-private fun DiscoverPreviewBody() = DiscoverContent(
-    state = PreviewState,
-    muscles = listOf(PreviewChest, PreviewLegs),
-    equipmentOptions = listOf("barbell", "dumbbell", "cable"),
-    onSearch = {}, onMuscle = {}, onEquipment = {}, onDifficulty = {}, onMovement = {}, onClear = {}
-)
+private fun DiscoverDark() = PlateauTheme(darkTheme = true) { DiscoverContent(PreviewState, listOf("barbell"), DiscoverActions()) }
 
-@Preview(name = "Discover · scuro", showBackground = true)
+@Preview(name = "Scopri chiaro")
 @Composable
-private fun DiscoverDarkPreview() = PlateauTheme(darkTheme = true) { DiscoverPreviewBody() }
-
-@Preview(name = "Discover · chiaro", showBackground = true)
-@Composable
-private fun DiscoverLightPreview() = PlateauTheme(darkTheme = false) { DiscoverPreviewBody() }
+private fun DiscoverLight() = PlateauTheme(darkTheme = false) { DiscoverContent(PreviewState, listOf("barbell"), DiscoverActions()) }

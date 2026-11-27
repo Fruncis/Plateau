@@ -152,7 +152,7 @@ fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) 
                 PlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
             }
             composable(Destination.Discover.route) {
-                DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>())
+                DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>(), onCreatePlan = { navigateToTab(Destination.Plans) })
             }
             composable(Destination.Progress.route) {
                 ProgressScreen(

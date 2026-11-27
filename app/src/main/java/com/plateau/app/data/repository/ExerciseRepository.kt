@@ -22,13 +22,6 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
- data class MuscleGroupGap(
-    val muscleGroup: MuscleGroup,
-    val currentVolume: Int,
-    val targetVolume: Int,
-    val deficitPercent: Int
-)
-
 @Singleton
 class ExerciseRepository @Inject constructor(
     private val database: PlateauDatabase
@@ -60,22 +53,7 @@ class ExerciseRepository @Inject constructor(
         muscleId, equipment, difficulty, movementPattern, searchQuery
     )
 
-    fun getVolumeGaps(): Flow<List<MuscleGroupGap>> {
-        val startOfWeek = System.currentTimeMillis() - WEEK_MILLIS
-        return combine(setLogDao.observeSetsByMuscle(startOfWeek), muscleGroupDao.getAll()) { sets, muscleGroups ->
-            val setsByMuscle = sets.associate { it.muscleId to it.sets }
-            muscleGroups.map { muscle ->
-                val current = setsByMuscle[muscle.id] ?: 0
-                val target = WEEKLY_SET_TARGET
-                MuscleGroupGap(
-                    muscleGroup = muscle,
-                    currentVolume = current,
-                    targetVolume = target,
-                    deficitPercent = (((target - current).coerceAtLeast(0) * 100.0) / target).toInt()
-                )
-            }.filter { it.deficitPercent > 0 }.sortedByDescending { it.deficitPercent }
-        }
-    }
+    fun getMuscleGroupNames(): Flow<Map<String, String>> = muscleGroupDao.getAll().map { list -> list.associate { it.id to it.name } }
 
     /** Dettaglio reattivo: null se l'esercizio (o il suo gruppo primario) non esiste. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -143,7 +121,5 @@ class ExerciseRepository @Inject constructor(
             else -> "core"
         }
 
-        const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
-        const val WEEKLY_SET_TARGET = 10
     }
 }

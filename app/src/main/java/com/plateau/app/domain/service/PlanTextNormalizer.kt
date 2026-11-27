@@ -50,7 +50,7 @@ object PlanTextNormalizer {
         return result
     }
 
-    private fun cleanChars(line: String): String = buildString(line.length) {
+    internal fun cleanChars(line: String): String = buildString(line.length) {
         for (c in line) {
             append(
                 when (c) {

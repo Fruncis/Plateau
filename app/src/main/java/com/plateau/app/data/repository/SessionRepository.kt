@@ -1,6 +1,5 @@
 package com.plateau.app.data.repository
 
-import androidx.room.withTransaction
 import com.plateau.app.data.local.PlateauDatabase
 import com.plateau.app.data.local.dao.LastSet
 import com.plateau.app.data.local.entity.SetLog
@@ -27,14 +26,6 @@ class SessionRepository @Inject constructor(
         )
         sessionDao.insert(session)
         return session
-    }
-
-    /** Salva un allenamento importato (sessione e serie) in una transazione. */
-    suspend fun importSession(session: WorkoutSession, logs: List<SetLog>) {
-        database.withTransaction {
-            sessionDao.insert(session)
-            setLogDao.insertAll(logs.map { it.copy(sessionId = session.id) })
-        }
     }
 
     suspend fun endSession(sessionId: String, durationSec: Int) =

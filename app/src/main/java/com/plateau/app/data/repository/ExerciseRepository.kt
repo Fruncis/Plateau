@@ -12,6 +12,11 @@ import com.plateau.app.domain.model.SetLogSummary
 import com.plateau.app.domain.service.ProgressionEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import com.plateau.app.domain.model.CustomExerciseDraft
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import java.util.UUID
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -96,6 +101,30 @@ class ExerciseRepository @Inject constructor(
 
     suspend fun getAllOnce(): List<Exercise> = exerciseDao.getAllOnce()
 
+    /**
+     * Crea un esercizio dell'utente da una riga importata non riconosciuta: source "imported", alias = nome
+     * originale, difficoltà 2, isolamento, pattern derivato dal gruppo muscolare.
+     */
+    suspend fun createCustomExercise(draft: CustomExerciseDraft): Exercise {
+        val name = draft.name.trim().take(120)
+        require(name.isNotEmpty()) { "Nome vuoto" }
+        val exercise = Exercise(
+            id = "user_" + UUID.randomUUID().toString(),
+            name = name,
+            aliases = Json.encodeToString(ListSerializer(String.serializer()), listOf(name)),
+            primaryMuscleId = draft.primaryMuscleId,
+            secondaryMuscleId = null,
+            movementPattern = patternFor(draft.primaryMuscleId),
+            equipment = draft.equipment,
+            difficulty = 2,
+            isCompound = false,
+            instructions = "",
+            source = "imported"
+        )
+        exerciseDao.insertAll(listOf(exercise))
+        return exercise
+    }
+
     fun getCompoundExercises(): Flow<List<Exercise>> = exerciseDao.getCompoundExercises()
 
     suspend fun insertExercise(exercise: Exercise) = exerciseDao.insertAll(listOf(exercise))
@@ -104,7 +133,16 @@ class ExerciseRepository @Inject constructor(
 
     suspend fun insertMuscleGroups(groups: List<MuscleGroup>) = muscleGroupDao.insertAll(groups)
 
-    private companion object {
+    companion object {
+        fun patternFor(muscleId: String): String = when (muscleId) {
+            "chest", "shoulders", "triceps" -> "push"
+            "back", "biceps", "rear_delts", "traps", "forearms" -> "pull"
+            "lower_back", "hamstrings", "glutes" -> "hinge"
+            "quads", "calves" -> "squat"
+            "abs" -> "core"
+            else -> "core"
+        }
+
         const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
         const val WEEKLY_SET_TARGET = 10
     }

@@ -2,247 +2,172 @@ package com.plateau.app.ui.importreview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.plateau.app.data.local.entity.Exercise
-import com.plateau.app.data.local.entity.MuscleGroup
-import com.plateau.app.data.local.entity.SetLog
-import com.plateau.app.data.local.entity.WorkoutSession
 import com.plateau.app.data.repository.ExerciseRepository
+import com.plateau.app.data.repository.ImportDraftStore
+import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.SeedRepository
-import com.plateau.app.data.repository.SessionRepository
-import com.plateau.app.domain.service.ImportParser
-import com.plateau.app.domain.service.ImportResult
-import com.plateau.app.domain.service.ParsedSet
-import com.plateau.app.domain.service.ParsedWorkout
+import com.plateau.app.data.repository.UserProfileRepository
+import com.plateau.app.domain.model.CustomExerciseDraft
+import com.plateau.app.domain.model.ManualDayDraft
+import com.plateau.app.domain.model.ManualItemDraft
+import com.plateau.app.domain.model.ManualPlanDraft
+import com.plateau.app.domain.model.MatchStatus
+import com.plateau.app.domain.service.PlanImportParser
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
+/**
+ * Revisione obbligatoria di una scheda importata: nessuna scheda viene salvata senza passare da qui.
+ * Il testo arriva da [ImportDraftStore] tramite l'id della rotta.
+ */
 @HiltViewModel
-class ImportReviewViewModel internal constructor(
-    private val sessionRepository: SessionRepository,
+class ImportReviewViewModel @Inject constructor(
+    private val draftStore: ImportDraftStore,
     private val exerciseRepository: ExerciseRepository,
+    private val planRepository: PlanRepository,
     private val seedRepository: SeedRepository,
-    private val parseDispatcher: CoroutineDispatcher
+    private val profileRepository: UserProfileRepository
 ) : ViewModel() {
-
-    @Inject
-    constructor(
-        sessionRepository: SessionRepository,
-        exerciseRepository: ExerciseRepository,
-        seedRepository: SeedRepository
-    ) : this(sessionRepository, exerciseRepository, seedRepository, Dispatchers.Default)
 
     private val _uiState = MutableStateFlow(ImportReviewUiState())
     val uiState: StateFlow<ImportReviewUiState> = _uiState.asStateFlow()
 
-    fun setImportResult(result: ImportResult, muscleNames: Map<String, String> = emptyMap()) {
-        _uiState.value = ImportReviewUiState(
-            importResult = result,
-            editedWorkouts = result.workoutsOrEmpty(),
-            unmatched = result.unmatchedOrEmpty(),
-            primaryMuscleNames = muscleNames,
-            error = (result as? ImportResult.Failure)?.message
-        )
-    }
+    private var importId: String? = null
+    private val saveMutex = Mutex()
 
-    private var loadedInput: String? = null
-
-    fun parseImportText(input: String) {
-        // Re-entering composition (rotation, recreation) must not discard the user's edits.
-        if (loadedInput == input) return
-        loadedInput = input
+    fun load(importId: String) {
+        if (this.importId == importId) return
+        this.importId = importId
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isImporting = true, error = null)
-            runCatching {
-                // Cold start from a share: the catalog may still be seeding.
-                seedRepository.seeded.first { it }
-                val catalog = exerciseRepository.getAllExercises().first()
-                val result = withContext(parseDispatcher) { ImportParser.parse(input, catalog) }
-                val exercisesByName = catalog.associateBy { it.name.trim().lowercase() }
-                val muscleNames = result.workoutsOrEmpty().mapNotNull { workout ->
-                    val exercise = exercisesByName[workout.exerciseName.trim().lowercase()] ?: return@mapNotNull null
-                    exercise.name to (exerciseRepository.getMuscleGroupName(exercise.primaryMuscleId) ?: "")
-                }.toMap()
-                result to muscleNames
-            }.onSuccess { (result, muscleNames) -> setImportResult(result, muscleNames) }
-                .onFailure { throwable ->
-                    loadedInput = null
-                    _uiState.value = _uiState.value.copy(
-                        isImporting = false,
-                        error = throwable.message ?: "Testo non leggibile"
+            val text = draftStore.get(importId)
+            if (text == null) {
+                _uiState.update { it.copy(isLoading = false, errors = listOf(ReviewError.UnknownImport)) }
+                return@launch
+            }
+            seedRepository.seeded.first { it }
+            val catalog = exerciseRepository.getAllOnce()
+            val draft = withContext(Dispatchers.Default) { PlanImportParser.parse(text, catalog) }
+            // Un giorno con più weekday ("Lun/Gio") diventa un giorno per weekday; un weekday già usato resta libero.
+            val used = mutableSetOf<Int>()
+            val days = draft.days.flatMap { day ->
+                val items = day.items.map(ReviewItem::from)
+                if (day.weekdays.isEmpty()) listOf(ReviewDay(day.label, null, items))
+                else day.weekdays.map { w -> ReviewDay(day.label, if (used.add(w)) w else null, items) }
+            }
+            val active = planRepository.getActiveOnce()
+            _uiState.update {
+                recompute(
+                    it.copy(
+                        isLoading = false,
+                        name = draft.suggestedName ?: "Scheda importata",
+                        days = days,
+                        notes = draft.notes,
+                        warnings = draft.warnings,
+                        activateByDefault = active == null,
+                        catalog = catalog
                     )
-                }
-        }
-    }
-
-    fun loadMuscleGroups() {
-        viewModelScope.launch {
-            runCatching { exerciseRepository.getMuscleGroups().first() }
-                .onSuccess { _uiState.value = _uiState.value.copy(muscleGroups = it) }
-        }
-    }
-
-    /** Exercise text of an unmatched line: everything before the set notation. */
-    fun exerciseTextOf(line: String): String = ImportParser.splitLine(line).exerciseName
-
-    /** Adds an unmatched line as a new exercise, or reuses an existing exercise with the same name. */
-    fun onAddAsNew(index: Int, name: String, muscleId: String) = addLine(index, name, muscleId)
-
-    /** Resolves an unmatched line to one of its suggested (existing) exercises. */
-    fun onUseSuggestion(index: Int, exerciseName: String) = addLine(index, exerciseName, muscleId = null)
-
-    /** [muscleId] null: the exercise must already exist in the catalog (nothing is inserted). */
-    private fun addLine(index: Int, name: String, muscleId: String?) {
-        val unmatched = _uiState.value.unmatched.getOrNull(index) ?: return
-        val cleanName = name.trim()
-        if (cleanName.isEmpty()) return
-        viewModelScope.launch {
-            runCatching {
-                val catalog = exerciseRepository.getAllExercises().first()
-                val existing = catalog.firstOrNull { it.name.trim().equals(cleanName, ignoreCase = true) }
-                if (existing == null && muscleId == null) error("Esercizio non trovato nel catalogo: $cleanName")
-                val candidate = existing ?: Exercise(
-                    id = UUID.randomUUID().toString(),
-                    name = cleanName,
-                    aliases = "[]",
-                    primaryMuscleId = muscleId!!,
-                    secondaryMuscleId = null,
-                    movementPattern = "push",
-                    equipment = "bodyweight",
-                    difficulty = 1,
-                    isCompound = false,
-                    instructions = "",
-                    source = "imported"
                 )
-                val line = candidate.name + ImportParser.splitLine(unmatched.line).notation
-                val parsed = ImportParser.parse(line, if (existing == null) catalog + candidate else catalog)
-                    as? ImportResult.Success
-                if (parsed != null) {
-                    if (existing == null) exerciseRepository.insertExercise(candidate)
-                    val muscleName = exerciseRepository.getMuscleGroupName(candidate.primaryMuscleId).orEmpty()
-                    Triple(parsed, candidate.name, muscleName)
-                } else null
-            }.onSuccess { added ->
-                val state = _uiState.value
-                if (added == null) {
-                    _uiState.value = state.copy(error = "Formato serie non riconosciuto: ${unmatched.line}")
-                } else {
-                    val (parsed, exerciseName, muscleName) = added
-                    _uiState.value = state.copy(
-                        editedWorkouts = state.editedWorkouts + parsed.workouts,
-                        unmatched = state.unmatched.toMutableList().also { it.remove(unmatched) },
-                        primaryMuscleNames = state.primaryMuscleNames + (exerciseName to muscleName),
-                        error = null
-                    )
-                }
-            }.onFailure { throwable ->
-                _uiState.value = _uiState.value.copy(error = throwable.message ?: "Impossibile aggiungere l'esercizio")
             }
         }
     }
 
-    /** Replaces the workout at [index]; ignored when any set is invalid (see [isValidSet]). */
-    fun onEditWorkout(index: Int, workout: ParsedWorkout) {
-        val updated = _uiState.value.editedWorkouts.toMutableList()
-        if (index !in updated.indices) return
-        if (workout.sets.isEmpty() || !workout.sets.all(::isValidSet)) return
-        updated[index] = workout
-        _uiState.value = _uiState.value.copy(editedWorkouts = updated)
-    }
+    fun onNameChange(text: String) = _uiState.update { recompute(it.copy(name = text)) }
 
-    fun onDismissUnmatched(index: Int) {
-        val unmatched = _uiState.value.unmatched.toMutableList()
-        if (index !in unmatched.indices) return
-        unmatched.removeAt(index)
-        _uiState.value = _uiState.value.copy(unmatched = unmatched)
-    }
-
-    fun onConfirmImport() {
-        if (_uiState.value.isImporting || _uiState.value.imported) return
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isImporting = true, error = null)
-            runCatching {
-                val catalog = exerciseRepository.getAllExercises().first()
-                val now = System.currentTimeMillis()
-                val session = WorkoutSession(
-                    id = UUID.randomUUID().toString(), planDayId = null, date = now, durationSec = 0
-                )
-                val logs = buildImportLogs(_uiState.value.editedWorkouts, catalog, session.id, now)
-                sessionRepository.importSession(session, logs)
-            }.onSuccess {
-                _uiState.value = _uiState.value.copy(isImporting = false, imported = true)
-            }.onFailure { throwable ->
-                _uiState.value = _uiState.value.copy(
-                    isImporting = false,
-                    error = throwable.message ?: "Importazione non riuscita"
-                )
-            }
+    fun onWeekdayChange(dayIndex: Int, weekday: Int?) = _uiState.update { s ->
+        val clash = weekday != null && s.days.withIndex().any { (i, d) -> i != dayIndex && d.weekday == weekday }
+        if (clash) {
+            s.copy(errors = s.errors.filterNot { it is ReviewError.DuplicateWeekday } + ReviewError.DuplicateWeekday(dayIndex, weekday!!))
+        } else {
+            recompute(s.copy(days = s.days.mapIndexed { i, d -> if (i == dayIndex) d.copy(weekday = weekday) else d })
+                .let { it.copy(errors = it.errors.filterNot { e -> e is ReviewError.DuplicateWeekday }) })
         }
     }
-}
 
-/** Reps at least 1, weight a finite number of at least 0 kg (0 = bodyweight). */
-internal fun isValidSet(set: ParsedSet): Boolean = set.reps >= 1 && set.weight.isFinite() && set.weight >= 0.0
-
-/**
- * One [SetLog] per parsed set. The set index runs per exercise across the whole import, so two lines
- * for the same exercise ("Panca piana 3x10 80kg" + "Panca piana 3x8 85kg") never collide on the
- * unique (sessionId, exerciseId, setIndex) index. Throws when an exercise is not in [catalog].
- */
-internal fun buildImportLogs(
-    workouts: List<ParsedWorkout>,
-    catalog: List<Exercise>,
-    sessionId: String,
-    completedAt: Long
-): List<SetLog> {
-    val catalogByName = catalog.associateBy { it.name.trim().lowercase() }
-    val nextIndex = mutableMapOf<String, Int>()
-    return workouts.flatMap { workout ->
-        val exercise = catalogByName[workout.exerciseName.trim().lowercase()]
-            ?: error("Esercizio non trovato nel catalogo: ${workout.exerciseName}")
-        workout.sets.map { set ->
-            val setIndex = nextIndex.getOrDefault(exercise.id, 0)
-            nextIndex[exercise.id] = setIndex + 1
-            SetLog(
-                id = UUID.randomUUID().toString(),
-                sessionId = sessionId,
-                exerciseId = exercise.id,
-                setIndex = setIndex,
-                reps = set.reps,
-                weight = set.weight,
-                rpe = set.rpe,
-                completedAt = completedAt
+    fun onItemEdit(dayIndex: Int, itemIndex: Int, sets: Int, repsMin: Int, repsMax: Int, restSec: Int, weightKg: Double?) {
+        val valid = sets in 1..20 && repsMin >= 1 && repsMax >= repsMin && repsMax <= 100 && restSec in 0..900 &&
+            (weightKg == null || weightKg in 0.0..1000.0)
+        _uiState.update { s ->
+            if (!valid) return@update s.copy(errors = s.errors + ReviewError.InvalidPrescription(dayIndex, itemIndex))
+            recompute(
+                updateItem(s, dayIndex, itemIndex) {
+                    it.copy(sets = sets, repsMin = repsMin, repsMax = repsMax, restSec = restSec, weightKg = weightKg, usedDefaults = false)
+                }.let { st -> st.copy(errors = st.errors.filterNot { it is ReviewError.InvalidPrescription }) }
             )
         }
     }
-}
 
-data class ImportReviewUiState(
-    val importResult: ImportResult? = null,
-    val editedWorkouts: List<ParsedWorkout> = emptyList(),
-    val unmatched: List<ImportResult.UnmatchedLine> = emptyList(),
-    val primaryMuscleNames: Map<String, String> = emptyMap(),
-    val muscleGroups: List<MuscleGroup> = emptyList(),
-    val isImporting: Boolean = false,
-    val imported: Boolean = false,
-    val error: String? = null
-)
+    fun onResolve(dayIndex: Int, itemIndex: Int, exerciseId: String) = _uiState.update { s ->
+        val exercise = s.catalog.firstOrNull { it.id == exerciseId } ?: return@update s
+        recompute(updateItem(s, dayIndex, itemIndex) { it.copy(exercise = exercise, match = MatchStatus.EXACT, ignored = false) })
+    }
 
-private fun ImportResult.workoutsOrEmpty(): List<ParsedWorkout> = when (this) {
-    is ImportResult.Success -> workouts
-    is ImportResult.Partial -> workouts
-    is ImportResult.Failure -> emptyList()
-}
+    fun onCreateCustom(dayIndex: Int, itemIndex: Int, draft: CustomExerciseDraft) {
+        viewModelScope.launch {
+            val exercise = exerciseRepository.createCustomExercise(draft)
+            _uiState.update { s ->
+                recompute(
+                    updateItem(s.copy(catalog = s.catalog + exercise), dayIndex, itemIndex) {
+                        it.copy(exercise = exercise, match = MatchStatus.EXACT, ignored = false)
+                    }
+                )
+            }
+        }
+    }
 
-private fun ImportResult.unmatchedOrEmpty(): List<ImportResult.UnmatchedLine> = when (this) {
-    is ImportResult.Partial -> unmatchedLines
-    else -> emptyList()
+    fun onIgnore(dayIndex: Int, itemIndex: Int) =
+        _uiState.update { s -> recompute(updateItem(s, dayIndex, itemIndex) { it.copy(ignored = true) }) }
+
+    /** Salva le righe risolte (non ignorate) come scheda; un secondo tocco non crea un'altra scheda. */
+    fun onConfirm(activate: Boolean) {
+        viewModelScope.launch {
+            saveMutex.withLock {
+                val s = _uiState.value
+                if (!s.canImport || s.importedPlanId != null) return@withLock
+                _uiState.update { it.copy(isSaving = true) }
+                val level = profileRepository.getProfileOnce()?.level ?: 2
+                val draft = ManualPlanDraft(
+                    name = s.name.trim().ifEmpty { "Scheda importata" },
+                    level = level,
+                    days = s.days.mapNotNull { day ->
+                        val items = day.items.filter { it.isResolved }.map {
+                            ManualItemDraft(it.exercise!!.id, it.sets, it.repsMin, it.repsMax, it.restSec, it.weightKg, it.notes)
+                        }
+                        if (items.isEmpty()) null else ManualDayDraft(day.weekday, day.label, items)
+                    }
+                )
+                val id = try {
+                    planRepository.createManualPlan(draft, activate, origin = PlanRepository.ORIGIN_IMPORTED)
+                } catch (e: Exception) {
+                    _uiState.update { it.copy(isSaving = false, errors = it.errors + ReviewError.SaveFailed) }
+                    return@withLock
+                }
+                importId?.let { draftStore.clear(it) }
+                _uiState.update { it.copy(isSaving = false, importedPlanId = id) }
+            }
+        }
+    }
+
+    fun onCancel() {
+        viewModelScope.launch { importId?.let { draftStore.clear(it) } }
+    }
+
+    private fun updateItem(s: ImportReviewUiState, d: Int, i: Int, transform: (ReviewItem) -> ReviewItem) =
+        s.copy(days = s.days.mapIndexed { di, day ->
+            if (di != d) day else day.copy(items = day.items.mapIndexed { ii, item -> if (ii == i) transform(item) else item })
+        })
+
+    private fun recompute(s: ImportReviewUiState): ImportReviewUiState {
+        val blocking = s.errors.any { it is ReviewError.UnknownImport }
+        return s.copy(canImport = !blocking && !s.isLoading && s.resolvedCount > 0 && s.importedPlanId == null)
+    }
 }

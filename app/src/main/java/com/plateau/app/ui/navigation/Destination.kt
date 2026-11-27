@@ -10,12 +10,12 @@ sealed class Destination(val route: String, val label: String) {
     data object Photo : Destination("photo", "Foto")
     data object Session : Destination(SESSION_PATTERN, "Sessione")
     data object PlanEditor : Destination("plans/new", "Nuova scheda")
-    data class ImportReview(val input: String, val truncated: Boolean = false) :
-        Destination("import-review/${Uri.encode(input)}?truncated=$truncated", "Importa")
+    data class ImportReview(val importId: String) : Destination("import-review/${Uri.encode(importId)}", "Importa")
 
     companion object {
         const val SESSION_PATTERN = "session/{planDayId}"
-        const val importReviewPattern = "import-review/{input}?truncated={truncated}"
+        const val IMPORT_ID = "importId"
+        const val importReviewPattern = "import-review/{importId}"
 
         /** Le cinque voci della barra inferiore, in ordine. */
         val tabs: List<Destination> get() = listOf(Home, Plans, Discover, Progress, Photo)

@@ -47,6 +47,11 @@ import com.plateau.app.ui.plans.PlansActions
 import com.plateau.app.ui.plans.PlansScreen
 import com.plateau.app.ui.plans.PlansViewModel
 import com.plateau.app.ui.progress.ProgressScreen
+import com.plateau.app.ui.progress.GoalViewModel
+import com.plateau.app.ui.components.GoalToggle
+import com.plateau.app.ui.theme.Spacing
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import com.plateau.app.ui.profile.ProfileGateViewModel
 import com.plateau.app.ui.profile.ProfileSetupScreen
 import com.plateau.app.ui.profile.ProfileSetupViewModel
@@ -155,9 +160,14 @@ fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) 
                 DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>(), onCreatePlan = { navigateToTab(Destination.Plans) })
             }
             composable(Destination.Progress.route) {
+                val goalVm = hiltViewModel<GoalViewModel>()
+                val goal by goalVm.goal.collectAsStateWithLifecycle()
                 ProgressScreen(
                     viewModel = hiltViewModel<ProgressViewModel>(),
-                    onOpenProfile = { navController.navigate(Destination.Profile.route) }
+                    onOpenProfile = { navController.navigate(Destination.Profile.route) },
+                    top = {
+                        GoalToggle(goal, goalVm::select, Modifier.fillMaxWidth().padding(horizontal = Spacing.xl))
+                    }
                 )
             }
             composable(Destination.Profile.route) {

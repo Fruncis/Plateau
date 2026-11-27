@@ -19,6 +19,12 @@ interface GoalDao {
     @Query("SELECT * FROM goals WHERE toDate IS NULL ORDER BY fromDate DESC LIMIT 1")
     fun getCurrentGoal(): Flow<Goal?>
 
+    @Query("SELECT * FROM goals WHERE toDate IS NULL ORDER BY fromDate DESC")
+    suspend fun getOpenOnce(): List<Goal>
+
+    @Query("SELECT * FROM goals ORDER BY fromDate DESC")
+    suspend fun getAllOnce(): List<Goal>
+
     @Query("SELECT * FROM goals ORDER BY fromDate DESC")
     fun getAll(): Flow<List<Goal>>
 

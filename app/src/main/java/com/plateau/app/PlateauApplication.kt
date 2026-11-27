@@ -4,9 +4,8 @@ import android.app.Application
 import android.util.Log
 import com.plateau.app.data.repository.SeedRepository
 import dagger.hilt.android.HiltAndroidApp
+import com.plateau.app.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,7 +18,7 @@ class PlateauApplication : Application() {
         const val TAG = "PlateauApplication"
     }
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
 
     override fun onCreate() {
         super.onCreate()

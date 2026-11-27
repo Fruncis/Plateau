@@ -57,12 +57,8 @@ class ExerciseRepository @Inject constructor(
 
     fun getVolumeGaps(): Flow<List<MuscleGroupGap>> {
         val startOfWeek = System.currentTimeMillis() - WEEK_MILLIS
-        return combine(exerciseDao.getAll(), setLogDao.getAllSince(startOfWeek), muscleGroupDao.getAll()) {
-                exercises, logs, muscleGroups ->
-            val muscleByExercise = exercises.associate { it.id to it.primaryMuscleId }
-            val setsByMuscle = logs.mapNotNull { log -> muscleByExercise[log.exerciseId] }
-                .groupingBy { it }
-                .eachCount()
+        return combine(setLogDao.observeSetsByMuscle(startOfWeek), muscleGroupDao.getAll()) { sets, muscleGroups ->
+            val setsByMuscle = sets.associate { it.muscleId to it.sets }
             muscleGroups.map { muscle ->
                 val current = setsByMuscle[muscle.id] ?: 0
                 val target = WEEKLY_SET_TARGET

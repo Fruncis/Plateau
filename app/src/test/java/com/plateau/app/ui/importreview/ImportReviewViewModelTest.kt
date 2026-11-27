@@ -69,6 +69,16 @@ class ImportReviewViewModelTest {
         assertEquals("Mia scheda", s.name)
     }
 
+    @Test fun resolve_appliesToEveryDayExpandedFromTheSameHeading() = runBlocking {
+        val v = vm(sample).first
+        v.onResolve(0, 1, "ex_croci_cavi")
+        v.onItemEdit(0, 0, 5, 5, 5, 180, null)
+        val s = v.uiState.value
+        assertEquals("ex_croci_cavi", s.days[1].items[1].exercise?.id)
+        assertEquals(5, s.days[1].items[0].sets)
+        assertNull(s.days[2].items.getOrNull(1))
+    }
+
     @Test fun weekdayChange_toDuplicate_isRejected_withError() = runBlocking {
         val v = vm(sample).first
         v.onWeekdayChange(2, 1)
@@ -107,7 +117,7 @@ class ImportReviewViewModelTest {
         v.onConfirm(true)
         val id = v.uiState.awaitValue { it.importedPlanId != null }.importedPlanId!!
         val names = planRepo.getDetailOnce(id)!!.days.flatMap { d -> d.exercises.map { it.exercise.id } }
-        assertEquals(listOf("ex_panca_piana", "ex_squat"), names) // il giorno 0 è vuoto e viene saltato
+        assertEquals(listOf("ex_squat"), names) // Lun e Gio (stessa intestazione) restano vuoti e vengono saltati
     }
 
     @Test fun confirm_withNoResolvedItems_isDisabled() = runBlocking {

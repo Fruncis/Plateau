@@ -59,10 +59,10 @@ class ImportReviewViewModel @Inject constructor(
             val draft = withContext(Dispatchers.Default) { PlanImportParser.parse(text, catalog) }
             // Un giorno con più weekday ("Lun/Gio") diventa un giorno per weekday; un weekday già usato resta libero.
             val used = mutableSetOf<Int>()
-            val days = draft.days.flatMap { day ->
+            val days = draft.days.flatMapIndexed { source, day ->
                 val items = day.items.map(ReviewItem::from)
-                if (day.weekdays.isEmpty()) listOf(ReviewDay(day.label, null, items))
-                else day.weekdays.map { w -> ReviewDay(day.label, if (used.add(w)) w else null, items) }
+                if (day.weekdays.isEmpty()) listOf(ReviewDay(day.label, null, items, source))
+                else day.weekdays.map { w -> ReviewDay(day.label, if (used.add(w)) w else null, items, source) }
             }
             val active = planRepository.getActiveOnce()
             _uiState.update {
@@ -161,10 +161,14 @@ class ImportReviewViewModel @Inject constructor(
         viewModelScope.launch { importId?.let { draftStore.clear(it) } }
     }
 
-    private fun updateItem(s: ImportReviewUiState, d: Int, i: Int, transform: (ReviewItem) -> ReviewItem) =
-        s.copy(days = s.days.mapIndexed { di, day ->
-            if (di != d) day else day.copy(items = day.items.mapIndexed { ii, item -> if (ii == i) transform(item) else item })
+    /** Modifica l'esercizio [i] del giorno [d] e dei giorni espansi dalla stessa intestazione. */
+    private fun updateItem(s: ImportReviewUiState, d: Int, i: Int, transform: (ReviewItem) -> ReviewItem): ImportReviewUiState {
+        val source = s.days.getOrNull(d)?.sourceIndex ?: return s
+        return s.copy(days = s.days.mapIndexed { di, day ->
+            val sameSource = di == d || (source >= 0 && day.sourceIndex == source)
+            if (!sameSource) day else day.copy(items = day.items.mapIndexed { ii, item -> if (ii == i) transform(item) else item })
         })
+    }
 
     private fun recompute(s: ImportReviewUiState): ImportReviewUiState {
         val blocking = s.errors.any { it is ReviewError.UnknownImport }

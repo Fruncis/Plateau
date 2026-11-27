@@ -29,7 +29,8 @@ data class ReviewItem(
     }
 }
 
-data class ReviewDay(val label: String, val weekday: Int?, val items: List<ReviewItem>)
+/** [sourceIndex]: giorno del testo da cui deriva ("Lun/Gio" → due giorni con lo stesso indice e gli stessi esercizi). */
+data class ReviewDay(val label: String, val weekday: Int?, val items: List<ReviewItem>, val sourceIndex: Int = -1)
 
 sealed interface ReviewError {
     data object UnknownImport : ReviewError

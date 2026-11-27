@@ -5,6 +5,9 @@ import com.plateau.app.data.local.entity.MuscleGroup
 
 object CatalogSeed {
 
+    /** Fondamentali (big lift) mantenuti di default nella rotazione delle schede. */
+    val fundamentalIds: Set<String> = setOf("ex_squat", "ex_panca_piana", "ex_stacco", "ex_military_press", "ex_rematore_bilanciere")
+
     val muscleGroups = listOf(
         MuscleGroup("chest", "Petto", "Chest", 1),
         MuscleGroup("back", "Dorso", "Back", 2),
@@ -85,6 +88,10 @@ object CatalogSeed {
         Exercise("ex_ab_wheel", "Ab wheel rollout", "[]", "abs", "shoulders", "core", "bodyweight", 3, false, "Anti-estensione avanzato", "catalog"),
         Exercise("ex_russian_twist", "Russian twist", "[]", "abs", null, "core", "bodyweight", 1, false, "Rotazione", "catalog"),
         Exercise("ex_dead_bug", "Dead bug", "[]", "abs", null, "core", "bodyweight", 1, false, "Stabilità core", "catalog"),
+        Exercise("ex_step_up", "Step-up", "[\"Step up\"]", "glutes", "quads", "lunge", "dumbbell", 1, true, "Sali su un rialzo spingendo col tallone", "catalog"),
+        Exercise("ex_cable_kickback", "Slanci glutei al cavo", "[\"Cable glute kickback\"]", "glutes", "hamstrings", "hinge", "cable", 1, false, "Estensione dell'anca con cavigliera", "catalog"),
+        Exercise("ex_abductor_machine", "Abductor machine", "[\"Hip abduction\"]", "glutes", null, "core", "machine", 1, false, "Gluteo medio", "catalog"),
+        Exercise("ex_calf_raise_manubri", "Calf raise con manubri", "[\"Dumbbell calf raise\"]", "calves", null, "squat", "dumbbell", 1, false, "In piedi su un rialzo, manubri in mano", "catalog"),
         Exercise("ex_back_extension", "Back extension", "[\"Hyperextension\"]", "lower_back", "glutes", "hinge", "bodyweight", 1, false, "Catena posteriore", "catalog")
     )
 }

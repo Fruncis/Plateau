@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import androidx.room.withTransaction
 import com.plateau.app.domain.model.ManualPlanDraft
+import com.plateau.app.domain.model.ManualDayDraft
+import com.plateau.app.domain.model.ManualItemDraft
+import com.plateau.app.domain.model.GeneratedPlan
 import java.time.Clock
 import java.time.LocalDate
 import java.util.UUID
@@ -116,6 +119,21 @@ class PlanRepository @Inject constructor(
         }
         return planId
     }
+
+    /** Salva una scheda generata: "active" (archiviando la precedente) o bozza "draft"; origin "generated". */
+    suspend fun saveGenerated(plan: GeneratedPlan, activate: Boolean): String = createManualPlan(
+        ManualPlanDraft(
+            name = plan.name,
+            level = plan.level,
+            goal = plan.goal.name,
+            days = plan.days.map { d ->
+                ManualDayDraft(d.weekday, d.label, d.items.map { ManualItemDraft(it.exerciseId, it.sets, it.repsMin, it.repsMax, it.restSec) })
+            }
+        ),
+        activate = activate,
+        origin = ORIGIN_GENERATED,
+        statusIfInactive = STATUS_DRAFT
+    )
 
     /** Rende attiva [planId] (startDate = inizio di oggi); la scheda attiva precedente passa ad "archived". */
     suspend fun activate(planId: String) {

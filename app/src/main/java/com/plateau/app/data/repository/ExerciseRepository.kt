@@ -9,10 +9,10 @@ import com.plateau.app.data.local.entity.MuscleGroup
 import com.plateau.app.data.local.entity.SetLog
 import com.plateau.app.domain.model.ExerciseDetail
 import com.plateau.app.domain.model.SetLogSummary
-import com.plateau.app.domain.model.VolumeTrend
+import com.plateau.app.domain.service.ProgressionEngine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -76,28 +76,29 @@ class ExerciseRepository @Inject constructor(
         }
     }
 
-    fun getExerciseDetail(exerciseId: String): Flow<ExerciseDetail?> = flow {
-        emit(exerciseDao.getById(exerciseId)?.let { buildExerciseDetail(it) })
-    }
-
-    private suspend fun buildExerciseDetail(exercise: Exercise): ExerciseDetail {
-        val primaryMuscle = muscleGroupDao.getById(exercise.primaryMuscleId)!!
-        val secondaryMuscle = exercise.secondaryMuscleId?.let { muscleGroupDao.getById(it) }
-
-        val lastSet = setLogDao.getLastSet(exercise.id)?.let { last ->
-            SetLogSummary(last.weight, last.reps, System.currentTimeMillis())
+    /** Dettaglio reattivo: null se l'esercizio (o il suo gruppo primario) non esiste. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getExerciseDetail(exerciseId: String): Flow<ExerciseDetail?> =
+        combine(
+            exerciseDao.observeById(exerciseId),
+            muscleGroupDao.getAll(),
+            setLogDao.getByExerciseId(exerciseId, 1)
+        ) { exercise, muscles, lastLogs ->
+            exercise ?: return@combine null
+            val byId = muscles.associateBy { it.id }
+            val primary = byId[exercise.primaryMuscleId] ?: return@combine null
+            val last = lastLogs.firstOrNull()?.let { SetLogSummary(it.weight, it.reps, it.completedAt) }
+            ExerciseDetail(
+                exercise = exercise,
+                primaryMuscle = primary,
+                secondaryMuscle = exercise.secondaryMuscleId?.let { byId[it] },
+                lastSet = last,
+                e1rm = last?.let { ProgressionEngine.e1rm(it.weight, it.reps) },
+                volumeTrend = null
+            )
         }
 
-        val e1rm = lastSet?.let { calculateE1RM(it.weight, it.reps) }
-
-        val volumeTrend = VolumeTrend(weeklyVolume = 0.0, targetVolume = 10.0, trend = "stable")
-
-        return ExerciseDetail(exercise, primaryMuscle, secondaryMuscle, lastSet, e1rm, volumeTrend)
-    }
-
-    private fun calculateE1RM(weight: Double, reps: Int): Double {
-        return weight * (1 + reps / 30.0) // Epley formula
-    }
+    suspend fun getAllOnce(): List<Exercise> = exerciseDao.getAllOnce()
 
     fun getCompoundExercises(): Flow<List<Exercise>> = exerciseDao.getCompoundExercises()
 

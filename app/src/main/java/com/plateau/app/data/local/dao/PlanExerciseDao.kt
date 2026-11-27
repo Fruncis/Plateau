@@ -15,6 +15,25 @@ interface PlanExerciseDao {
     @Query("SELECT * FROM plan_exercises WHERE planDayId = :planDayId ORDER BY \"order\"")
     fun getByPlanDayId(planDayId: String): Flow<List<PlanExercise>>
 
+    @Query("""
+        SELECT pe.* FROM plan_exercises pe
+        INNER JOIN plan_days d ON d.id = pe.planDayId
+        WHERE d.planId = :planId
+        ORDER BY d."order", pe."order"
+    """)
+    fun getByPlanId(planId: String): Flow<List<PlanExercise>>
+
+    @Query("""
+        SELECT pe.* FROM plan_exercises pe
+        INNER JOIN plan_days d ON d.id = pe.planDayId
+        WHERE d.planId = :planId
+        ORDER BY d."order", pe."order"
+    """)
+    suspend fun getByPlanIdOnce(planId: String): List<PlanExercise>
+
+    @Query("SELECT * FROM plan_exercises WHERE planDayId = :planDayId ORDER BY \"order\"")
+    suspend fun getByPlanDayIdOnce(planDayId: String): List<PlanExercise>
+
     @Query("SELECT * FROM plan_exercises WHERE id = :id")
     suspend fun getById(id: String): PlanExercise?
 

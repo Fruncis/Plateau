@@ -26,6 +26,18 @@ interface PlanDao {
     fun getByStatus(status: String): Flow<List<Plan>>
 
     @Query("SELECT * FROM plans WHERE id = :id")
+    fun observeById(id: String): Flow<Plan?>
+
+    @Query("SELECT * FROM plans WHERE status = 'active' ORDER BY startDate DESC LIMIT 1")
+    suspend fun getActiveOnce(): Plan?
+
+    @Query("SELECT * FROM plans WHERE status = :status ORDER BY startDate DESC")
+    suspend fun getByStatusOnce(status: String): List<Plan>
+
+    @Query("UPDATE plans SET status = :status, updatedAt = :now WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String, now: Long)
+
+    @Query("SELECT * FROM plans WHERE id = :id")
     suspend fun getById(id: String): Plan?
 
     @Query("SELECT * FROM plans ORDER BY startDate DESC")

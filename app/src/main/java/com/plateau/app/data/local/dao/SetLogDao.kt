@@ -23,6 +23,9 @@ interface SetLogDao {
     @Query("SELECT * FROM set_logs WHERE exerciseId = :exerciseId ORDER BY completedAt DESC LIMIT :limit")
     fun getByExerciseId(exerciseId: String, limit: Int): Flow<List<SetLog>>
 
+    @Query("SELECT * FROM set_logs WHERE exerciseId = :exerciseId ORDER BY completedAt DESC LIMIT :limit")
+    suspend fun getByExerciseIdOnce(exerciseId: String, limit: Int): List<SetLog>
+
     @Query("SELECT * FROM set_logs WHERE exerciseId = :exerciseId AND completedAt >= :startDate ORDER BY completedAt DESC")
     fun getByExerciseIdSince(exerciseId: String, startDate: Long): Flow<List<SetLog>>
 

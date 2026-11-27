@@ -76,7 +76,7 @@ class ImportReviewViewModelTest {
         val logs = argumentCaptor<List<SetLog>>()
         verify(sessionRepository, times(1)).importSession(session.capture(), logs.capture())
         verify(sessionRepository, never()).logSet(any())
-        verify(sessionRepository, never()).startSession(any())
+        verify(sessionRepository, never()).startSession(any(), any())
         return session.firstValue to logs.firstValue
     }
 

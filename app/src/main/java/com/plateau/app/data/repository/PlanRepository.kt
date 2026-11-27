@@ -1,27 +1,19 @@
 package com.plateau.app.data.repository
 
 import com.plateau.app.data.local.PlateauDatabase
-import com.plateau.app.data.local.dao.PlanDao
-import com.plateau.app.data.local.dao.PlanDayDao
-import com.plateau.app.data.local.dao.PlanExerciseDao
-import com.plateau.app.data.local.dao.ExerciseDao
-import com.plateau.app.data.local.dao.SetLogDao
-import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.Plan
 import com.plateau.app.data.local.entity.PlanDay
 import com.plateau.app.data.local.entity.PlanExercise
-import com.plateau.app.data.local.entity.SetLog
 import com.plateau.app.domain.model.PlanDetail
-import com.plateau.app.domain.model.PlanDayWithExercises
-import com.plateau.app.domain.model.PlanExerciseWithDetails
-import com.plateau.app.domain.model.SetLogSummary
+import com.plateau.app.domain.service.PlanDetailAssembler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,28 +21,40 @@ import javax.inject.Singleton
 class PlanRepository @Inject constructor(
     private val database: PlateauDatabase
 ) {
-    private val planDao: PlanDao = database.planDao()
-    private val planDayDao: PlanDayDao = database.planDayDao()
-    private val planExerciseDao: PlanExerciseDao = database.planExerciseDao()
-    private val exerciseDao: ExerciseDao = database.exerciseDao()
-    private val setLogDao: SetLogDao = database.setLogDao()
+    private val planDao = database.planDao()
+    private val planDayDao = database.planDayDao()
+    private val planExerciseDao = database.planExerciseDao()
+    private val exerciseDao = database.exerciseDao()
+    private val setLogDao = database.setLogDao()
 
+    /** Clock usato per finestre temporali e date di attivazione; sostituibile nei test. */
+    internal var clock: Clock = Clock.systemDefaultZone()
+
+    /**
+     * Scheda attiva con giorni, esercizi e ultime serie: si riemette quando cambia il piano, i suoi giorni,
+     * i suoi esercizi, il catalogo o i log degli ultimi [RECENT_LOG_DAYS] giorni.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun getActivePlanDetail(): Flow<PlanDetail?> = planDao.getActivePlan().mapLatest { plan ->
-        plan?.let { buildPlanDetail(it) }
-    }.distinctUntilChanged()
+    fun getActivePlanDetail(): Flow<PlanDetail?> = planDao.getActivePlan()
+        .flatMapLatest { plan -> if (plan == null) flowOf(null) else observeDetail(plan) }
+        .distinctUntilChanged()
 
-    private suspend fun buildPlanDetail(plan: Plan): PlanDetail {
-        val days = planDayDao.getByPlanId(plan.id).first().map { day ->
-            val exercises = planExerciseDao.getByPlanDayId(day.id).first().mapNotNull { pe ->
-                val exercise = exerciseDao.getById(pe.exerciseId) ?: return@mapNotNull null
-                val lastSets = setLogDao.getByExerciseId(pe.exerciseId, 3).first()
-                    .map { SetLogSummary(it.weight, it.reps, it.completedAt) }
-                PlanExerciseWithDetails(pe, exercise, lastSets)
-            }
-            PlanDayWithExercises(day, exercises)
+    /** Dettaglio di una scheda qualsiasi (attiva, bozza o archiviata). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observePlanDetail(planId: String): Flow<PlanDetail?> = planDao.observeById(planId)
+        .flatMapLatest { plan -> if (plan == null) flowOf(null) else observeDetail(plan) }
+        .distinctUntilChanged()
+
+    private fun observeDetail(plan: Plan): Flow<PlanDetail> {
+        val since = clock.millis() - RECENT_LOG_DAYS * DAY_MS
+        return combine(
+            planDayDao.getByPlanId(plan.id),
+            planExerciseDao.getByPlanId(plan.id),
+            exerciseDao.getAll().map { list -> list.associateBy { it.id } },
+            setLogDao.getAllSince(since)
+        ) { days, planExercises, exercises, logs ->
+            PlanDetailAssembler.assemble(plan, days, planExercises, exercises, logs)
         }
-        return PlanDetail(plan, days)
     }
 
     suspend fun insertPlan(plan: Plan) = planDao.insert(plan)
@@ -64,4 +68,9 @@ class PlanRepository @Inject constructor(
     fun getAllPlans(): Flow<List<Plan>> = planDao.getAll()
 
     suspend fun getPlanById(id: String): Plan? = planDao.getById(id)
+
+    companion object {
+        const val RECENT_LOG_DAYS = 28L
+        const val DAY_MS = 24L * 60 * 60 * 1000
+    }
 }

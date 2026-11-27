@@ -37,7 +37,6 @@ import com.plateau.app.domain.model.DoubleProgressionSuggestion
 import com.plateau.app.domain.model.E1RMTrend
 import com.plateau.app.domain.model.PR
 import com.plateau.app.domain.model.VolumeMetrics
-import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.progress.chart.CompletionRing
@@ -57,9 +56,7 @@ import com.plateau.app.ui.theme.Spacing
 
 @Composable
 fun ProgressScreen(
-    viewModel: ProgressViewModel,
-    currentDestination: Destination = Destination.Progress,
-    onNavigate: (Destination) -> Unit
+    viewModel: ProgressViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -67,7 +64,6 @@ fun ProgressScreen(
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 ProgressContent(state = state, onExerciseSelected = viewModel::onExerciseSelected)
             }
-            BottomNavBar(currentDestination, onNavigate)
         }
     }
 }

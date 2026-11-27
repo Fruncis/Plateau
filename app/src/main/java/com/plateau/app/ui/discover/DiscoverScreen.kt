@@ -31,7 +31,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.MuscleGroup
 import com.plateau.app.data.repository.MuscleGroupGap
-import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.theme.PlateauTheme
@@ -40,9 +39,7 @@ import com.plateau.app.ui.theme.Spacing
 
 @Composable
 fun DiscoverScreen(
-    viewModel: DiscoverViewModel,
-    currentDestination: Destination = Destination.Discover,
-    onNavigate: (Destination) -> Unit
+    viewModel: DiscoverViewModel
 ) {
     val state by viewModel.uiState.collectAsState()
     val muscles by viewModel.muscleGroups.collectAsState(initial = emptyList())
@@ -59,7 +56,6 @@ fun DiscoverScreen(
             onClear = viewModel::clearFilters,
             modifier = Modifier.weight(1f)
         )
-        BottomNavBar(currentDestination, onNavigate)
     }
 }
 

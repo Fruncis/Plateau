@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.navigation.Destination
@@ -25,9 +24,7 @@ import com.plateau.app.ui.theme.Size
 
 @Composable
 fun PlansScreen(
-    viewModel: PlansViewModel,
-    currentDestination: Destination = Destination.Plans,
-    onNavigate: (Destination) -> Unit
+    viewModel: PlansViewModel
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -65,9 +62,6 @@ fun PlansScreen(
                     ArchivedPlansSection()
                 }
             }
-
-            // Bottom navigation
-            BottomNavBar(currentDestination, onNavigate)
         }
     }
 }

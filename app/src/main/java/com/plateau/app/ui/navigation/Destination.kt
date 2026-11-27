@@ -4,19 +4,31 @@ import android.net.Uri
 
 sealed class Destination(val route: String, val label: String) {
     data object Home : Destination("home", "Oggi")
-    data object Session : Destination("session", "Sessione")
     data object Plans : Destination("plans", "Schede")
     data object Discover : Destination("discover", "Scopri")
     data object Progress : Destination("progress", "Progressi")
     data object Photo : Destination("photo", "Foto")
+    data object Session : Destination(SESSION_PATTERN, "Sessione")
     data class ImportReview(val input: String, val truncated: Boolean = false) :
         Destination("import-review/${Uri.encode(input)}?truncated=$truncated", "Importa")
 
     companion object {
+        const val SESSION_PATTERN = "session/{planDayId}"
         const val importReviewPattern = "import-review/{input}?truncated={truncated}"
+
+        /** Le cinque voci della barra inferiore, in ordine. */
+        val tabs: List<Destination> get() = listOf(Home, Plans, Discover, Progress, Photo)
+
+        /** Rotta della sessione per un giorno della scheda (id codificato). */
+        fun sessionRoute(planDayId: String): String = "session/${Uri.encode(planDayId)}"
+
+        /**
+         * Voce della barra da evidenziare per la rotta corrente: la tab il cui percorso è il primo segmento
+         * della rotta ("plans/new" → Schede); null per rotte senza barra (sessione, import).
+         */
+        fun tabFor(route: String?): Destination? {
+            val root = route?.substringBefore('/')?.substringBefore('?') ?: return null
+            return tabs.firstOrNull { it.route == root }
+        }
     }
 }
-
-// Called from MainActivity navigation and BottomNavBar destination mappings.
-// No prior Destination implementation exists in the navigation package.
-// User instruction: "continua"

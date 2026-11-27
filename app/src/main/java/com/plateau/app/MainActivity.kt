@@ -17,6 +17,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.plateau.app.ui.components.BottomNavBar
 import androidx.navigation.navArgument
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.home.HomeScreen
@@ -91,87 +95,63 @@ fun AppNavHost(sharedText: LimitedSharedText? = null, onSharedTextHandled: () ->
             onSharedTextHandled()
         }
     }
-    val currentDestination = remember { mutableStateOf<Destination>(Destination.Home) }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val selectedTab = Destination.tabFor(backStackEntry?.destination?.route)
+    val navigateToTab: (Destination) -> Unit = { dest ->
+        navController.navigate(dest.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
-    androidx.navigation.compose.NavHost(
-        navController = navController,
-        startDestination = "home",
-        modifier = Modifier.statusBarsPadding()
-    ) {
-        composable("home") {
-            HomeScreen(
-                viewModel = hiltViewModel<HomeViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        NavHost(
+            navController = navController,
+            startDestination = Destination.Home.route,
+            modifier = Modifier.weight(1f)
+        ) {
+            composable(Destination.Home.route) {
+                HomeScreen(
+                    viewModel = hiltViewModel<HomeViewModel>(),
+                    onStartWorkout = { planDayId -> navController.navigate(Destination.sessionRoute(planDayId)) },
+                    onOpenPlans = { navigateToTab(Destination.Plans) }
+                )
+            }
+            composable(
+                route = Destination.SESSION_PATTERN,
+                arguments = listOf(navArgument(SessionViewModel.ARG_PLAN_DAY_ID) { type = NavType.StringType })
+            ) {
+                SessionScreen(viewModel = hiltViewModel<SessionViewModel>(), onExit = { navController.popBackStack() })
+            }
+            composable(Destination.Plans.route) {
+                PlansScreen(viewModel = hiltViewModel<PlansViewModel>())
+            }
+            composable(Destination.Discover.route) {
+                DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>())
+            }
+            composable(Destination.Progress.route) {
+                ProgressScreen(viewModel = hiltViewModel<ProgressViewModel>())
+            }
+            composable(Destination.Photo.route) {
+                PhotoScreen(viewModel = hiltViewModel<PhotoViewModel>())
+            }
+            composable(
+                route = Destination.importReviewPattern,
+                arguments = listOf(
+                    navArgument("input") { type = NavType.StringType },
+                    navArgument("truncated") { type = NavType.BoolType; defaultValue = false }
+                )
+            ) { entry ->
+                ImportReviewRoute(
+                    viewModel = hiltViewModel<ImportReviewViewModel>(),
+                    input = entry.arguments?.getString("input").orEmpty(),
+                    truncated = entry.arguments?.getBoolean("truncated") ?: false,
+                    onCancel = { navController.popBackStack() },
+                    onImported = { navController.popBackStack(Destination.Home.route, inclusive = false) }
+                )
+            }
         }
-        composable("session") {
-            SessionScreen(
-                viewModel = hiltViewModel<SessionViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
-        }
-        composable("plans") {
-            PlansScreen(
-                viewModel = hiltViewModel<PlansViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
-        }
-        composable("discover") {
-            DiscoverScreen(
-                viewModel = hiltViewModel<DiscoverViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
-        }
-        composable("progress") {
-            ProgressScreen(
-                viewModel = hiltViewModel<ProgressViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
-        }
-        composable("photo") {
-            PhotoScreen(
-                viewModel = hiltViewModel<PhotoViewModel>(),
-                currentDestination = currentDestination.value,
-                onNavigate = { dest ->
-                    currentDestination.value = dest
-                    navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                }
-            )
-        }
-        composable(
-            route = Destination.importReviewPattern,
-            arguments = listOf(
-                navArgument("input") { type = NavType.StringType },
-                navArgument("truncated") { type = NavType.BoolType; defaultValue = false }
-            )
-        ) { backStackEntry ->
-            ImportReviewRoute(
-                viewModel = hiltViewModel<ImportReviewViewModel>(),
-                input = backStackEntry.arguments?.getString("input").orEmpty(),
-                truncated = backStackEntry.arguments?.getBoolean("truncated") ?: false,
-                onCancel = { navController.popBackStack() },
-                onImported = { navController.popBackStack("home", inclusive = false) }
-            )
-        }
+        if (selectedTab != null) BottomNavBar(selectedTab, navigateToTab)
     }
 }

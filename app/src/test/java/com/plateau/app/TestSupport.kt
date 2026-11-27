@@ -1,0 +1,46 @@
+package com.plateau.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.util.concurrent.Executors
+
+/** Orologio regolabile per i test. */
+class MutableClock(var now: Instant, private val zone: ZoneId = ZoneId.of("Europe/Rome")) : Clock() {
+    override fun getZone(): ZoneId = zone
+    override fun withZone(zone: ZoneId): Clock = MutableClock(now, zone)
+    override fun instant(): Instant = now
+    fun advanceSeconds(s: Long) { now = now.plusSeconds(s) }
+}
+
+/**
+ * Sostituisce Dispatchers.Main con un thread dedicato: i ViewModel (viewModelScope) girano davvero
+ * mentre il test attende con runBlocking, anche con Room e Robolectric.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainThreadRule : TestWatcher() {
+    private lateinit var dispatcher: ExecutorCoroutineDispatcher
+    override fun starting(description: Description) {
+        dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        Dispatchers.setMain(dispatcher)
+    }
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+        dispatcher.close()
+    }
+}
+
+/** Primo valore che soddisfa [predicate], con timeout. */
+suspend fun <T> Flow<T>.awaitValue(timeoutMs: Long = 5_000, predicate: (T) -> Boolean): T =
+    withTimeout(timeoutMs) { first(predicate) }

@@ -109,6 +109,17 @@ class PlanRepositoryManualTest {
         assertEquals(listOf(5, 5, 5, 180), listOf(updated.sets, updated.repsMin, updated.repsMax, updated.restSec))
     }
 
+    @Test fun updateExercise_changesRepsRestAndWeight() = runBlocking {
+        val id = repo.createManualPlan(draft, activate = true)
+        val pe = repo.getDetailOnce(id)!!.days[0].exercises[0].planExercise
+        repo.updateExercise(pe.id, 4, 6, 8, 150, 62.5)
+        val u = repo.getDetailOnce(id)!!.days[0].exercises[0].planExercise
+        assertEquals(listOf(4, 6, 8, 150), listOf(u.sets, u.repsMin, u.repsMax, u.restSec))
+        assertEquals(62.5, u.targetWeight!!, 0.0)
+        repo.updateExercise(pe.id, 4, 6, 8, 150, null)
+        assertNull(repo.getDetailOnce(id)!!.days[0].exercises[0].planExercise.targetWeight)
+    }
+
     @Test fun deletePlan_cascadesDaysAndExercises() = runBlocking {
         val id = repo.createManualPlan(draft, activate = false)
         assertTrue(repo.deletePlan(id))

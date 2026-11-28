@@ -46,6 +46,9 @@ interface PlanExerciseDao {
     @Query("UPDATE plan_exercises SET sets = :sets, repsMin = :repsMin, repsMax = :repsMax, restSec = :restSec WHERE id = :id")
     suspend fun updatePrescription(id: String, sets: Int, repsMin: Int, repsMax: Int, restSec: Int)
 
+    @Query("UPDATE plan_exercises SET targetWeight = :targetWeight WHERE id = :id")
+    suspend fun updateTargetWeight(id: String, targetWeight: Double?)
+
     @Query("DELETE FROM plan_exercises WHERE planDayId = :planDayId")
     suspend fun deleteByPlanDayId(planDayId: String)
 }

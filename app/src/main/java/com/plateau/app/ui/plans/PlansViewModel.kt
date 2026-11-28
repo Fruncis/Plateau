@@ -66,6 +66,15 @@ class PlansViewModel @Inject constructor(
         viewModelScope.launch { planRepository.discardDraft(planId) }
     }
 
+    /** Salva serie, ripetizioni, recupero e carico di un esercizio della scheda; false se i valori non sono validi. */
+    fun updateExercise(planExerciseId: String, sets: Int, repsMin: Int, repsMax: Int, restSec: Int, targetWeight: Double?): Boolean {
+        val valid = sets in 1..20 && repsMin in 1..100 && repsMax in repsMin..100 && restSec in 0..900 &&
+            (targetWeight == null || targetWeight in 0.0..1000.0)
+        if (!valid) return false
+        viewModelScope.launch { planRepository.updateExercise(planExerciseId, sets, repsMin, repsMax, restSec, targetWeight) }
+        return true
+    }
+
     fun delete(planId: String) {
         viewModelScope.launch { planRepository.deletePlan(planId) }
     }

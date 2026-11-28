@@ -208,6 +208,16 @@ class PlanRepository @Inject constructor(
         planExerciseDao.updatePrescription(planExerciseId, sets, repsMin, repsMax, restSec)
     }
 
+    /** Modifica rapida dalla schermata Schede: serie, ripetizioni, recupero e carico obiettivo in un colpo. */
+    suspend fun updateExercise(planExerciseId: String, sets: Int, repsMin: Int, repsMax: Int, restSec: Int, targetWeight: Double?) {
+        require(targetWeight == null || targetWeight in 0.0..1000.0) { "Carico non valido" }
+        database.withTransaction {
+            updatePrescription(planExerciseId, sets, repsMin, repsMax, restSec)
+            planExerciseDao.updateTargetWeight(planExerciseId, targetWeight)
+            planExerciseDao.getById(planExerciseId)?.let { touchPlanOfDay(it.planDayId) }
+        }
+    }
+
     /** Elimina una scheda non attiva (giorni ed esercizi in cascata); false se è la scheda attiva o non esiste. */
     suspend fun deletePlan(planId: String): Boolean = database.withTransaction {
         val plan = planDao.getById(planId) ?: return@withTransaction false

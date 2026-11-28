@@ -5,7 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import com.plateau.app.ui.theme.Motion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -149,8 +153,17 @@ fun AppNavHost(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-        NavHost(navController = navController, startDestination = Destination.Home.route, modifier = Modifier.weight(1f)) {
+    // NavHost a tutto schermo; la tab bar di vetro galleggia sopra, una sola volta (l'orb ricorda da dove parte).
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = Destination.Home.route,
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            enterTransition = Motion.tabEnter,
+            exitTransition = Motion.tabExit,
+            popEnterTransition = Motion.tabEnter,
+            popExitTransition = Motion.tabExit
+        ) {
             composable(Destination.Home.route) {
                 HomeScreen(
                     viewModel = hiltViewModel<HomeViewModel>(),
@@ -224,7 +237,14 @@ fun AppNavHost(
                 )
             }
         }
-        if (selectedTab != null) BottomNavBar(selectedTab, navigateToTab)
+        AnimatedVisibility(
+            visible = selectedTab != null,
+            enter = Motion.riseIn,
+            exit = Motion.sinkOut,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        ) {
+            BottomNavBar(selectedTab, navigateToTab)
+        }
     }
 
     LaunchedEffect(openPlans, hasProfile) {

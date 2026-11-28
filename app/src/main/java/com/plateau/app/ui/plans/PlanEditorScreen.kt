@@ -1,5 +1,6 @@
 package com.plateau.app.ui.plans
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ internal fun PlanEditorContent(
     onUpdateItem: (Int, Int, Int, Int, Int, Int) -> Unit,
     onSave: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro") }

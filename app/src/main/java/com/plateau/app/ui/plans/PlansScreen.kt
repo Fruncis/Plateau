@@ -1,5 +1,6 @@
 package com.plateau.app.ui.plans
 
+import com.plateau.app.ui.components.GlowBackdrop
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -94,9 +95,10 @@ internal fun PlansContent(
 ) {
     var editing by remember { mutableStateOf<PlanExerciseWithDetails?>(null) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = Spacing.xl, top = Spacing.xl, end = Spacing.xl, bottom = Spacing.xl + Size.tabBarHeight),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

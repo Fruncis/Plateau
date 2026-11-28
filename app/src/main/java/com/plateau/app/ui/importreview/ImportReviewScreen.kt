@@ -1,5 +1,6 @@
 package com.plateau.app.ui.importreview
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +100,7 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
     var activate by rememberSaveable(state.activateByDefault) { mutableStateOf(state.activateByDefault) }
     var picking by remember { mutableStateOf<Target?>(null) }
     var creating by remember { mutableStateOf<Target?>(null) }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = actions.onCancel) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Annulla import") }

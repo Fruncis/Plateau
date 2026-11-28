@@ -1,5 +1,6 @@
 package com.plateau.app.ui.photo
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.photo.capture.CaptureScreen
 import com.plateau.app.ui.photo.components.KcalCard
 import com.plateau.app.ui.session.parseDecimal
+import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 
 @Composable
@@ -51,9 +53,10 @@ fun PhotoScreen(viewModel: PhotoViewModel, goalToggle: @Composable () -> Unit = 
         return
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = Spacing.xl, top = Spacing.xl, end = Spacing.xl, bottom = Spacing.xl + Size.tabBarHeight),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Text("Foto e report", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)

@@ -1,5 +1,7 @@
 package com.plateau.app.ui.progress
 
+import androidx.compose.material.icons.filled.Person
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,13 +63,16 @@ fun ProgressScreen(
     top: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(modifier = Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+                modifier = Modifier.fillMaxWidth().padding(start = Spacing.xl, top = Spacing.xl, end = Spacing.sm),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                androidx.compose.material3.TextButton(onClick = onOpenProfile) { Text("Profilo") }
+                Text("Progressi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                androidx.compose.material3.IconButton(onClick = onOpenProfile) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Person, contentDescription = "Profilo")
+                }
             }
             top()
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -91,10 +96,9 @@ internal fun ProgressContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(Spacing.xl),
+            .padding(start = Spacing.xl, top = Spacing.sm, end = Spacing.xl, bottom = Spacing.xl + Size.tabBarHeight),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        Text("Progressi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
 
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

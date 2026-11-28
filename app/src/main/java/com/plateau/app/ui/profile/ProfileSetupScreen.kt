@@ -1,5 +1,6 @@
 package com.plateau.app.ui.profile
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,7 @@ private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupView
 
 @Composable
 internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileActions) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Spacing.xl),

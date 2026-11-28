@@ -1,5 +1,6 @@
 package com.plateau.app.ui.discover
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,9 +85,10 @@ internal data class DiscoverActions(
 
 @Composable
 internal fun DiscoverContent(state: DiscoverUiState, equipmentOptions: List<String>, actions: DiscoverActions) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.xl),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Spacing.xl + com.plateau.app.ui.theme.Size.tabBarHeight),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             item {

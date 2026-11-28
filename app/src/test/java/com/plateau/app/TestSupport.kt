@@ -36,8 +36,18 @@ class MainThreadRule : TestWatcher() {
         Dispatchers.setMain(dispatcher)
     }
     override fun finished(description: Description) {
-        Dispatchers.resetMain()
+        // Prima si ferma il thread (i ViewModel del test sono ancora vivi), poi si ripristina Main;
+        // se una coroutine sta ancora leggendo Dispatchers.Main si riprova poco dopo.
         dispatcher.close()
+        repeat(20) {
+            try {
+                Dispatchers.resetMain()
+                return
+            } catch (e: IllegalStateException) {
+                Thread.sleep(25)
+            }
+        }
+        Dispatchers.resetMain()
     }
 }
 

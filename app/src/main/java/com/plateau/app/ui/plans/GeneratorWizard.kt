@@ -1,5 +1,6 @@
 package com.plateau.app.ui.plans
 
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,7 +55,7 @@ private fun stepLabel(step: WizardStep) = when (step) {
 fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(s.savedPlanId) { if (s.savedPlanId != null) onDone() }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (s.step == WizardStep.DAYS) onDone() else viewModel.back() }) {

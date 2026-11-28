@@ -1,5 +1,7 @@
 package com.plateau.app.ui.session
 
+import com.plateau.app.ui.components.PlateauProgressBar
+import com.plateau.app.ui.components.GlowBackdrop
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +90,7 @@ internal fun SessionContent(
     onNextExercise: () -> Unit,
     onFinish: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    GlowBackdrop {
         Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
@@ -151,6 +153,18 @@ private fun SessionBody(
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // Avanzamento della seduta: esercizi conclusi più le serie fatte di quello in corso.
+            val done = state.sets.count { it.completed }
+            val total = state.sets.size.coerceAtLeast(1)
+            PlateauProgressBar(
+                progress = if (state.exerciseCount == 0) 0f else (state.exerciseIndex + done.toFloat() / total) / state.exerciseCount,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Serie $done di ${state.sets.size} · esercizio ${state.exerciseIndex + 1} di ${state.exerciseCount}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(state.exerciseName, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 state.muscleChips.forEachIndexed { i, chip -> MuscleChip(chip, emphasized = i == 0) }

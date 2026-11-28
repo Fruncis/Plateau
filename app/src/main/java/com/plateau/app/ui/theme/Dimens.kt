@@ -17,7 +17,9 @@ object Spacing { // griglia da 4/8 dp
 object Size {
     val minTouch = 44.dp
     val buttonHeight = 56.dp
-    val tabBarHeight = 84.dp
+    val tabBarHeight = 84.dp // spazio riservato in fondo alle schermate per la tab bar flottante
+    val tabBarPill = 64.dp   // altezza della pillola di vetro
+    val tabBarItem = 48.dp   // cerchio di ogni voce
     // Grafici di Progressi
     val ringSize = 120.dp          // anello di completamento
     val ringStroke = 12.dp         // spessore dell'anello

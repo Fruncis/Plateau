@@ -1,5 +1,6 @@
 package com.plateau.app.ui.photo.capture
 
+import com.plateau.app.ui.components.GlowBackdrop
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -80,7 +81,7 @@ fun CaptureScreen(
     BackHandler(onBack = onCancel)
 
     if (!granted) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        GlowBackdrop {
             Column(Modifier.padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                 Text("Serve la fotocamera", style = MaterialTheme.typography.headlineMedium)
                 Text(

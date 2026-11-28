@@ -16,7 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.PlateauProgressBar
+import com.plateau.app.ui.theme.PlateauTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.navigation.Destination
@@ -30,14 +34,11 @@ fun SessionScreen(
     currentDestination: Destination = Destination.Session,
     onNavigate: (Destination) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
+    // Serie completate nella sessione (dimostrativo finché il ViewModel non espone lo stato reale)
+    var completedSets by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(3) }
+    val totalSets = 12
+    GlowBackdrop {
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
             // Main content
             androidx.compose.foundation.layout.Box(modifier = Modifier
                 .fillMaxSize()
@@ -51,6 +52,9 @@ fun SessionScreen(
                 ) {
                     // Exercise header with muscle chips
                     ExerciseHeader()
+
+                    // Avanzamento della sessione: la barra cresce e il masso rotola
+                    WorkoutProgress(completedSets, totalSets)
 
                     // Last time info
                     LastTimeInfo()
@@ -67,16 +71,29 @@ fun SessionScreen(
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Spacing.xl, vertical = Spacing.lg)
+                    .padding(start = Spacing.xl, end = Spacing.xl, bottom = Size.tabBarHeight + Spacing.sm)
                     .height(Size.buttonHeight)
                     .align(androidx.compose.ui.Alignment.BottomCenter)
             ) {
-                PlateauButton("Completa serie 1", onClick = {}, modifier = Modifier.fillMaxWidth())
+                PlateauButton(
+                    text = if (completedSets < totalSets) "Completa serie ${completedSets + 1}" else "Allenamento completato",
+                    onClick = { if (completedSets < totalSets) completedSets++ },
+                    enabled = completedSets < totalSets,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-
-            // Bottom navigation
-            BottomNavBar(currentDestination, onNavigate)
         }
+    }
+}
+
+@Composable
+private fun WorkoutProgress(done: Int, total: Int) {
+    Column(modifier = Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Serie $done di $total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${done * 100 / total}%", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
+        }
+        PlateauProgressBar(progress = done / total.toFloat())
     }
 }
 

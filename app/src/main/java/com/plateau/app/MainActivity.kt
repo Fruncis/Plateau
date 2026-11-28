@@ -16,6 +16,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.TabDestinations
+import androidx.compose.animation.AnimatedVisibility
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.home.HomeScreen
 import com.plateau.app.ui.session.SessionScreen
@@ -66,9 +71,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
-    val currentDestination = remember { mutableStateOf(Destination.Home) }
+    val currentDestination = remember { mutableStateOf<Destination>(Destination.Home) }
+    val backStack by navController.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route
+    // La tab attiva segue la rotta reale (anche col tasto indietro)
+    val activeTab = TabDestinations.firstOrNull { it.route == route } ?: currentDestination.value
+    val showTabs = route == null || TabDestinations.any { it.route == route }
 
-    androidx.navigation.compose.NavHost(navController, "home") {
+    Box(Modifier.fillMaxSize()) {
+    androidx.navigation.compose.NavHost(
+        navController = navController,
+        startDestination = "home",
+        enterTransition = Motion.tabEnter,
+        exitTransition = Motion.tabExit,
+        popEnterTransition = Motion.tabEnter,
+        popExitTransition = Motion.tabExit,
+    ) {
         composable("home") {
             HomeScreen(
                 viewModel = hiltViewModel<HomeViewModel>(),
@@ -131,7 +149,11 @@ fun AppNavHost() {
         }
         composable(
             route = Destination.importReviewPattern,
-            arguments = listOf(navArgument("input") { type = NavType.StringType })
+            arguments = listOf(navArgument("input") { type = NavType.StringType }),
+            enterTransition = Motion.pushEnter,
+            exitTransition = Motion.pushExit,
+            popEnterTransition = Motion.popEnter,
+            popExitTransition = Motion.popExit,
         ) { backStackEntry ->
             ImportReviewRoute(
                 viewModel = hiltViewModel<ImportReviewViewModel>(),
@@ -140,5 +162,22 @@ fun AppNavHost() {
                 onImported = { navController.popBackStack("home", inclusive = false) }
             )
         }
+    }
+
+    // Tab bar unica, sopra tutte le schermate: l'orb rotola da una tab all'altra
+    AnimatedVisibility(
+        visible = showTabs,
+        enter = Motion.riseIn,
+        exit = Motion.sinkOut,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
+        BottomNavBar(
+            currentDestination = activeTab,
+            onDestinationClick = { dest ->
+                currentDestination.value = dest
+                navController.navigate(dest.route) { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+            },
+        )
+    }
     }
 }

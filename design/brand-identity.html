@@ -1,0 +1,945 @@
+<title>Plateau Brand Identity</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: colonna editoriale centrata su un campo di luce (orb sfumati), sezioni come "tavole" del brand book. */
+:root{
+  /* palette attiva: "Alba in quota" (default, sovrascritta da [data-palette]) */
+  --g1:#FFB36B; --g2:#FF5FA2; --g3:#A98BFF; --accent:#FF6A2B; --on-accent:#1A1210; --progress:#2DBE8C;
+  /* neutri chiari */
+  --bg:#FBF7F3; --surface:rgba(255,255,255,.72); --surface-solid:#FFFFFF; --line:rgba(40,24,16,.08);
+  --ink:#1B1613; --ink-2:#6E6460; --mix:#000; --glass-edge:rgba(255,255,255,.85); --glow-op:.62;
+  --shadow-ink:rgba(40,20,10,.06);
+  /* derivati */
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--mix));
+  --wash:color-mix(in oklab,var(--g1) 10%,var(--bg));
+  /* tipo */
+  --f-display:"Fraunces","Iowan Old Style",Georgia,serif;
+  --f-text:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"Space Grotesk","Inter",system-ui,sans-serif;
+  /* forme */
+  --r-pill:999px; --r-xl:32px; --r-lg:24px; --r-md:16px; --r-sm:12px;
+  --soft-shadow:0 1px 2px var(--shadow-ink),0 14px 34px -12px color-mix(in oklab,var(--accent) 28%,transparent);
+}
+:root[data-palette="ember"]{--g1:#FFC58A;--g2:#FF8A4C;--g3:#FFE2BF;--accent:#FF7A3D;--on-accent:#1A1210;--progress:#2FBF8F}
+:root[data-palette="vetta"]{--g1:#8FB4FF;--g2:#5BE0D0;--g3:#C9B8FF;--accent:#3D5BFF;--on-accent:#FFFFFF;--progress:#22B892}
+:root[data-palette="corallo"]{--g1:#FF8A7A;--g2:#FFD66B;--g3:#6FDDB3;--accent:#FF5A4E;--on-accent:#1A1210;--progress:#1FB68A}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.34;
+  --shadow-ink:rgba(0,0,0,.4); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.34;
+  --shadow-ink:rgba(0,0,0,.4); color-scheme:dark}
+/* telefono forzato scuro, per mostrare il tema notte accanto */
+.force-dark{
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.4;
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,#fff); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-text);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  overflow-x:hidden;transition:background .4s}
+.wrap{max-width:1120px;margin:0 auto;padding-block:0 96px;position:relative}
+h1,h2,h3{font-family:var(--f-display);font-weight:500;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h2{font-size:clamp(30px,4.4vw,46px);line-height:1.05}
+h2 em,h1 em{font-style:italic;color:var(--accent-ink)}
+h3{font-size:22px;line-height:1.2}
+p{margin:0;max-width:62ch}
+.eyebrow{font:600 11px/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.muted{color:var(--ink-2)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+section{padding-top:96px;display:grid;gap:32px}
+.sec-head{display:grid;gap:14px;max-width:720px}
+
+/* campo di luce */
+.field{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--glow-op);transition:background .6s}
+.orb.a{width:46vw;height:46vw;left:-10vw;top:-12vw;background:var(--g1);animation:drift 18s ease-in-out infinite alternate}
+.orb.b{width:40vw;height:40vw;right:-12vw;top:8vh;background:var(--g2);animation:drift 22s ease-in-out infinite alternate-reverse}
+.orb.c{width:36vw;height:36vw;left:30vw;top:55vh;background:var(--g3);animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(4vw,3vh) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none}}
+
+.glass{background:var(--surface);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  border:1px solid var(--glass-edge);border-radius:var(--r-xl);box-shadow:var(--soft-shadow)}
+
+/* HERO */
+.hero{position:relative;padding-top:72px;padding-bottom:24px;display:grid;gap:28px;justify-items:start}
+.watermark{position:absolute;left:-1vw;bottom:-40px;font:700 clamp(120px,24vw,300px)/.8 var(--f-display);font-style:italic;
+  color:transparent;-webkit-text-stroke:1.5px color-mix(in oklab,var(--accent) 30%,transparent);letter-spacing:-.04em;
+  pointer-events:none;user-select:none;white-space:nowrap;z-index:-1}
+.lockup{display:flex;align-items:center;gap:18px}
+.lockup svg{width:86px;height:86px}
+.wordmark{font:600 clamp(56px,9vw,104px)/.9 var(--f-display);letter-spacing:-.035em}
+.hero h1{font-size:clamp(28px,4vw,44px);line-height:1.1;max-width:18ch}
+.hero p{font-size:17px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--glass-edge);font-size:13px;font-weight:500;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+
+/* CONCEPT */
+.concept{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+.concept .glass{padding:28px;display:grid;gap:14px;align-content:start}
+.statement{font:500 italic clamp(26px,3.2vw,36px)/1.15 var(--f-display)}
+.pillars{display:grid;gap:12px}
+.pillar{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.pillar .dot{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff9 0,var(--g1) 30%,var(--accent) 75%,var(--g2) 100%);box-shadow:0 8px 20px -8px var(--accent)}
+.pillar:nth-child(2) .dot{background:radial-gradient(circle at 35% 30%,#fff9 0,var(--g3) 35%,var(--g2) 100%)}
+.pillar:nth-child(3) .dot{background:radial-gradient(circle at 35% 30%,#fff9 0,var(--g2) 35%,var(--g3) 100%)}
+.pillar b{display:block;font-weight:600}
+.voice{display:grid;gap:10px}
+.voice-row{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:14px;align-items:baseline}
+.tag{font:600 10px/1 var(--f-text);letter-spacing:.1em;text-transform:uppercase;padding:5px 8px;border-radius:6px}
+.tag.yes{background:color-mix(in oklab,var(--progress) 18%,transparent);color:color-mix(in oklab,var(--progress) 60%,var(--mix))}
+.tag.no{background:var(--line);color:var(--ink-2)}
+
+/* LOGO */
+.logos{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.logo-card{padding:24px;display:grid;gap:16px;align-content:start;position:relative}
+.logo-stage{aspect-ratio:4/3;max-width:100%;border-radius:var(--r-lg);display:grid;place-items:center;background:var(--wash);border:1px solid var(--line)}
+.logo-stage svg{width:46%;height:auto}
+.badge{position:absolute;top:18px;right:18px;font:600 11px/1 var(--f-text);padding:7px 10px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg)}
+.logo-card p{font-size:14px;color:var(--ink-2)}
+.icons{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+.icons .glass{padding:28px;display:grid;gap:20px;align-content:start}
+.icon-row{display:flex;flex-wrap:wrap;gap:18px;align-items:end}
+.icon-row figure{margin:0;display:grid;gap:8px;justify-items:center;font-size:12px;color:var(--ink-2)}
+.appicon{width:88px;height:88px;border-radius:26px;display:grid;place-items:center;box-shadow:var(--soft-shadow);overflow:hidden;position:relative}
+.appicon svg{width:62%;height:62%;position:relative}
+.ai-glow{background:radial-gradient(circle at 20% 15%,var(--g1),transparent 60%),radial-gradient(circle at 85% 30%,var(--g2),transparent 60%),radial-gradient(circle at 50% 100%,var(--g3),transparent 70%),var(--accent)}
+.ai-dark{background:radial-gradient(circle at 70% 20%,color-mix(in oklab,var(--accent) 45%,transparent),transparent 60%),#15151B}
+.ai-mono{background:var(--surface-solid);border:1px solid var(--line)}
+.ai-round{border-radius:50%}
+.lockups{display:grid;gap:14px}
+.lk{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:var(--r-md);border:1px solid var(--line)}
+.lk svg{width:40px;height:40px;flex:none}
+.lk span{font:600 30px/1 var(--f-display);letter-spacing:-.03em}
+.lk.inv{background:#15151B;color:#F6F2EE;border-color:transparent}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:13px}
+.rules div{padding:12px;border-radius:var(--r-sm);background:var(--line)}
+.rules b{display:block;font-family:var(--f-num);font-size:18px}
+
+/* PALETTE */
+.pal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.pal{all:unset;cursor:pointer;display:grid;gap:14px;padding:16px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--glass-edge);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:transform .25s,box-shadow .25s}
+.pal:hover{transform:translateY(-3px)}
+.pal:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+.pal[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink),var(--soft-shadow)}
+.pal-hero{height:120px;border-radius:var(--r-lg);position:relative;overflow:hidden}
+.pal-hero i{position:absolute;border-radius:50%;filter:blur(18px)}
+.pal-name{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pal-name b{font:500 20px/1.1 var(--f-display)}
+.pal-name small{font-size:11px;color:var(--ink-2);white-space:nowrap}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sw span{aspect-ratio:1;border-radius:50%;border:1px solid var(--line)}
+.pal p{font-size:13px;color:var(--ink-2)}
+.pal-detail{padding:28px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.roles{display:grid;gap:8px}
+.role{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;font-size:14px}
+.role .s{width:36px;height:36px;border-radius:12px;border:1px solid var(--line)}
+.role code{font-family:var(--f-num);font-size:13px;color:var(--ink-2)}
+.contrast{display:grid;gap:10px;align-content:start}
+.cbox{padding:14px 16px;border-radius:var(--r-md);display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:10px}
+
+/* TYPE */
+.type-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+.type-grid .glass{padding:28px;display:grid;gap:18px;align-content:start}
+.spec-big{font:500 clamp(44px,6vw,72px)/1 var(--f-display);letter-spacing:-.03em}
+.spec-big em{color:var(--accent-ink)}
+.scale{display:grid;gap:10px}
+.scale div{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:baseline;border-top:1px solid var(--line);padding-top:10px}
+.scale code{font-family:var(--f-num);font-size:12px;color:var(--ink-2)}
+.numbers{font:700 64px/1 var(--f-num);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.numbers small{font-size:22px;color:var(--ink-2);font-weight:500}
+
+/* MATERIALI */
+.fx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.fx{padding:22px;display:grid;gap:14px;align-content:start}
+.fx-demo{height:150px;border-radius:var(--r-lg);position:relative;overflow:hidden;background:var(--wash);display:grid;place-items:center;border:1px solid var(--line)}
+.fx dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.fx dt{color:var(--ink-2)}
+.fx dd{margin:0;font-family:var(--f-num);font-size:12.5px}
+.fx .compose{font-size:12.5px;color:var(--ink-2);border-top:1px solid var(--line);padding-top:12px}
+.demo-glass{width:70%;padding:14px;border-radius:20px;background:var(--surface);border:1px solid var(--glass-edge);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:13px;position:relative}
+.radii{display:flex;gap:10px;align-items:end}
+.radii span{width:46px;height:46px;background:var(--surface-solid);border:1px solid var(--line);box-shadow:var(--soft-shadow)}
+
+/* MOCKUP */
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.phone{width:300px;max-width:100%;height:640px;border-radius:46px;padding:10px;background:color-mix(in oklab,var(--ink) 10%,transparent);box-shadow:0 30px 60px -30px var(--shadow-ink),0 0 0 1px var(--line)}
+.screen{height:100%;border-radius:38px;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.screen .sorb{position:absolute;border-radius:50%;filter:blur(40px);opacity:var(--glow-op)}
+.sbar{display:flex;justify-content:space-between;padding:14px 24px 6px;font:600 12px/1 var(--f-num);position:relative}
+.sc{padding:8px 16px 0;display:grid;gap:12px;position:relative;align-content:start;flex:1;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 var(--f-num);color:var(--on-accent);background:radial-gradient(circle at 35% 30%,#fff8 0,var(--g1) 35%,var(--accent) 100%)}
+.iconbtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--glass-edge)}
+.iconbtn svg,.mi svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.week{display:flex;justify-content:space-between}
+.week div{display:grid;gap:3px;justify-items:center;font:500 10px/1 var(--f-text);color:var(--ink-2)}
+.week svg{width:30px;height:30px}
+.s-title{font:500 23px/1.12 var(--f-display);text-align:center;letter-spacing:-.01em}
+.s-title em{color:var(--accent-ink)}
+.carousel{display:flex;justify-content:center;align-items:center;gap:8px;margin-inline:-30px}
+.pillc{border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--glass-edge);display:grid;justify-items:center;align-content:center;gap:6px;box-shadow:var(--soft-shadow)}
+.pillc.sm{width:56px;height:84px;opacity:.85}
+.pillc.lg{width:96px;height:140px}
+.mi{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.pillc.lg .mi{width:52px;height:52px}
+.pillc.lg .mi svg{width:24px;height:24px}
+.pillc b{font-size:12px}
+.pillc small{font:500 10px/1 var(--f-num);color:var(--ink-2)}
+.hint{text-align:center;font-size:11.5px;color:var(--accent-ink);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--glass-edge);border-radius:22px;padding:12px 14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.metric{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center}
+.metric .mi{width:36px;height:36px}
+.metric b{font:700 15px/1.1 var(--f-num);display:block}
+.metric span{font-size:11px;color:var(--ink-2)}
+.metric svg.spark{width:72px;height:26px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);
+  font:700 14px/1 var(--f-num);box-shadow:0 12px 24px -10px var(--accent)}
+.tabbar{position:absolute;left:14px;right:14px;bottom:14px;height:58px;padding:0 7px;border-radius:var(--r-pill);display:flex;justify-content:space-between;align-items:center;
+  background:var(--surface);border:1px solid var(--glass-edge);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:0 1px 2px var(--shadow-ink),0 16px 30px -14px color-mix(in oklab,var(--accent) 40%,transparent)}
+.tabbar span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2);background:color-mix(in oklab,var(--ink) 6%,transparent)}
+.tabbar span.on{background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.9) 0,var(--g1) 25%,var(--accent) 70%,var(--g2) 100%);color:var(--on-accent);box-shadow:0 6px 14px -6px var(--accent)}
+.tabbar svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sc{padding-bottom:84px}
+.mchip{font:500 10.5px/1 var(--f-text);padding:6px 9px;border-radius:var(--r-pill);background:var(--line)}
+.mchip.on{background:color-mix(in oklab,var(--accent) 20%,transparent);color:var(--accent-ink)}
+.sets{display:grid;gap:6px}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 26px;align-items:center;gap:6px;padding:9px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--glass-edge);font-size:12px}
+.set .num{font-size:15px;font-weight:700}
+.set.done{opacity:.6}
+.set.now{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 18%,transparent),0 10px 24px -12px var(--accent)}
+.set.now .num{font-size:20px}
+.check{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--progress);color:#fff}
+.check svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ring-timer{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.ring-timer svg{width:58px;height:58px}
+.bars{display:flex;align-items:end;gap:6px;height:90px}
+.bars i{flex:1;border-radius:var(--r-pill);background:color-mix(in oklab,var(--accent) 22%,transparent)}
+.bars i.on{background:linear-gradient(180deg,var(--g1),var(--accent))}
+.blabels{display:flex;gap:6px;font:500 9.5px/1 var(--f-text);color:var(--ink-2)}
+.blabels span{flex:1;text-align:center}
+.pill-dark{font:600 10.5px/1 var(--f-text);padding:7px 10px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg)}
+.phone-cap{text-align:center;font-size:13px;color:var(--ink-2);margin-top:12px}
+
+/* MOVIMENTO */
+:root{--e-std:cubic-bezier(.2,0,0,1);--e-dec:cubic-bezier(.05,.7,.1,1);--e-acc:cubic-bezier(.3,0,.8,.15);--e-pop:cubic-bezier(.34,1.56,.64,1)}
+.mo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.mo{padding:22px;display:grid;gap:12px;align-content:start}
+.mo-stage{height:150px;border-radius:var(--r-lg);background:var(--wash);border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
+.mo p{font-size:13.5px;color:var(--ink-2)}
+.mo .spec{font-family:var(--f-num);font-size:12px;color:var(--ink-2);border-top:1px solid var(--line);padding-top:10px}
+.mo button{font:inherit;color:inherit}
+.orb-bg{background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.9) 0,var(--g1) 25%,var(--accent) 70%,var(--g2) 100%)}
+.mo-feature{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+.mo-feature .mo-stage{height:190px}
+.demo-tabs{position:relative;display:flex;justify-content:space-evenly;align-items:center;width:min(100%,380px);height:64px;padding:0 8px;border-radius:var(--r-pill);
+  background:var(--surface);border:1px solid var(--glass-edge);box-shadow:var(--soft-shadow);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.demo-tabs .t-orb{position:absolute;top:8px;left:0;width:48px;height:48px;border-radius:50%;box-shadow:0 8px 18px -8px var(--accent);will-change:transform}
+.demo-tabs button{all:unset;cursor:pointer;position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2);
+  background:color-mix(in oklab,var(--ink) 6%,transparent);transition:background .25s var(--e-std),color .25s var(--e-std),transform .15s var(--e-std)}
+.demo-tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.demo-tabs button:active{transform:scale(.92)}
+.demo-tabs button.on{background:transparent;color:var(--on-accent)}
+.pbar{width:86%;display:grid;gap:10px}
+.pbar-top{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2)}
+.pbar-top b{color:var(--accent-ink);font-family:var(--f-num)}
+.ptrack{position:relative;height:34px}
+.ptrack .rail{position:absolute;left:0;right:0;top:11px;height:12px;border-radius:99px;background:color-mix(in oklab,var(--ink) 7%,transparent)}
+.ptrack .fill{position:absolute;left:0;top:11px;height:12px;border-radius:99px;background:linear-gradient(90deg,var(--g1),var(--accent),var(--g2));width:0}
+.ptrack .ball{position:absolute;top:4px;left:0;width:26px;height:26px;margin-left:-13px;border-radius:50%;box-shadow:0 3px 6px -2px rgba(0,0,0,.25)}
+.ptrack .ball i{position:absolute;inset:0;border-radius:50%}
+.ptrack .ball i::before{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.9);right:3px;top:10.5px}
+.ptrack .ball i::after{content:"";position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.4);left:4px;top:15px}
+.ptrack .ring{position:absolute;top:4px;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:3px solid var(--g2);opacity:0;pointer-events:none}
+.pbar-btns{display:flex;gap:8px}
+.pbar-btns button{all:unset;cursor:pointer;padding:9px 14px;border-radius:var(--r-pill);font-size:12.5px;font-weight:600;background:var(--surface);border:1px solid var(--glass-edge)}
+.pbar-btns button.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.pbar-btns button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+@media (max-width:900px){.mo-feature{grid-template-columns:1fr}}
+.demo-tabs button:focus-visible,.demo-btn:focus-visible,.demo-set:focus-visible,.step button:focus-visible,.replay:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+.demo-btn{all:unset;cursor:pointer;padding:16px 28px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:700 15px/1 var(--f-num);
+  box-shadow:0 12px 24px -10px var(--accent);transition:transform .2s var(--e-pop),box-shadow .2s var(--e-std)}
+.demo-btn:active{transform:scale(.97);box-shadow:0 16px 30px -8px var(--accent);transition-duration:.1s}
+.demo-set{all:unset;cursor:pointer;width:82%;display:grid;grid-template-columns:22px 1fr 1fr 26px;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;
+  background:var(--surface);border:1px solid var(--accent);box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 18%,transparent);font-size:13px;
+  transition:opacity .25s var(--e-std),border-color .25s var(--e-std),box-shadow .25s var(--e-std)}
+.demo-set .num{font-size:18px;font-weight:700}
+.demo-set .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;position:relative}
+.demo-set .ck i{position:absolute;inset:-2px;border-radius:50%;background:var(--progress);transform:scale(0);transition:transform .4s var(--e-pop)}
+.demo-set .ck svg{width:12px;height:12px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;position:relative;opacity:0;transition:opacity .15s .1s}
+.demo-set.done{opacity:.6;border-color:var(--glass-edge);box-shadow:none}
+.demo-set.done .ck i{transform:scale(1)}
+.demo-set.done .ck svg{opacity:1}
+.step{display:flex;align-items:center;gap:14px}
+.step button{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--glass-edge);font:600 20px/1 var(--f-num);transition:transform .15s var(--e-std)}
+.step button:active{transform:scale(.92)}
+.roll{height:48px;min-width:110px;overflow:hidden;position:relative;text-align:center}
+.roll span{position:absolute;inset:0;font:700 40px/48px var(--f-num);font-variant-numeric:tabular-nums;transition:transform .15s var(--e-dec),opacity .15s var(--e-dec)}
+.stagger{display:grid;gap:6px;width:80%}
+.stagger i{height:18px;border-radius:8px;background:var(--surface);border:1px solid var(--glass-edge);animation:rise .25s var(--e-dec) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.replay{all:unset;cursor:pointer;position:absolute;right:10px;bottom:10px;font-size:11.5px;font-weight:600;padding:6px 10px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg)}
+.screens{width:120px;height:90px;position:relative}
+.screens div{position:absolute;inset:0;border-radius:14px;border:1px solid var(--glass-edge);background:var(--surface);display:grid;place-items:center;font-size:11px;color:var(--ink-2);transition:transform .35s var(--e-dec),opacity .25s var(--e-dec)}
+.screens .child{transform:translateX(12%);opacity:0;background:color-mix(in oklab,var(--accent) 12%,var(--surface-solid))}
+.screens.pushed .child{transform:none;opacity:1}
+.screens.pushed .parent{transform:translateX(-12%);opacity:0;transition-timing-function:var(--e-acc)}
+.timer-demo svg{width:96px;height:96px}
+.timer-demo circle.run{transition:stroke-dashoffset 1s linear}
+.mo-table{overflow-x:auto}
+.mo-table table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+.mo-table th,.mo-table td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.mo-table th{font:600 11px/1.2 var(--f-text);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.mo-table td:last-child{font-family:var(--f-num);font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.curves{display:flex;flex-wrap:wrap;gap:16px}
+.curve{display:grid;gap:6px;justify-items:center;font-size:12px;color:var(--ink-2)}
+.curve svg{width:90px;height:90px;background:var(--wash);border-radius:16px;border:1px solid var(--line)}
+@media (max-width:900px){.mo-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.mo-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){
+  .mo *,.mo *::before{transition-duration:.12s!important;animation-duration:.12s!important}
+  .demo-btn:active,.demo-tabs button:active,.step button:active{transform:none}
+}
+
+/* DO/DON'T + NEXT */
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.dd .glass{padding:26px;display:grid;gap:12px;align-content:start}
+.dd ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:14.5px}
+.next{padding:28px;display:grid;gap:12px}
+.next ol{margin:0;padding-left:20px;display:grid;gap:8px}
+code.inline{font-family:var(--f-num);font-size:.9em;padding:1px 6px;border-radius:6px;background:var(--line)}
+
+@media (max-width:900px){
+  .concept,.icons,.type-grid,.pal-detail,.dd{grid-template-columns:1fr}
+  .logos,.fx-grid{grid-template-columns:1fr 1fr}
+  .pal-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:620px){
+  .logos,.fx-grid,.pal-grid{grid-template-columns:1fr}
+  .rules{grid-template-columns:1fr}
+  section{padding-top:72px}
+  .lockup svg{width:64px;height:64px}
+}
+</style>
+
+<!-- definizioni condivise -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="orb" cx="34%" cy="30%" r="75%">
+      <stop offset="0" style="stop-color:#fff;stop-opacity:.95"/>
+      <stop offset=".22" style="stop-color:var(--g1)"/>
+      <stop offset=".68" style="stop-color:var(--accent)"/>
+      <stop offset="1" style="stop-color:var(--g2)"/>
+    </radialGradient>
+    <linearGradient id="mesaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:var(--ink)"/>
+      <stop offset="1" style="stop-color:var(--ink);stop-opacity:.82"/>
+    </linearGradient>
+    <symbol id="mark-b" viewBox="0 0 120 120">
+      <ellipse cx="68" cy="60" rx="13" ry="2.6" style="fill:var(--accent)" opacity=".35"/>
+      <path d="M16 100 L42 64 H82 L106 100 Z" fill="currentColor" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/>
+      <circle cx="68" cy="42" r="18" fill="url(#orb)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="field" aria-hidden="true"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="watermark" aria-hidden="true">plateau</div>
+  <span class="eyebrow">Brand identity · proposta v2 · novembre 2026</span>
+  <div class="lockup">
+    <svg viewBox="0 0 120 120" role="img" aria-label="Marchio Plateau"><use href="#mark-b"/></svg>
+    <span class="wordmark">plateau</span>
+  </div>
+  <h1>Il masso è <em>arrivato in cima</em>. Ora resta lì, e brilla.</h1>
+  <p>Un'identità calda e luminosa per un tracker di allenamento: sfumature come luce all'alba sulla vetta, forme a pillola, vetro morbido. Solo grafica, nessuna foto.</p>
+  <div class="chips"><span class="chip">Caldo</span><span class="chip">Morbido</span><span class="chip">In salita</span><span class="chip">Numeri protagonisti</span></div>
+</header>
+
+<!-- CONCEPT -->
+<section id="concept">
+  <div class="sec-head">
+    <span class="eyebrow">Concept</span>
+    <h2>Da Sisifo alla <em>vetta piatta</em></h2>
+    <p class="muted">Nel gergo della palestra "plateau" è lo stallo. Il brand ribalta il significato: il plateau è l'altopiano in cima alla salita, il posto dove il masso finalmente si ferma. Ogni serie registrata è un passo in più verso quella luce.</p>
+  </div>
+  <div class="concept">
+    <div class="glass">
+      <span class="eyebrow">Frase guida</span>
+      <p class="statement">Luce calda, forme morbide, salita costante.</p>
+      <p class="muted">La luce viene dai riferimenti: alone sfumato dietro i contenuti, card di vetro che lasciano passare il colore, una sola azione in pieno colore. Il resto della schermata resta quieto e leggibile, perché si usa tra una serie e l'altra.</p>
+      <div class="voice">
+        <span class="eyebrow">Voce</span>
+        <div class="voice-row"><span class="tag yes">Sì</span><span>"Tre settimane di fila. Il masso sale."</span></div>
+        <div class="voice-row"><span class="tag yes">Sì</span><span>"Completa serie 3"</span></div>
+        <div class="voice-row"><span class="tag no">No</span><span>"SEI UNA BESTIA!!! 💪 Spacca tutto"</span></div>
+      </div>
+    </div>
+    <div class="glass pillars">
+      <div class="pillar"><span class="dot"></span><div><b>Il masso è un'orb di luce</b><span class="muted">Il cerchio del logo diventa il segno ricorrente: anelli di progresso, avatar, icone dei muscoli, sfondi.</span></div></div>
+      <div class="pillar"><span class="dot"></span><div><b>Il vetro fa respirare il colore</b><span class="muted">Le card sono traslucide sopra un campo di luce che cambia con la palette. Mai blocchi pieni scuri su chiaro.</span></div></div>
+      <div class="pillar"><span class="dot"></span><div><b>Due voci tipografiche</b><span class="muted">Un serif morbido per le frasi che motivano, un grottesco tabulare per carichi e ripetizioni.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- LOGO -->
+<section id="logo">
+  <div class="sec-head">
+    <span class="eyebrow">Logo</span>
+    <h2>Tre strade per il <em>marchio</em></h2>
+    <p class="muted">Tutte partono dal logo attuale (Sisifo che spinge il masso sul plateau). Il masso diventa un'orb sfumata, così il colore della palette vive dentro il marchio.</p>
+  </div>
+  <div class="logos">
+    <article class="glass logo-card">
+      <div class="logo-stage">
+        <svg viewBox="0 0 120 120" aria-label="Variante A">
+          <path d="M4 108 L80 44 L114 44" fill="none" style="stroke:var(--ink)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="47" cy="44" r="19" fill="url(#orb)"/>
+          <path d="M32 60 L21 64 L13 80 L25 90 M13 80 L7 105" fill="none" style="stroke:var(--ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="24" cy="55" r="6" style="fill:var(--ink)"/>
+        </svg>
+      </div>
+      <h3>A · Sisifo morbido</h3>
+      <p>Il logo di oggi con tratti più spessi e il masso luminoso. Massima continuità, ma la figura si perde sotto i 32 px.</p>
+    </article>
+    <article class="glass logo-card">
+      <span class="badge">Consigliato</span>
+      <div class="logo-stage">
+        <svg viewBox="0 0 120 120" aria-label="Variante B" style="color:var(--ink)"><use href="#mark-b"/></svg>
+      </div>
+      <h3>B · Masso in quota</h3>
+      <p>Un altopiano dal profilo arrotondato con l'orb appoggiata in cima. Racconta la storia a salita finita, è leggibile a 16 px e funziona da icona.</p>
+    </article>
+    <article class="glass logo-card">
+      <div class="logo-stage">
+        <svg viewBox="0 0 120 120" aria-label="Variante C">
+          <rect x="30" y="22" width="18" height="80" rx="9" style="fill:var(--ink)"/>
+          <circle cx="66" cy="46" r="24" fill="url(#orb)"/>
+          <rect x="24" y="96" width="70" height="8" rx="4" style="fill:var(--ink)" opacity=".18"/>
+        </svg>
+      </div>
+      <h3>C · Monogramma P</h3>
+      <p>L'asta della P e il masso come pancia della lettera. Molto iconico per l'app, ma perde il racconto della salita.</p>
+    </article>
+  </div>
+
+  <div class="icons">
+    <div class="glass">
+      <span class="eyebrow">Icona dell'app (variante B)</span>
+      <div class="icon-row">
+        <figure><div class="appicon ai-glow"><svg viewBox="0 0 120 120" style="color:#fff"><use href="#mark-b"/></svg></div><figcaption>Alba</figcaption></figure>
+        <figure><div class="appicon ai-dark"><svg viewBox="0 0 120 120" style="color:#F6F2EE"><use href="#mark-b"/></svg></div><figcaption>Notte</figcaption></figure>
+        <figure><div class="appicon ai-mono ai-round"><svg viewBox="0 0 120 120" style="color:var(--ink)"><use href="#mark-b"/></svg></div><figcaption>Rotonda</figcaption></figure>
+        <figure><div class="appicon ai-mono"><svg viewBox="0 0 120 120" style="color:var(--ink-2)"><path d="M16 100 L42 64 H82 L106 100 Z" fill="currentColor" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/><circle cx="68" cy="42" r="18" fill="currentColor"/></svg></div><figcaption>Monocromatica</figcaption></figure>
+      </div>
+      <p class="muted" style="font-size:13px">Su Android l'icona adattiva usa lo sfondo "Alba" come livello di fondo e il marchio bianco come primo piano; la versione monocromatica serve per le icone a tema di Android 13+.</p>
+    </div>
+    <div class="glass">
+      <span class="eyebrow">Composizioni e regole</span>
+      <div class="lockups">
+        <div class="lk"><svg viewBox="0 0 120 120" style="color:var(--ink)"><use href="#mark-b"/></svg><span>plateau</span></div>
+        <div class="lk inv"><svg viewBox="0 0 120 120" style="color:#F6F2EE"><use href="#mark-b"/></svg><span>plateau</span></div>
+      </div>
+      <div class="rules">
+        <div><b>16 dp</b>dimensione minima del marchio</div>
+        <div><b>½ orb</b>spazio libero attorno</div>
+        <div><b>1 orb</b>sempre sfumata, mai piatta a colori</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PALETTE -->
+<section id="palette">
+  <div class="sec-head">
+    <span class="eyebrow">Palette · tocca per applicarla a tutta la pagina</span>
+    <h2>Quattro <em>luci</em> per la vetta</h2>
+    <p class="muted">Ogni palette ha tre colori di alone (le sfumature sullo sfondo), un colore d'azione e un verde per i progressi. I neutri restano gli stessi, caldi in chiaro e grafite in scuro.</p>
+  </div>
+  <div class="pal-grid" id="palGrid"></div>
+  <div class="glass pal-detail">
+    <div class="roles" id="roles"></div>
+    <div class="contrast">
+      <span class="eyebrow">Contrasto (palette attiva)</span>
+      <div class="cbox" style="background:var(--accent);color:var(--on-accent)"><span>Inizia allenamento</span><span class="num" id="cr1"></span></div>
+      <div class="cbox" style="background:var(--surface-solid);color:var(--accent-ink);border:1px solid var(--line)"><span>+2,5 kg rispetto all'ultima volta</span><span class="num" id="cr2"></span></div>
+      <p class="muted" style="font-size:13px">Il colore d'azione non va mai usato come testo su sfondo chiaro: per il testo si usa la sua versione scurita (<code class="inline">accentText</code>), come già previsto da DESIGN.md.</p>
+    </div>
+  </div>
+</section>
+
+<!-- TYPE -->
+<section id="tipografia">
+  <div class="sec-head">
+    <span class="eyebrow">Tipografia</span>
+    <h2>Un serif che <em>incoraggia</em>, un grottesco che conta</h2>
+  </div>
+  <div class="type-grid">
+    <div class="glass">
+      <span class="eyebrow">Fraunces · titoli emotivi</span>
+      <div class="spec-big">Il masso <em>sale.</em></div>
+      <p class="muted">Serif morbido e contemporaneo, come nel primo riferimento. Si usa solo per frasi brevi: titolo del giorno, traguardi, schermate vuote. Il corsivo marca la parola chiave.</p>
+      <div class="scale">
+        <div><code>display 34/38</code><span style="font:500 26px/1.1 var(--f-display)">Tre settimane di fila</span></div>
+        <div><code>headline 24/28</code><span style="font:500 20px/1.2 var(--f-display)">I tuoi programmi</span></div>
+        <div><code>body 15/22 Inter</code><span>Panca piana, 4 serie da 6 ripetizioni con 2 minuti di recupero.</span></div>
+        <div><code>label 12/16 Inter</code><span style="font-size:12px;font-weight:500;letter-spacing:.02em">PETTO · TRICIPITI</span></div>
+      </div>
+    </div>
+    <div class="glass">
+      <span class="eyebrow">Space Grotesk · numeri tabulari</span>
+      <div class="numbers">102,5<small> kg</small></div>
+      <div class="numbers" style="font-size:40px">5 × 6<small> reps</small></div>
+      <p class="muted">Resta il carattere attuale per carichi, ripetizioni, timer e bottoni: cifre tabulari, così le colonne delle serie restano allineate. Inter resta per il testo corrente.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MATERIALI -->
+<section id="materiali">
+  <div class="sec-head">
+    <span class="eyebrow">Materiali ed effetti</span>
+    <h2>Alone, vetro, <em>ombre colorate</em></h2>
+    <p class="muted">Ricette prese dai riferimenti e tradotte per Jetpack Compose, con un occhio alle prestazioni su telefoni di fascia media.</p>
+  </div>
+  <div class="fx-grid">
+    <article class="glass fx">
+      <div class="fx-demo" style="background:var(--bg)">
+        <span class="sorb" style="position:absolute;width:120px;height:120px;border-radius:50%;left:10%;top:-10%;background:var(--g1);filter:blur(30px);opacity:.9"></span>
+        <span style="position:absolute;width:110px;height:110px;border-radius:50%;right:8%;top:20%;background:var(--g2);filter:blur(30px);opacity:.8"></span>
+        <span style="position:absolute;width:100px;height:100px;border-radius:50%;left:35%;bottom:-25%;background:var(--g3);filter:blur(30px);opacity:.8"></span>
+      </div>
+      <h3>Campo di luce</h3>
+      <dl><dt>Orb</dt><dd>3, colori g1 g2 g3</dd><dt>Sfocatura</dt><dd>60–80 dp</dd><dt>Opacità</dt><dd>60% chiaro · 35% scuro</dd><dt>Moto</dt><dd>deriva lenta, 18–26 s</dd></dl>
+      <p class="compose">Compose: disegna gradienti radiali già sfumati su <code class="inline">Canvas</code> invece di <code class="inline">Modifier.blur</code> (che esiste solo da Android 12 ed è costoso).</p>
+    </article>
+    <article class="glass fx">
+      <div class="fx-demo">
+        <span style="position:absolute;width:90px;height:90px;border-radius:50%;left:18%;top:15%;background:var(--accent);filter:blur(14px);opacity:.8"></span>
+        <div class="demo-glass"><b class="num" style="font-size:18px">392 kcal</b><br><span class="muted">vetro su colore</span></div>
+      </div>
+      <h3>Vetro</h3>
+      <dl><dt>Superficie</dt><dd>bianco 72% · grafite 66%</dd><dt>Sfocatura</dt><dd>16–22 dp</dd><dt>Bordo</dt><dd>1 dp bianco 85%</dd><dt>Raggio</dt><dd>22–32 dp</dd></dl>
+      <p class="compose">Compose: superficie semitrasparente più bordo chiaro. Per la sfocatura reale dello sfondo si può usare la libreria Haze; senza, alza l'opacità all'85%.</p>
+    </article>
+    <article class="glass fx">
+      <div class="fx-demo">
+        <div class="radii">
+          <span style="border-radius:12px"></span><span style="border-radius:16px"></span><span style="border-radius:24px"></span><span style="border-radius:999px;width:84px"></span>
+        </div>
+      </div>
+      <h3>Forme e ombre</h3>
+      <dl><dt>Raggi</dt><dd>12 · 16 · 24 · 32 · pillola</dd><dt>Ombra</dt><dd>0 1 2 ink 6% + 0 14 34 accent 28%</dd><dt>Azione</dt><dd>bagliore del colore d'azione</dd></dl>
+      <p class="compose">Compose: <code class="inline">Modifier.shadow(16.dp, shape, spotColor = accent.copy(alpha = .3f))</code>. Le ombre colorate funzionano da Android 9.</p>
+    </article>
+  </div>
+</section>
+
+<!-- MOVIMENTO -->
+<section id="movimento">
+  <div class="sec-head">
+    <span class="eyebrow">Movimento · tocca gli esempi</span>
+    <h2>Il masso <em>arriva e si posa</em></h2>
+    <p class="muted">Ciò che entra rallenta e si ferma morbido, ciò che esce accelera ed è più breve. Il rimbalzo c'è una volta sola, quando confermi qualcosa. Nessuna animazione rallenta l'inserimento di una serie.</p>
+  </div>
+  <div class="glass mo">
+    <span class="eyebrow">Curve e durate</span>
+    <div class="curves">
+      <div class="curve"><svg viewBox="0 0 100 100"><path d="M10 90 C30 90 10 10 90 10" fill="none" style="stroke:var(--accent)" stroke-width="3" stroke-linecap="round"/></svg>standard · cambi sul posto</div>
+      <div class="curve"><svg viewBox="0 0 100 100"><path d="M10 90 C14 34 18 10 90 10" fill="none" style="stroke:var(--accent)" stroke-width="3" stroke-linecap="round"/></svg>decelerate · entrate</div>
+      <div class="curve"><svg viewBox="0 0 100 100"><path d="M10 90 C34 90 74 78 90 10" fill="none" style="stroke:var(--ink-2)" stroke-width="3" stroke-linecap="round"/></svg>accelerate · uscite</div>
+      <div class="curve"><svg viewBox="0 0 100 100"><path d="M10 90 C30 -10 50 2 62 14 S80 12 90 10" fill="none" style="stroke:var(--progress)" stroke-width="3" stroke-linecap="round"/></svg>pop · solo conferme</div>
+    </div>
+    <p class="spec">100 istantaneo · 150 breve · 250 medio · 350 lungo · 500 brand · 600 conteggio · 30 sequenza (ms)</p>
+  </div>
+  <div class="mo-feature">
+    <article class="glass mo">
+      <div class="mo-stage"><div class="demo-tabs" id="demoTabs" role="tablist" aria-label="Esempio tab bar">
+        <span class="t-orb orb-bg" id="tOrb" aria-hidden="true"></span>
+        <button class="on" role="tab" aria-selected="true" aria-label="Oggi" data-g="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8H4z"/></svg></button>
+        <button role="tab" aria-selected="false" aria-label="Sessione" data-g="lift"><svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></button>
+        <button role="tab" aria-selected="false" aria-label="Schede" data-g="flip"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6"/></svg></button>
+        <button role="tab" aria-selected="false" aria-label="Scopri" data-g="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></svg></button>
+        <button role="tab" aria-selected="false" aria-label="Progressi" data-g="climb"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></button>
+        <button role="tab" aria-selected="false" aria-label="Foto" data-g="shutter"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      </div></div>
+      <h3>Tab bar · l'orb rotola</h3>
+      <p>Una sola pallina indica la tab attiva e rotola da una voce all'altra: in corsa si allunga nella direzione del moto, poi si posa con una molla. Ogni icona ha il suo gesto: Oggi saltella, il manubrio oscilla, la scheda gira, la lente cerca, la freccia sale, l'otturatore scatta. Prova a saltare dalla prima all'ultima.</p>
+      <p class="spec">molla 0.72 · allungamento max +45% · gesto icona 560 ms</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage"><div class="pbar">
+        <div class="pbar-top"><span id="pLabel">Serie 3 di 12</span><b id="pPct">25%</b></div>
+        <div class="ptrack" id="pTrack" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="3" aria-label="Avanzamento sessione">
+          <span class="rail"></span><span class="fill" id="pFill"></span><span class="ring" id="pRing"></span><span class="ball orb-bg" id="pBall"><i id="pMark"></i></span>
+        </div>
+        <div class="pbar-btns"><button type="button" class="pri" id="pAdd">Completa serie</button><button type="button" id="pSub">Annulla</button><button type="button" id="pFull">Fino in cima</button></div>
+      </div></div>
+      <h3>Barra di progresso · il masso sale</h3>
+      <p>La barra cresce con la sfumatura Alba e in punta il masso rotola davvero: il segno bianco gira di quanto ha percorso. Se annulli torna indietro più in fretta. Al 100% il masso fa un pop e manda un anello di luce.</p>
+      <p class="spec">crescita 500 decelerate · calo 250 accelerate · arrivo pop + anello</p>
+    </article>
+  </div>
+  <div class="mo-grid">
+    <article class="glass mo">
+      <div class="mo-stage"><button class="demo-btn" type="button">Inizia allenamento</button></div>
+      <h3>Bottone primario</h3>
+      <p>Tieni premuto: scende a 0.97 e l'alone si allarga. Al rilascio torna su con una molla.</p>
+      <p class="spec">0.97 · molla press · ombra +20%</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage"><button class="demo-set" id="demoSet" type="button" aria-pressed="false"><span style="font-weight:700;color:var(--accent-ink)">3</span><span><span class="num">102,5</span> kg</span><span><span class="num">6</span> reps</span><span class="ck"><i></i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span></button></div>
+      <h3>Completa serie</h3>
+      <p>Il momento di brand: il check si riempie con un pop, la riga sfuma, vibrazione di conferma. Tocca di nuovo per ripetere.</p>
+      <p class="spec">check pop · riga 250 · bordo settle · aptica</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage"><div class="step"><button type="button" id="stepDown" aria-label="Togli 2,5 kg">−</button><div class="roll" id="roll" aria-live="polite"><span>100</span></div><button type="button" id="stepUp" aria-label="Aggiungi 2,5 kg">+</button></div></div>
+      <h3>Numeri che cambiano</h3>
+      <p>La cifra nuova arriva dall'alto se il valore sale, dal basso se scende. Così senti la direzione anche senza leggere.</p>
+      <p class="spec">150 decelerate · spostamento ½ altezza</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage"><div class="screens" id="screens"><div class="parent">Schede</div><div class="child">Push A</div></div><button class="replay" type="button" id="pushBtn">Apri</button></div>
+      <h3>Schermata figlia</h3>
+      <p>Entra da destra con dissolvenza, quella sotto arretra. Il cambio tab invece è solo una dissolvenza, perché le tab sono allo stesso livello.</p>
+      <p class="spec">asse X 12% · 350 entrata · 250 uscita</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage"><div class="stagger" id="stagger"></div><button class="replay" type="button" id="staggerBtn">Ripeti</button></div>
+      <h3>Lista che appare</h3>
+      <p>Gli elementi salgono di 8 dp uno dopo l'altro. La sequenza vale solo per i primi sei: gli altri arrivano insieme.</p>
+      <p class="spec">250 decelerate · +30 ms per elemento</p>
+    </article>
+    <article class="glass mo">
+      <div class="mo-stage timer-demo"><svg viewBox="0 0 100 100" aria-label="Timer di recupero"><circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--line)" stroke-width="9"/><circle class="run" id="tRing" cx="50" cy="50" r="40" fill="none" stroke="url(#orb)" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="0" transform="rotate(-90 50 50)"/><text id="tTxt" x="50" y="57" text-anchor="middle" style="fill:var(--ink);font:700 20px var(--f-num)">0:08</text></svg><button class="replay" type="button" id="tBtn">Avvia</button></div>
+      <h3>Timer di recupero</h3>
+      <p>L'anello si svuota a velocità costante. Negli ultimi 3 secondi pulsa una volta al secondo, a zero diventa verde.</p>
+      <p class="spec">lineare · pulsazione 1.06 · fine = progress</p>
+    </article>
+  </div>
+  <div class="glass mo">
+    <span class="eyebrow">Tutte le interazioni</span>
+    <div class="mo-table"><table>
+      <thead><tr><th>Interazione</th><th>Cosa succede</th><th>Specifica</th></tr></thead>
+      <tbody>
+        <tr><td>Cambio tab</td><td>Dissolvenza incrociata, la nuova schermata cresce da 0.97 a 1</td><td>out 90 · in 210 +90</td></tr>
+        <tr><td>Schermata figlia</td><td>Entra da destra del 12%, indietro l'inverso; il gesto indietro segue il dito</td><td>350 dec · 250 acc</td></tr>
+        <tr><td>Card o riga premuta</td><td>Scende a 0.985</td><td>molla press</td></tr>
+        <tr><td>Bottom sheet</td><td>Sale dal basso, sfondo scurito al 32%; chiusura più rapida</td><td>350 dec · 250 acc</td></tr>
+        <tr><td>Dialog</td><td>Dissolvenza e scala da 0.92</td><td>250 dec · 150 acc</td></tr>
+        <tr><td>Chip e filtri</td><td>Il colore cambia, la spunta si allarga da sinistra</td><td>150 standard</td></tr>
+        <tr><td>Timer di recupero</td><td>L'anello si svuota in modo continuo; ultimi 3 s l'orb pulsa; a zero diventa verde e vibra</td><td>lineare · pulsazione 1.06</td></tr>
+        <tr><td>Nuovo record</td><td>Gli aloni fanno un respiro, il numero conta fino al valore, vibrazione lunga</td><td>600 dec</td></tr>
+        <tr><td>Anelli settimana</td><td>Si disegnano da zero uno dopo l'altro, solo la prima volta</td><td>500 dec · +40 ms</td></tr>
+        <tr><td>Caricamento</td><td>Scheletri con un riflesso che scorre; cerchio di attesa solo dopo 1 s</td><td>1200 lineare</td></tr>
+        <tr><td>Errore</td><td>Il campo oscilla 3 volte di 4 dp, bordo e icona di errore, vibrazione di rifiuto</td><td>300 totale</td></tr>
+        <tr><td>Elimina serie</td><td>La riga segue il dito, oltre il 40% esce; snackbar con Annulla</td><td>250 acc · settle</td></tr>
+        <tr><td>Snackbar</td><td>Sale sopra la tab bar, resta 4 s</td><td>350 dec · 250 acc</td></tr>
+        <tr><td>Splash</td><td>L'orb rotola su per il pendio e si posa sull'altopiano</td><td>500 · settle</td></tr>
+        <tr><td>Movimento ridotto</td><td>Solo dissolvenze brevi; niente scale, rimbalzi o sequenze. Aptica e colori restano</td><td>≤ 150</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- MOCKUP -->
+<section id="mockup">
+  <div class="sec-head">
+    <span class="eyebrow">Applicazione</span>
+    <h2>Come si vede <em>in palestra</em></h2>
+    <p class="muted">Tre schermate di esempio con dati inventati. L'avatar è un'orb con l'iniziale, le icone dei muscoli sono grafiche: nessuna foto.</p>
+  </div>
+  <div class="phones">
+    <!-- HOME -->
+    <div>
+      <div class="phone"><div class="screen">
+        <span class="sorb" style="width:220px;height:220px;left:-40px;top:150px;background:var(--g1)"></span>
+        <span class="sorb" style="width:200px;height:200px;right:-50px;top:200px;background:var(--g2)"></span>
+        <span class="sorb" style="width:160px;height:160px;left:60px;top:300px;background:var(--g3)"></span>
+        <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+        <div class="sc">
+          <div class="row"><span class="avatar">M</span><b style="font-size:14px">Sabato 28 nov</b><span class="iconbtn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+          <div class="week" id="week1"></div>
+          <div class="s-title">Tre settimane di fila.<br>Il masso <em>sale.</em></div>
+          <div class="carousel">
+            <div class="pillc sm"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg></span></div>
+            <div class="pillc lg"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff9,var(--g1) 35%,var(--accent) 80%,var(--g2))"><svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></span><b>Petto</b><small>12 SERIE</small></div>
+            <div class="pillc sm"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 50%,var(--g3))"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg></span></div>
+          </div>
+          <div class="hint">Push A · 5 esercizi · circa 55 min</div>
+          <div class="cta">Inizia allenamento</div>
+          <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 1-5 1-7z"/></svg></span><div><b class="num">100 kg × 5</b><span>Record panca · martedì</span></div><svg class="spark" data-spark="60,62,61,66,70,72,78" viewBox="0 0 72 26"></svg></div>
+        </div>
+        <div class="tabbar"><span class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8H4z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6M9 13h6"/></svg></span><span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg></span></div>
+      </div></div>
+      <p class="phone-cap">Oggi · tema chiaro</p>
+    </div>
+
+    <!-- SESSIONE -->
+    <div>
+      <div class="phone force-dark"><div class="screen">
+        <span class="sorb" style="width:240px;height:240px;right:-80px;top:-60px;background:var(--accent)"></span>
+        <span class="sorb" style="width:180px;height:180px;left:-70px;top:380px;background:var(--g3)"></span>
+        <div class="sbar"><span>9:58</span><span>●●● 92%</span></div>
+        <div class="sc">
+          <div class="row"><span class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span><span class="eyebrow">Esercizio 1 di 5</span><span class="iconbtn"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+          <div style="font:500 28px/1.05 var(--f-display)">Panca piana</div>
+          <div style="display:flex;gap:6px"><span class="mchip on">Petto</span><span class="mchip">Tricipiti</span><span class="mchip">Spalle</span></div>
+          <div class="muted" style="font-size:12px">Ultima volta: <span class="num" style="color:var(--ink)">100 kg × 5, 5, 4</span></div>
+          <div class="sets">
+            <div class="set done"><span class="muted">1</span><span><span class="num">100</span> kg</span><span><span class="num">6</span> reps</span><span class="check"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span></div>
+            <div class="set done"><span class="muted">2</span><span><span class="num">100</span> kg</span><span><span class="num">6</span> reps</span><span class="check"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span></div>
+            <div class="set now"><span style="color:var(--accent-ink);font-weight:700">3</span><span><span class="num">102,5</span> kg</span><span><span class="num">6</span> reps</span><span></span></div>
+            <div class="set"><span class="muted">4</span><span class="muted"><span class="num">102,5</span> kg</span><span class="muted"><span class="num">6</span> reps</span><span></span></div>
+          </div>
+          <div class="card ring-timer">
+            <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" style="stroke:var(--line)" stroke-width="6"/><circle cx="30" cy="30" r="25" fill="none" stroke="url(#orb)" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="52" transform="rotate(-90 30 30)"/></svg>
+            <div><b class="num" style="font-size:22px">1:24</b><div class="muted" style="font-size:11.5px">Recupero · e1RM stimato <span class="num" style="color:var(--ink)">122 kg</span></div></div>
+          </div>
+          <div class="cta">Completa serie 3</div>
+        </div>
+        <div class="tabbar"><span class="on"><svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M10 3h4"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg></span></div>
+      </div></div>
+      <p class="phone-cap">Sessione · tema scuro</p>
+    </div>
+
+    <!-- PROGRESSI -->
+    <div>
+      <div class="phone"><div class="screen">
+        <span class="sorb" style="width:260px;height:200px;left:-30px;top:60px;background:var(--g2)"></span>
+        <span class="sorb" style="width:200px;height:200px;right:-60px;top:20px;background:var(--g1)"></span>
+        <div class="sbar"><span>19:27</span><span>●●● 64%</span></div>
+        <div class="sc">
+          <div class="row"><div><div class="eyebrow">Progressi</div><div style="font:500 26px/1.1 var(--f-display);margin-top:6px">Il tuo <em style="color:var(--accent-ink)">altopiano</em></div></div><span class="iconbtn"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span></div>
+          <div class="card" style="display:grid;gap:10px">
+            <div class="row"><div><div class="muted" style="font-size:11px">Volume settimanale</div><b class="num" style="font-size:26px">18.420<span class="muted" style="font-size:13px"> kg</span></b></div><span class="pill-dark">+8% vs media</span></div>
+            <div class="bars" id="bars1"></div>
+            <div class="blabels"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+          </div>
+          <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><div><b class="num">82,4 kg</b><span>Peso corporeo · stabile</span></div><svg class="spark" data-spark="83,82.8,82.9,82.6,82.5,82.4,82.4" viewBox="0 0 72 26"></svg></div>
+          <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 45%,var(--g3))"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span><div><b class="num">Squat 140 kg</b><span>e1RM · +12 kg in 8 settimane</span></div><svg class="spark" data-spark="128,129,131,133,134,137,140" viewBox="0 0 72 26"></svg></div>
+          <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 1-5 1-7z"/></svg></span><div><b class="num">21 giorni</b><span>Serie consecutiva</span></div><span class="muted num" style="font-size:11px">record</span></div>
+        </div>
+        <div class="tabbar"><span><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8H4z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6M9 13h6"/></svg></span><span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></svg></span><span class="on"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg></span></div>
+      </div></div>
+      <p class="phone-cap">Progressi · tema chiaro</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO / DON'T -->
+<section id="regole">
+  <div class="sec-head"><span class="eyebrow">Regole</span><h2>Cosa fare e cosa <em>evitare</em></h2></div>
+  <div class="dd">
+    <div class="glass"><h3>Sì</h3><ul>
+      <li>Alone di colore dietro i contenuti, mai sopra il testo.</li>
+      <li>Una sola azione piena per schermata, a pillola, con bagliore del colore d'azione.</li>
+      <li>Tab bar flottante di vetro: cerchi velati per le voci, cerchio pieno nel colore d'azione per quella attiva.</li>
+      <li>Card di vetro con bordo chiaro da 1 dp e raggi da 22 a 32 dp.</li>
+      <li>Anelli e orb per mostrare progresso; numeri grandi in Space Grotesk.</li>
+      <li>Grafiche al tratto (stile della figura di Sisifo) per stati vuoti e traguardi.</li>
+    </ul></div>
+    <div class="glass"><h3>No</h3><ul>
+      <li>Fotografie di persone o palestre, anche come sfondo.</li>
+      <li>Gradienti sotto i numeri delle serie: lì serve contrasto pieno.</li>
+      <li>Rosso e verde come unica differenza tra due stati.</li>
+      <li>Serif per dati, tabelle o etichette.</li>
+      <li>Più di tre colori di alone nella stessa schermata.</li>
+    </ul></div>
+  </div>
+  <div class="glass next">
+    <span class="eyebrow">Impatto sul codice</span>
+    <p>Questa direzione cambia due regole dell'attuale DESIGN.md, che oggi vieta gradienti e ombre e usa la palette Basalt/Ember. Se la scegli:</p>
+    <ol>
+      <li>aggiorno <code class="inline">design/tokens.json</code> e <code class="inline">ui/theme/</code> con la palette scelta e i nuovi ruoli <code class="inline">glow1–3</code>, <code class="inline">glass</code>, <code class="inline">glowShadow</code>;</li>
+      <li>ridisegno <code class="inline">PlateauMark</code> e l'icona adattiva sulla variante scelta;</li>
+      <li>aggiungo Fraunces come carattere per i titoli e riscrivo le sezioni Colori, Forme e "Da non fare" di DESIGN.md.</li>
+    </ol>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var PALS=[
+    {id:"alba",name:"Alba in quota",note:"Consigliata",desc:"Pesca, rosa e lilla come il primo riferimento. La più luminosa e riconoscibile.",
+     g1:"#FFB36B",g2:"#FF5FA2",g3:"#A98BFF",accent:"#FF6A2B",on:"#1A1210",progress:"#2DBE8C"},
+    {id:"ember",name:"Ember solido",note:"Continuità",desc:"Monocromia arancio come il secondo riferimento. Evolve il brand attuale senza strappi.",
+     g1:"#FFC58A",g2:"#FF8A4C",g3:"#FFE2BF",accent:"#FF7A3D",on:"#1A1210",progress:"#2FBF8F"},
+    {id:"vetta",name:"Vetta fredda",note:"Alternativa",desc:"Cobalto, acqua e lavanda. Più tecnica e sportiva, si distingue dai tracker arancioni.",
+     g1:"#8FB4FF",g2:"#5BE0D0",g3:"#C9B8FF",accent:"#3D5BFF",on:"#FFFFFF",progress:"#22B892"},
+    {id:"corallo",name:"Corallo e menta",note:"Energica",desc:"Corallo, burro e menta. Estiva e giocosa, adatta a un pubblico più giovane.",
+     g1:"#FF8A7A",g2:"#FFD66B",g3:"#6FDDB3",accent:"#FF5A4E",on:"#1A1210",progress:"#1FB68A"}
+  ];
+  var grid=document.getElementById("palGrid"), root=document.documentElement;
+  PALS.forEach(function(p){
+    var b=document.createElement("button");
+    b.className="pal"; b.type="button"; b.id="pal-"+p.id; b.setAttribute("aria-pressed","false");
+    b.innerHTML='<div class="pal-hero" style="background:#fff8"><i style="width:90px;height:90px;left:-10px;top:-20px;background:'+p.g1+'"></i><i style="width:90px;height:90px;right:-10px;top:10px;background:'+p.g2+'"></i><i style="width:80px;height:80px;left:35%;bottom:-30px;background:'+p.g3+'"></i></div>'+
+      '<div class="pal-name"><b>'+p.name+'</b><small>'+p.note+'</small></div>'+
+      '<div class="sw">'+[p.g1,p.g2,p.g3,p.accent,p.progress].map(function(c){return '<span title="'+c+'" style="background:'+c+'"></span>'}).join("")+'</div>'+
+      '<p>'+p.desc+'</p>';
+    b.addEventListener("click",function(){apply(p.id)});
+    grid.appendChild(b);
+  });
+  function lum(h){h=h.replace("#","");var c=[0,2,4].map(function(i){var v=parseInt(h.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+  function cr(a,b){var x=lum(a),y=lum(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05))}
+  function darken(h,t){h=h.replace("#","");var o="#";for(var i=0;i<6;i+=2){var v=Math.round(parseInt(h.substr(i,2),16)*(1-t));o+=("0"+v.toString(16)).slice(-2)}return o}
+  function apply(id){
+    var p=PALS.filter(function(x){return x.id===id})[0]||PALS[0];
+    if(p.id==="alba") root.removeAttribute("data-palette"); else root.setAttribute("data-palette",p.id);
+    PALS.forEach(function(x){document.getElementById("pal-"+x.id).setAttribute("aria-pressed",String(x.id===p.id))});
+    var ink=darken(p.accent,.38);
+    var rows=[["Alone 1","glow1",p.g1],["Alone 2","glow2",p.g2],["Alone 3","glow3",p.g3],["Azione","primary",p.accent],["Testo d'azione (chiaro)","accentText",ink],["Progresso","progress",p.progress]];
+    document.getElementById("roles").innerHTML='<span class="eyebrow">Ruoli · '+p.name+'</span>'+rows.map(function(r){return '<div class="role"><span class="s" style="background:'+r[2]+'"></span><span>'+r[0]+' <code>'+r[1]+'</code></span><code>'+r[2].toUpperCase()+'</code></div>'}).join("");
+    var c1=cr(p.accent,p.on), c2=cr(ink,"#FFFFFF");
+    document.getElementById("cr1").textContent=c1.toFixed(1)+":1 "+(c1>=4.5?"AA":"AA grande");
+    document.getElementById("cr2").textContent=c2.toFixed(1)+":1 "+(c2>=4.5?"AA":"no");
+    try{localStorage.setItem("plateau-pal",p.id)}catch(e){}
+  }
+  var saved="alba"; try{saved=localStorage.getItem("plateau-pal")||"alba"}catch(e){}
+  apply(saved);
+
+  // anelli della settimana
+  var days=["L","M","M","G","V","S","D"], vals=[1,.6,1,.85,.4,0,0];
+  document.getElementById("week1").innerHTML=days.map(function(d,i){
+    var v=vals[i],C=2*Math.PI*12, today=i===4;
+    return '<div><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="none" style="stroke:var(--line)" stroke-width="4"/>'+
+      (v?'<circle cx="15" cy="15" r="12" fill="none" stroke="url(#orb)" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-v))+'" transform="rotate(-90 15 15)"/>':'')+
+      '</svg><span style="'+(today?'color:var(--ink);font-weight:700':'')+'">'+d+'</span></div>';
+  }).join("");
+
+  // barre volume
+  var bv=[.55,.8,.35,.9,.62,0,0];
+  document.getElementById("bars1").innerHTML=bv.map(function(v,i){return '<i class="'+(i===3?'on':'')+'" style="height:'+Math.max(v*100,8)+'%;'+(v?'':'opacity:.4')+'"></i>'}).join("");
+
+  var RM=false; try{RM=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
+  // movimento: tab bar con orb che rotola (molla simulata, allungamento dalla velocità)
+  var tabs=[].slice.call(document.querySelectorAll("#demoTabs button")), orb=document.getElementById("tOrb");
+  var ox=0, ov=0, otarget=0, raf=0;
+  function centerOf(b){return b.offsetLeft}
+  function stepOrb(){
+    var k=170, c=2*0.72*Math.sqrt(k), dt=1/60;           // molla damping 0.72
+    for(var i=0;i<2;i++){var a=-k*(ox-otarget)-c*ov; ov+=a*dt/2; ox+=ov*dt/2}
+    var st=Math.min(Math.abs(ov)/900,0.45), dir=ov>=0?1:-1;
+    orb.style.transformOrigin=(dir>0?"75%":"25%")+" 50%";
+    orb.style.transform="translateX("+ox+"px) scale("+(1+st)+","+(1-st*.35)+")";
+    orb.style.backgroundPosition=(-dir*st*12)+"px 0";
+    if(Math.abs(ox-otarget)>0.3||Math.abs(ov)>2) raf=requestAnimationFrame(stepOrb); else {ox=otarget;ov=0;orb.style.transform="translateX("+ox+"px)";raf=0}
+  }
+  function moveOrb(b,instant){otarget=centerOf(b); if(instant||RM){ox=otarget;ov=0;orb.style.transform="translateX("+ox+"px)";return} if(!raf) raf=requestAnimationFrame(stepOrb)}
+  var GESTURES={
+    home:[{transform:"none"},{transform:"translateY(-6px)"},{transform:"none"},{transform:"translateY(-3px)"},{transform:"none"}],
+    lift:[{transform:"none"},{transform:"rotate(-20deg)"},{transform:"rotate(16deg)"},{transform:"rotate(-8deg)"},{transform:"rotate(3deg)"},{transform:"none"}],
+    flip:[{transform:"perspective(80px) rotateY(0)"},{transform:"perspective(80px) rotateY(360deg)"}],
+    search:[{transform:"rotate(-40deg) scale(1)"},{transform:"rotate(-10deg) scale(1.18)"},{transform:"none"}],
+    climb:[{transform:"none"},{transform:"translate(4px,-4px)"},{transform:"translate(-2px,2px)"},{transform:"translate(1px,-1px)"},{transform:"none"}],
+    shutter:[{transform:"scale(1)"},{transform:"scale(.72)"},{transform:"scale(1.12)"},{transform:"scale(.96)"},{transform:"scale(1)"}]
+  };
+  tabs.forEach(function(b){b.addEventListener("click",function(){
+    if(b.classList.contains("on")) return;
+    tabs.forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-selected",String(x===b))});
+    moveOrb(b);
+    if(!RM&&b.animate){var svg=b.querySelector("svg");svg.animate(GESTURES[b.dataset.g],{duration:560,easing:"cubic-bezier(.2,0,0,1)"})}
+  })});
+  requestAnimationFrame(function(){moveOrb(tabs[0],true)});
+  addEventListener("resize",function(){var on=tabs.filter(function(x){return x.classList.contains("on")})[0];if(on)moveOrb(on,true)});
+
+  // barra di progresso con il masso che rotola
+  var TOTAL=12, done=3, shown=3, pAnim=0;
+  var track=document.getElementById("pTrack"), fill=document.getElementById("pFill"), ball=document.getElementById("pBall"), mark=document.getElementById("pMark"), ring=document.getElementById("pRing");
+  function drawP(v){
+    var W=track.clientWidth, R=13, x=R+(W-2*R)*(v/TOTAL);
+    fill.style.width=x+"px"; ball.style.left=x+"px"; ring.style.left=x+"px";
+    mark.style.transform="rotate("+((x-R)/R*180/Math.PI)+"deg)";
+  }
+  function easeDec(t){ // approssima cubic-bezier(.05,.7,.1,1)
+    return 1-Math.pow(1-t,4)}
+  function easeAcc(t){return t*t*t}
+  function setP(n){
+    n=Math.max(0,Math.min(TOTAL,n)); var from=shown, up=n>=from; done=n;
+    document.getElementById("pLabel").textContent="Serie "+n+" di "+TOTAL;
+    document.getElementById("pPct").textContent=Math.round(n/TOTAL*100)+"%";
+    track.setAttribute("aria-valuenow",n);
+    cancelAnimationFrame(pAnim);
+    if(RM){shown=n;drawP(n);return}
+    var dur=up?500:250, t0=performance.now();
+    (function tick(now){
+      var t=Math.min(1,(now-t0)/dur), e=up?easeDec(t):easeAcc(t); shown=from+(n-from)*e; drawP(shown);
+      if(t<1) pAnim=requestAnimationFrame(tick);
+      else if(n===TOTAL&&ball.animate){
+        ball.animate([{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(.95)"},{transform:"scale(1)"}],{duration:500,easing:"cubic-bezier(.2,0,0,1)"});
+        ring.animate([{opacity:.7,transform:"scale(1)"},{opacity:0,transform:"scale(2.4)"}],{duration:500,easing:"cubic-bezier(.05,.7,.1,1)"});
+      }
+    })(t0);
+  }
+  document.getElementById("pAdd").addEventListener("click",function(){setP(done>=TOTAL?3:done+1)});
+  document.getElementById("pSub").addEventListener("click",function(){setP(done-1)});
+  document.getElementById("pFull").addEventListener("click",function(){setP(TOTAL)});
+  // alla prima apparizione cresce da zero
+  shown=0; drawP(0); setTimeout(function(){setP(3)},300);
+  addEventListener("resize",function(){drawP(shown)});
+
+  // timer di recupero
+  var tRing=document.getElementById("tRing"), tTxt=document.getElementById("tTxt"), tBtn=document.getElementById("tBtn"), tInt=0;
+  tBtn.addEventListener("click",function(){
+    clearInterval(tInt); var left=8, C=251.3; tRing.style.stroke=""; tRing.setAttribute("stroke","url(#orb)");
+    tRing.style.transition="none"; tRing.setAttribute("stroke-dashoffset","0"); tRing.getBoundingClientRect(); tRing.style.transition="";
+    tTxt.textContent="0:08";
+    tInt=setInterval(function(){
+      left--; tRing.setAttribute("stroke-dashoffset",String(C*(1-left/8))); tTxt.textContent="0:0"+left;
+      if(left<=3&&left>0&&!RM&&tRing.parentNode.animate) tRing.parentNode.animate([{transform:"scale(1)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:400,easing:"cubic-bezier(.2,0,0,1)"});
+      if(left<=0){clearInterval(tInt);tRing.style.stroke="var(--progress)";tTxt.textContent="Via!";try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
+    },1000);
+  });
+  // completa serie
+  var ds=document.getElementById("demoSet");
+  ds.addEventListener("click",function(){var d=ds.classList.toggle("done");ds.setAttribute("aria-pressed",String(d));try{if(d&&navigator.vibrate)navigator.vibrate(18)}catch(e){}});
+  // numeri
+  var kg=100, roll=document.getElementById("roll");
+  function fmt(v){return String(v).replace(".",",")}
+  function bump(delta){
+    var up=delta>0, old=roll.querySelector("span"); kg=Math.max(0,kg+delta);
+    var n=document.createElement("span"); n.textContent=fmt(kg); n.style.transform="translateY("+(up?"-50%":"50%")+")"; n.style.opacity="0";
+    roll.appendChild(n); n.getBoundingClientRect();
+    n.style.transform="none"; n.style.opacity="1";
+    old.style.transform="translateY("+(up?"50%":"-50%")+")"; old.style.opacity="0"; old.style.transitionTimingFunction="var(--e-acc)";
+    setTimeout(function(){if(old.parentNode)old.remove()},200);
+  }
+  document.getElementById("stepUp").addEventListener("click",function(){bump(2.5)});
+  document.getElementById("stepDown").addEventListener("click",function(){bump(-2.5)});
+  // schermata figlia
+  var sc=document.getElementById("screens"), pb=document.getElementById("pushBtn");
+  pb.addEventListener("click",function(){var p=sc.classList.toggle("pushed");pb.textContent=p?"Indietro":"Apri"});
+  // lista
+  var st=document.getElementById("stagger");
+  function fill(){st.innerHTML="";for(var i=0;i<5;i++){var r=document.createElement("i");r.style.animationDelay=(i*30)+"ms";r.style.width=(100-i*9)+"%";st.appendChild(r)}}
+  fill(); document.getElementById("staggerBtn").addEventListener("click",fill);
+
+  // sparkline
+  document.querySelectorAll("svg[data-spark]").forEach(function(s){
+    var d=s.getAttribute("data-spark").split(",").map(Number),mn=Math.min.apply(0,d),mx=Math.max.apply(0,d),W=72,H=26,pad=4;
+    var pts=d.map(function(v,i){return [pad+i*(W-2*pad)/(d.length-1),H-pad-(mx===mn?.5:(v-mn)/(mx-mn))*(H-2*pad)]});
+    var line=pts.map(function(p,i){return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}).join(" ");
+    var last=pts[pts.length-1];
+    s.innerHTML='<path d="'+line+'" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>'+
+      '<circle cx="'+last[0]+'" cy="'+last[1]+'" r="3" style="fill:var(--accent);stroke:var(--surface-solid)" stroke-width="1.5"/>';
+  });
+})();
+</script>

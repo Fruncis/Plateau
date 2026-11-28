@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.MuscleGroup
-import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.theme.PlateauTheme
@@ -41,7 +41,7 @@ fun DiscoverScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val muscles by viewModel.muscleGroups.collectAsState(initial = emptyList())
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+    GlowBackdrop {
         DiscoverContent(
             state = state,
             muscles = muscles,
@@ -52,9 +52,8 @@ fun DiscoverScreen(
             onDifficulty = viewModel::onDifficultySelected,
             onMovement = viewModel::onMovementPatternSelected,
             onClear = viewModel::clearFilters,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxSize().padding(bottom = com.plateau.app.ui.theme.Size.tabBarHeight)
         )
-        BottomNavBar(currentDestination, onNavigate)
     }
 }
 

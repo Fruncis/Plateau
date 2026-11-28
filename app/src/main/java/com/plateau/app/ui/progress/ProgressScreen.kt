@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.navigation.Destination
@@ -29,14 +29,8 @@ fun ProgressScreen(
     currentDestination: Destination = Destination.Progress,
     onNavigate: (Destination) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
+    GlowBackdrop {
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
             // Main content
             androidx.compose.foundation.layout.Box(modifier = Modifier
                 .fillMaxSize()
@@ -67,9 +61,6 @@ fun ProgressScreen(
                     DoubleProgressionCard()
                 }
             }
-
-            // Bottom navigation
-            BottomNavBar(currentDestination, onNavigate)
         }
     }
 }

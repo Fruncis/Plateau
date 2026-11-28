@@ -29,11 +29,12 @@ sealed class Destination(val route: String, val label: String) {
         fun sessionRoute(planDayId: String): String = "session/${Uri.encode(planDayId)}"
 
         /**
-         * Voce della barra da evidenziare per la rotta corrente: la tab il cui percorso è il primo segmento
-         * della rotta ("plans/new" → Schede); null per rotte senza barra (sessione, import).
+         * Voce della barra per la rotta corrente: solo le schermate principali ("discover?muscle=..." compreso).
+         * Le schermate figlie ("plans/new", "plans/generate", sessione, import, profilo) non hanno la barra:
+         * è flottante e coprirebbe le loro azioni.
          */
         fun tabFor(route: String?): Destination? {
-            val root = route?.substringBefore('/')?.substringBefore('?') ?: return null
+            val root = route?.substringBefore('?') ?: return null
             return tabs.firstOrNull { it.route == root }
         }
     }

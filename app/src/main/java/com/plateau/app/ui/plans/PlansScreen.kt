@@ -220,12 +220,14 @@ private fun EditExerciseDialog(item: PlanExerciseWithDetails, onDismiss: () -> U
         confirmButton = { TextButton(onClick = { onSave(sets, min, max, rest, weight) }) { Text("Salva") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Stepper("Serie", "$sets", { sets-- }, { sets++ }, minusEnabled = sets > 1, plusEnabled = sets < 20)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Stepper("Rip. min", "$min", { min-- }, { min++; if (max < min) max = min }, minusEnabled = min > 1)
-                    Stepper("Rip. max", "$max", { max--; if (min > max) min = max }, { max++ }, minusEnabled = max > 1, plusEnabled = max < 100)
-                }
+                Stepper("Ripetizioni minime", "$min", { min-- }, { min++; if (max < min) max = min }, minusEnabled = min > 1)
+                Stepper("Ripetizioni massime", "$max", { max--; if (min > max) min = max }, { max++ }, minusEnabled = max > 1, plusEnabled = max < 100)
                 Stepper(
                     "Peso (kg)", weight?.let(::formatWeight) ?: "–",
                     { weight = weight?.let { (it - WEIGHT_STEP).takeIf { w -> w > 0 } } },

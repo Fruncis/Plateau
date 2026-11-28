@@ -20,7 +20,9 @@ class DestinationTest {
     @Test fun bottomBarSelection_followsRoute() {
         assertEquals(Destination.Home, Destination.tabFor("home"))
         assertEquals(Destination.Plans, Destination.tabFor("plans"))
-        assertEquals(Destination.Plans, Destination.tabFor("plans/new"))
+        assertNull(Destination.tabFor("plans/new"))
+        assertNull(Destination.tabFor("plans/generate"))
+        assertEquals(Destination.Discover, Destination.tabFor(Destination.DISCOVER_PATTERN))
         assertNull(Destination.tabFor(Destination.SESSION_PATTERN))
         assertNull(Destination.tabFor(null))
     }

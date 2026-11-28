@@ -132,7 +132,10 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax_version")
     implementation("androidx.camera:camera-video:$camerax_version")
 
-    // ML Kit (Pose Detection & Segmentation)
+    // ML Kit (Pose Detection & Segmentation): versioni "bundled", modelli inclusi nell'app, funzionano offline.
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:$serialization_version")

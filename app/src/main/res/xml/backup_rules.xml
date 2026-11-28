@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Backup Android (API < 31). Le foto del corpo sono dati sensibili: mai nel backup. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="."/>
     <exclude domain="database" path="plateau.db"/>
+    <exclude domain="file" path="photos/"/>
 </full-backup-content>

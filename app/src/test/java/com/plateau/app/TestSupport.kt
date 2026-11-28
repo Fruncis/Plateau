@@ -44,3 +44,12 @@ class MainThreadRule : TestWatcher() {
 /** Primo valore che soddisfa [predicate], con timeout. */
 suspend fun <T> Flow<T>.awaitValue(timeoutMs: Long = 5_000, predicate: (T) -> Boolean): T =
     withTimeout(timeoutMs) { first(predicate) }
+
+/** DataStore di preferenze su un file temporaneo nuovo. */
+fun testDataStore(): androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+    val file = java.io.File.createTempFile("prefs", ".preferences_pb").apply { delete(); deleteOnExit() }
+    return androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+        scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob()),
+        produceFile = { file }
+    )
+}

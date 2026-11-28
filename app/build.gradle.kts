@@ -77,7 +77,7 @@ dependencies {
     val core_ktx_version = "1.15.0"
     val lifecycle_version = "2.8.7"
     val room_version = "2.8.5"
-    val datastore_version = "1.1.5"
+    val datastore_version = "1.0.0"
     val workmanager_version = "2.9.1"
     val camerax_version = "1.4.1"
     val compose_bom_version = "2024.10.00"
@@ -119,6 +119,7 @@ dependencies {
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:$datastore_version")
+    implementation("androidx.datastore:datastore-preferences-core:$datastore_version")
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:$workmanager_version")

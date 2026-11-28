@@ -32,6 +32,9 @@ class RotatePlanUseCase @Inject constructor(
     private val database: PlateauDatabase,
     private val clock: Clock
 ) {
+    /** Verifica con la data di oggi (usata dal worker). */
+    suspend fun run(): RotationResult = invoke(LocalDate.now(clock))
+
     suspend operator fun invoke(today: LocalDate = LocalDate.now(clock)): RotationResult = lock.withLock {
         val settings = settingsRepository.get()
         if (!settings.enabled) return@withLock RotationResult.Disabled

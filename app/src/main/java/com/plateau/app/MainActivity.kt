@@ -28,6 +28,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.plateau.app.domain.service.SharedContent
 import com.plateau.app.domain.service.SharedContentExtractor
+import com.plateau.app.notification.RotationNotifier
+import com.plateau.app.work.RotationScheduler
 import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
@@ -64,20 +66,31 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val shared = mutableStateOf<SharedContent?>(null)
+    private val openPlans = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         SharedContentExtractor.extract(intent)?.let { shared.value = it }
+        if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS) openPlans.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) shared.value = SharedContentExtractor.extract(intent)
+        if (savedInstanceState == null) {
+            shared.value = SharedContentExtractor.extract(intent)
+            openPlans.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS
+        }
+        RotationScheduler.ensureScheduled(applicationContext)
         enableEdgeToEdge()
         setContent {
             PlateauTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppNavHost(shared = shared.value, onSharedHandled = { shared.value = null })
+                    AppNavHost(
+                        shared = shared.value,
+                        onSharedHandled = { shared.value = null },
+                        openPlans = openPlans.value,
+                        onOpenPlansHandled = { openPlans.value = false }
+                    )
                 }
             }
         }
@@ -85,7 +98,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) {
+fun AppNavHost(
+    shared: SharedContent? = null,
+    onSharedHandled: () -> Unit = {},
+    openPlans: Boolean = false,
+    onOpenPlansHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val importEntry: ImportEntryViewModel = hiltViewModel()
     val entryState by importEntry.uiState.collectAsStateWithLifecycle()
@@ -191,6 +209,13 @@ fun AppNavHost(shared: SharedContent? = null, onSharedHandled: () -> Unit = {}) 
             }
         }
         if (selectedTab != null) BottomNavBar(selectedTab, navigateToTab)
+    }
+
+    LaunchedEffect(openPlans, hasProfile) {
+        if (openPlans && hasProfile == true) {
+            navigateToTab(Destination.Plans)
+            onOpenPlansHandled()
+        }
     }
 
     if (showImportSheet) {

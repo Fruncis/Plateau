@@ -2,6 +2,8 @@ package com.plateau.app
 
 import android.app.Application
 import android.util.Log
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import com.plateau.app.data.repository.SeedRepository
 import com.plateau.app.data.repository.ImportDraftStore
 import dagger.hilt.android.HiltAndroidApp
@@ -11,7 +13,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
-class PlateauApplication : Application() {
+class PlateauApplication : Application(), Configuration.Provider {
+
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
 
     @Inject lateinit var seedRepository: SeedRepository
     @Inject lateinit var importDraftStore: ImportDraftStore

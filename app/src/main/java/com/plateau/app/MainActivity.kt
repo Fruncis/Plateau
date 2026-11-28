@@ -180,7 +180,10 @@ fun AppNavHost(
             composable(Destination.PlanEditor.route) {
                 PlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
             }
-            composable(Destination.Discover.route) {
+            composable(
+                route = Destination.DISCOVER_PATTERN,
+                arguments = listOf(navArgument(DiscoverViewModel.ARG_MUSCLE) { type = NavType.StringType; nullable = true; defaultValue = null })
+            ) {
                 DiscoverScreen(viewModel = hiltViewModel<DiscoverViewModel>(), onCreatePlan = { navigateToTab(Destination.Plans) })
             }
             composable(Destination.Progress.route) {
@@ -200,7 +203,13 @@ fun AppNavHost(
                 })
             }
             composable(Destination.Photo.route) {
-                PhotoScreen(viewModel = hiltViewModel<PhotoViewModel>())
+                val goalVm = hiltViewModel<GoalViewModel>()
+                val goal by goalVm.goal.collectAsStateWithLifecycle()
+                PhotoScreen(
+                    viewModel = hiltViewModel<PhotoViewModel>(),
+                    goalToggle = { GoalToggle(goal, goalVm::select, Modifier.fillMaxWidth()) },
+                    onOpenDiscover = { muscle -> navController.navigate(Destination.discoverRoute(muscle)) }
+                )
             }
             composable(
                 route = Destination.importReviewPattern,

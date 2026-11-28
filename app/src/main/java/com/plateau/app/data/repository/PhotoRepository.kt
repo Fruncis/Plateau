@@ -58,6 +58,10 @@ class PhotoRepository @Inject constructor(
 
     suspend fun analysisOf(photoId: String): PhotoAnalysis? = analysisDao.getByPhotoId(photoId)
 
+    suspend fun selfAnalysisOf(photoId: String): PhotoAnalysis? = analysisDao.getSelf(photoId)
+
+    suspend fun comparisonOf(photoId: String): PhotoAnalysis? = analysisDao.getComparisonOf(photoId)
+
     /** Elimina file e righe (le analisi cadono in cascata). */
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         val photo = photoDao.getById(id) ?: return@withContext

@@ -16,6 +16,9 @@ sealed class Destination(val route: String, val label: String) {
 
     companion object {
         const val SESSION_PATTERN = "session/{planDayId}"
+        const val DISCOVER_PATTERN = "discover?muscle={muscle}"
+
+        fun discoverRoute(muscleId: String): String = "discover?muscle=${Uri.encode(muscleId)}"
         const val IMPORT_ID = "importId"
         const val importReviewPattern = "import-review/{importId}"
 

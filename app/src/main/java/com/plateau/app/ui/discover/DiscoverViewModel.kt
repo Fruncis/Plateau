@@ -1,5 +1,6 @@
 package com.plateau.app.ui.discover
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.local.entity.Exercise
@@ -57,11 +58,13 @@ data class DiscoverUiState(
 
 @HiltViewModel
 class DiscoverViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val exerciseRepository: ExerciseRepository,
     private val planRepository: PlanRepository,
     profileRepository: UserProfileRepository
 ) : ViewModel() {
-    private val filters = MutableStateFlow(DiscoverFilters())
+    /** Filtro iniziale da un link (es. zone carenti del report foto). */
+    private val filters = MutableStateFlow(DiscoverFilters(muscleId = savedStateHandle.get<String>(ARG_MUSCLE)))
     private val prompt = MutableStateFlow(false)
     val equipmentOptions = listOf("barbell", "dumbbell", "machine", "cable", "bodyweight", "band")
 
@@ -132,6 +135,7 @@ class DiscoverViewModel @Inject constructor(
 
     companion object {
         const val MAX_RECOMMENDATIONS = 10
+        const val ARG_MUSCLE = "muscle"
 
         /** Valori proposti nel foglio "Aggiungi alla scheda". */
         fun addToPlanDefaults(exercise: Exercise) = AddToPlanDefaults(

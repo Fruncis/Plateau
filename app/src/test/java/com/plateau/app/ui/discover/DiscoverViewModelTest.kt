@@ -37,7 +37,7 @@ class DiscoverViewModelTest {
 
     @After fun tearDown() = db.close()
 
-    private fun vm() = DiscoverViewModel(ExerciseRepository(db), PlanRepository(db), UserProfileRepository(db))
+    private fun vm() = DiscoverViewModel(androidx.lifecycle.SavedStateHandle(), ExerciseRepository(db), PlanRepository(db), UserProfileRepository(db))
 
     private suspend fun withPlan() {
         db.planDao().insert(Fx.plan())

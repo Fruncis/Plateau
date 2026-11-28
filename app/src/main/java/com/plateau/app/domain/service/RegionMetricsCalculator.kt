@@ -8,6 +8,9 @@ enum class Region(val label: String) {
     SHOULDERS("Spalle"), CHEST("Petto"), ARMS("Braccia"), WAIST("Vita"), THIGHS("Cosce"), CALVES("Polpacci")
 }
 
+/** Riquadro in frazioni dell'immagine (0..1). */
+data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
 /** Larghezza della silhouette alla riga della regione ÷ lunghezza del busto: indipendente dalla distanza dalla fotocamera. */
 data class RegionMeasure(val widthRatio: Double)
 
@@ -42,6 +45,50 @@ object RegionMetricsCalculator {
         put(Region.THIGHS, pair(mask, lh, lm[Landmark.LEFT_KNEE], rh, lm[Landmark.RIGHT_KNEE]))
         put(Region.CALVES, pair(mask, lm[Landmark.LEFT_KNEE], lm[Landmark.LEFT_ANKLE], lm[Landmark.RIGHT_KNEE], lm[Landmark.RIGHT_ANKLE]))
         return result
+    }
+
+    /**
+     * Riquadri delle regioni per l'overlay, in frazioni dell'immagine (0..1): larghezza del tratto di maschera
+     * alla riga della regione, altezza fissa del 6% dell'immagine.
+     */
+    fun boxes(analysis: BodyAnalysis.Success, pose: Pose): Map<Region, Box> {
+        if (pose != Pose.FRONT) return emptyMap()
+        val lm = analysis.landmarks
+        val ls = lm[Landmark.LEFT_SHOULDER] ?: return emptyMap()
+        val rs = lm[Landmark.RIGHT_SHOULDER] ?: return emptyMap()
+        val lh = lm[Landmark.LEFT_HIP] ?: return emptyMap()
+        val rh = lm[Landmark.RIGHT_HIP] ?: return emptyMap()
+        val shoulders = mid(ls, rs)
+        val hips = mid(lh, rh)
+        val points = mapOf(
+            Region.SHOULDERS to shoulders,
+            Region.CHEST to lerp(shoulders, hips, CHEST_AT),
+            Region.WAIST to lerp(shoulders, hips, WAIST_AT),
+            Region.ARMS to lm[Landmark.LEFT_ELBOW]?.let { mid(ls, it) },
+            Region.THIGHS to lm[Landmark.LEFT_KNEE]?.let { mid(lh, it) },
+            Region.CALVES to lm[Landmark.LEFT_KNEE]?.let { k -> lm[Landmark.LEFT_ANKLE]?.let { mid(k, it) } }
+        )
+        val mask = analysis.mask
+        return points.mapNotNull { (region, p) ->
+            p ?: return@mapNotNull null
+            val run = runRange(mask, p.x, p.y) ?: return@mapNotNull null
+            val half = 0.03f
+            region to Box(
+                run.first.toFloat() / mask.width, (p.y / mask.height - half).coerceAtLeast(0f),
+                (run.last + 1).toFloat() / mask.width, (p.y / mask.height + half).coerceAtMost(1f)
+            )
+        }.toMap()
+    }
+
+    private fun runRange(mask: BooleanMask, x: Float, y: Float): IntRange? {
+        val row = y.roundToInt()
+        if (row !in 0 until mask.height) return null
+        val px = x.roundToInt().coerceIn(0, mask.width - 1)
+        if (!mask[px, row]) return null
+        var a = px; var b = px
+        while (a > 0 && mask[a - 1, row]) a--
+        while (b < mask.width - 1 && mask[b + 1, row]) b++
+        return a..b
     }
 
     /** Media delle larghezze ai punti medi dei due segmenti (sinistro e destro); un solo lato se l'altro manca. */

@@ -12,6 +12,15 @@ interface BodyPhotoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(photo: BodyPhoto)
 
+    @Query("DELETE FROM body_photos WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM body_photos")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM body_photos ORDER BY date DESC")
+    suspend fun getAllOnce(): List<BodyPhoto>
+
     @Query("SELECT * FROM body_photos WHERE id = :id")
     suspend fun getById(id: String): BodyPhoto?
 

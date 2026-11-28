@@ -5,6 +5,9 @@ import com.plateau.app.data.local.dao.LastSet
 import com.plateau.app.data.local.entity.SetLog
 import com.plateau.app.data.local.entity.WorkoutSession
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import com.plateau.app.domain.service.SessionSummary
+import com.plateau.app.domain.service.WorkoutHistory
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,6 +38,17 @@ class SessionRepository @Inject constructor(
 
     fun observeSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<WorkoutSession>> =
         sessionDao.getByDateRange(startMillis, endMillis)
+
+    /** Allenamenti svolti tra [startMillis] e [endMillis] con esercizi e serie (storico in Home). */
+    fun observeHistory(startMillis: Long, endMillis: Long): Flow<List<SessionSummary>> = combine(
+        sessionDao.getByDateRange(startMillis, endMillis),
+        setLogDao.getAllSince(startMillis),
+        database.exerciseDao().getAll()
+    ) { sessions, logs, exercises ->
+        val dayIds = sessions.mapNotNull { it.planDayId }.distinct()
+        val labels = dayIds.mapNotNull { id -> database.planDayDao().getById(id)?.let { id to it.label } }.toMap()
+        WorkoutHistory.summarize(sessions, logs, exercises.associate { it.id to it.name }, labels)
+    }
 
     suspend fun logSet(setLog: SetLog) = setLogDao.insertAll(listOf(setLog))
 

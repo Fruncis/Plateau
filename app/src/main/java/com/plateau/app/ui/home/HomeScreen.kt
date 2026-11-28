@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,11 +48,23 @@ import java.util.Locale
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, onStartWorkout: (String) -> Unit, onOpenPlans: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeContent(state, onStartWorkout, onOpenPlans)
+    HomeContent(state, onStartWorkout, onOpenPlans, HomeHistoryActions(viewModel::selectDay, viewModel::moveWeek, viewModel::backToToday))
 }
 
+/** Navigazione nello storico: giorno della striscia, settimana precedente/successiva, ritorno a oggi. */
+internal data class HomeHistoryActions(
+    val onSelectDay: (LocalDate) -> Unit = {},
+    val onMoveWeek: (Int) -> Unit = {},
+    val onBackToToday: () -> Unit = {}
+)
+
 @Composable
-internal fun HomeContent(state: HomeUiState, onStartWorkout: (String) -> Unit, onOpenPlans: () -> Unit) {
+internal fun HomeContent(
+    state: HomeUiState,
+    onStartWorkout: (String) -> Unit,
+    onOpenPlans: () -> Unit,
+    history: HomeHistoryActions = HomeHistoryActions()
+) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
@@ -61,8 +79,18 @@ internal fun HomeContent(state: HomeUiState, onStartWorkout: (String) -> Unit, o
                     }
                 }
             }
-            if (state.weekStrip.isNotEmpty()) WeekStrip(state.weekStrip)
-            if (!state.isLoading) {
+            if (state.weekStrip.isNotEmpty()) {
+                WeekHeader(state, history)
+                WeekStrip(state.weekStrip, history.onSelectDay)
+            }
+            if (!state.isLoading && !state.isTodaySelected) {
+                state.selectedDate?.let { PastDay(it, state.history) }
+            }
+            if (!state.isLoading && state.isTodaySelected) {
+                if (state.history.isNotEmpty()) {
+                    Text("Fatto oggi", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    state.history.forEach { SessionCard(it) }
+                }
                 when (val today = state.today) {
                     is TodayState.Workout -> {
                         WorkoutCard(today.day)
@@ -80,6 +108,71 @@ internal fun HomeContent(state: HomeUiState, onStartWorkout: (String) -> Unit, o
     }
 }
 
+@Composable
+private fun WeekHeader(state: HomeUiState, actions: HomeHistoryActions) {
+    val monday = state.weekStrip.firstOrNull()?.date
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { actions.onMoveWeek(-1) }) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Settimana precedente")
+        }
+        Text(
+            when {
+                state.weekOffset == 0 -> "Questa settimana"
+                monday != null -> "Settimana del ${monday.format(ShortDate)}"
+                else -> ""
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
+        )
+        if (!state.isTodaySelected) {
+            IconButton(onClick = actions.onBackToToday) { Icon(Icons.Filled.Today, contentDescription = "Torna a oggi") }
+        }
+        IconButton(onClick = { actions.onMoveWeek(1) }, enabled = state.weekOffset < 0) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Settimana successiva")
+        }
+    }
+}
+
+@Composable
+private fun PastDay(date: LocalDate, sessions: List<com.plateau.app.domain.service.SessionSummary>) {
+    Text(formatDate(date), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+    if (sessions.isEmpty()) {
+        InfoCard("Nessun allenamento", "In questo giorno non hai registrato serie.")
+    } else {
+        sessions.forEach { SessionCard(it) }
+    }
+}
+
+/** Allenamento svolto: esercizi con le serie fatte (peso × ripetizioni). */
+@Composable
+private fun SessionCard(session: com.plateau.app.domain.service.SessionSummary) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(session.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(
+                    "${session.totalSets} serie" + if (session.durationSec > 0) " · ${session.durationSec / 60} min" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            session.exercises.forEach { ex ->
+                Column {
+                    Text(ex.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        ex.sets.joinToString(" · ") { "${formatWeight(it.weight)} kg × ${it.reps}" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val ShortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
+
 private fun muscleName(id: String) =
     com.plateau.app.data.local.seed.CatalogSeed.muscleGroups.firstOrNull { it.id == id }?.name ?: id
 
@@ -88,7 +181,7 @@ private val ItalianDate = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITAL
 private fun formatDate(date: LocalDate) = date.format(ItalianDate).replaceFirstChar { it.uppercase() }
 
 @Composable
-private fun WeekStrip(days: List<WeekDayStatus>) {
+private fun WeekStrip(days: List<WeekDayStatus>, onSelect: (LocalDate) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         days.forEach { day ->
             val status = when {
@@ -99,9 +192,15 @@ private fun WeekStrip(days: List<WeekDayStatus>) {
             Surface(
                 modifier = Modifier.weight(1f).heightIn(min = Size.minTouch)
                     .semantics { contentDescription = "${day.label} ${day.dayOfMonth}, $status${if (day.isToday) ", oggi" else ""}" },
-                color = if (day.isToday) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
-                border = if (day.isToday) BorderStroke(Size.chartLine, MaterialTheme.colorScheme.primary) else null,
-                shape = MaterialTheme.shapes.small
+                color = if (day.isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
+                border = when {
+                    day.isSelected -> BorderStroke(Size.chartLine, MaterialTheme.colorScheme.primary)
+                    day.isToday -> BorderStroke(Size.chartGrid, MaterialTheme.colorScheme.primary)
+                    else -> null
+                },
+                shape = MaterialTheme.shapes.small,
+                enabled = !day.isFuture,
+                onClick = { day.date?.let(onSelect) }
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = Spacing.sm),

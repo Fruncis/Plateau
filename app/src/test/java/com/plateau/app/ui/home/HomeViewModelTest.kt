@@ -56,6 +56,7 @@ class HomeViewModelTest {
     @Test fun weekStrip_marksTrainedDaysFromSessions() = runBlocking {
         db.workoutSessionDao().insert(Fx.session("s1", at(23).toEpochMilli()))
         db.workoutSessionDao().insert(Fx.session("old", at(16).toEpochMilli()))
+        db.setLogDao().insertAll(listOf(Fx.log("x1", "s1", "bench", 0, 60.0, 8, at(23).toEpochMilli()), Fx.log("x2", "old", "bench", 0, 60.0, 8, at(16).toEpochMilli())))
         val strip = vm().uiState.awaitValue { !it.isLoading }.weekStrip
         assertEquals(listOf(true, false, false, false, false, false, false), strip.map { it.isTrained })
     }
@@ -82,5 +83,37 @@ class HomeViewModelTest {
         assertEquals("Panca", pr.exerciseName)
         assertEquals(70.0, pr.weight, 0.0)
         assertTrue(pr.isNew)
+    }
+
+    @Test fun selectPastDay_showsWorkoutsDoneThatDay() = runBlocking {
+        db.workoutSessionDao().insert(Fx.session("s1", at(23).toEpochMilli(), "mon"))
+        db.setLogDao().insertAll(listOf(
+            Fx.log("a", "s1", "bench", 0, 60.0, 8, at(23).toEpochMilli()),
+            Fx.log("b", "s1", "bench", 1, 62.5, 7, at(23).toEpochMilli() + 1000)
+        ))
+        val v = vm()
+        v.uiState.awaitValue { !it.isLoading }
+        v.selectDay(java.time.LocalDate.of(2026, 11, 23))
+        val s = v.uiState.awaitValue { it.history.isNotEmpty() }
+        assertEquals("mon", s.history.single().label)
+        assertEquals(listOf(60.0, 62.5), s.history.single().exercises.single().sets.map { it.weight })
+        assertTrue(s.weekStrip.first().isSelected)
+    }
+
+    @Test fun moveWeek_showsPreviousWeek_andNeverGoesPastCurrent() = runBlocking {
+        db.workoutSessionDao().insert(Fx.session("old", at(17).toEpochMilli()))
+        db.setLogDao().insertAll(listOf(Fx.log("o", "old", "bench", 0, 50.0, 10, at(17).toEpochMilli())))
+        val v = vm()
+        v.uiState.awaitValue { !it.isLoading }
+        v.moveWeek(1)
+        assertEquals(0, v.uiState.awaitValue { !it.isLoading }.weekOffset)
+        v.moveWeek(-1)
+        val prev = v.uiState.awaitValue { it.weekOffset == -1 }
+        assertEquals(16, prev.weekStrip.first().dayOfMonth)
+        assertEquals(listOf(false, true, false, false, false, false, false), prev.weekStrip.map { it.isTrained })
+        v.selectDay(java.time.LocalDate.of(2026, 11, 17))
+        assertEquals(1, v.uiState.awaitValue { it.history.isNotEmpty() }.history.size)
+        v.selectDay(java.time.LocalDate.of(2026, 11, 30)) // futuro: ignorato
+        assertEquals(java.time.LocalDate.of(2026, 11, 17), v.uiState.value.selectedDate)
     }
 }

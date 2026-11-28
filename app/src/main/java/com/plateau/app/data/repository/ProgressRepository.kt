@@ -131,6 +131,11 @@ class ProgressRepository @Inject constructor(
             logs.sortedByDescending { it.completedAt }.map { it.exerciseId }.distinct().mapNotNull { byId[it] }
         }
 
+    /** Serie settimanali medie per muscolo primario sulle ultime 4 settimane (zone carenti). */
+    suspend fun averageWeeklySetsByMuscle(weeks: Int = 4): Map<String, Int> =
+        setLogDao.weeklySetsByMuscle(clock.millis() - weeks * 7 * DAY_MS)
+            .associate { it.muscleId to Math.round(it.sets.toDouble() / weeks).toInt() }
+
     /** Serie per muscolo primario da [since] (per Scopri e zone carenti). */
     suspend fun weeklySetsByMuscle(since: Long): List<MuscleSets> = setLogDao.weeklySetsByMuscle(since)
 

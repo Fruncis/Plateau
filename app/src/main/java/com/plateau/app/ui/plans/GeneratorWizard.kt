@@ -29,6 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.domain.model.GeneratorWarning
 import com.plateau.app.ui.components.GoalToggle
 import com.plateau.app.ui.components.PlateauButton
+import com.plateau.app.ui.components.StepErrorCard
+import com.plateau.app.ui.components.StepIndicator
+import androidx.compose.material3.TextButton
 import com.plateau.app.ui.profile.EQUIPMENT_OPTIONS
 import com.plateau.app.ui.theme.Spacing
 
@@ -36,6 +39,15 @@ private val WIZARD_MUSCLES = listOf(
     "chest", "back", "shoulders", "biceps", "triceps", "quads", "hamstrings", "glutes", "calves", "abs",
     "rear_delts", "traps", "forearms", "lower_back"
 )
+
+private fun stepLabel(step: WizardStep) = when (step) {
+    WizardStep.DAYS -> "Giorni"
+    WizardStep.MINUTES -> "Minuti"
+    WizardStep.MUSCLES -> "Gruppi"
+    WizardStep.LEVEL -> "Livello"
+    WizardStep.EQUIPMENT -> "Attrezzi"
+    WizardStep.PREVIEW -> "Anteprima"
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -48,8 +60,16 @@ fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
                 IconButton(onClick = { if (s.step == WizardStep.DAYS) onDone() else viewModel.back() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
                 }
-                Text("Genera scheda · ${s.step.ordinal + 1} di ${WizardStep.entries.size}", style = MaterialTheme.typography.titleLarge)
+                Text("Genera scheda", style = MaterialTheme.typography.titleLarge)
             }
+            StepIndicator(
+                labels = WizardStep.entries.map { stepLabel(it) },
+                current = s.step.ordinal,
+                reachable = s.furthestStep.ordinal,
+                onSelect = { viewModel.goTo(WizardStep.entries[it]) },
+                errorSteps = s.errorSteps.map { it.ordinal }.toSet(),
+                modifier = Modifier.padding(horizontal = Spacing.xl)
+            )
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg)
@@ -90,7 +110,7 @@ fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
                             EQUIPMENT_OPTIONS.forEach { (id, t) -> FilterChip(id in s.equipment, { viewModel.toggleEquipment(id) }, { Text(t) }) }
                         }
                     }
-                    WizardStep.PREVIEW -> Preview(s)
+                    WizardStep.PREVIEW -> Preview(s, viewModel::goTo)
                 }
                 s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
@@ -109,17 +129,17 @@ fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Preview(s: GeneratorUiState) {
+private fun Preview(s: GeneratorUiState, goTo: (WizardStep) -> Unit) {
     if (s.isWorking) {
         Text("Creazione della scheda…", style = MaterialTheme.typography.bodyLarge)
         return
     }
     if (s.insufficientMuscles.isNotEmpty()) {
-        Text(
-            "Non ci sono esercizi adatti per: ${s.insufficientMuscles.joinToString()}. Aggiungi attrezzatura o togli questi gruppi.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error
-        )
+        StepErrorCard(
+            "Non ci sono esercizi adatti per: ${s.insufficientMuscles.joinToString()}. Togli questi gruppi o aggiungi attrezzatura.",
+            "Modifica i gruppi muscolari"
+        ) { goTo(WizardStep.MUSCLES) }
+        TextButton(onClick = { goTo(WizardStep.EQUIPMENT) }) { Text("Modifica l'attrezzatura") }
         return
     }
     val plan = s.preview ?: return
@@ -136,7 +156,7 @@ private fun Preview(s: GeneratorUiState) {
                     )
                 }
                 s.warnings.filterIsInstance<GeneratorWarning.TimeExceeded>().firstOrNull { it.day == i }?.let {
-                    Text("Durata stimata ${it.estimatedMinutes} min: oltre il tempo scelto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    StepErrorCard("Durata stimata ${it.estimatedMinutes} min: oltre i ${s.minutesPerSession} scelti", "Modifica i minuti") { goTo(WizardStep.MINUTES) }
                 }
             }
         }

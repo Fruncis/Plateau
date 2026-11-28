@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.domain.service.ProfileValidator
+import com.plateau.app.domain.service.ProfileError
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Spacing
@@ -73,12 +74,17 @@ internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileAction
                     FilterChip(state.sex == "M", { actions.onSex("M") }, { Text("Uomo") })
                     FilterChip(state.sex == "F", { actions.onSex("F") }, { Text("Donna") })
                 }
+                InlineError(state, ProfileError.SEX_MISSING)
                 OutlinedTextField(
                     state.birthYear, actions::onBirthYear, label = { Text("Anno di nascita") }, singleLine = true,
+                    isError = ProfileError.BIRTH_YEAR_OUT_OF_RANGE in state.errors,
+                    supportingText = if (ProfileError.BIRTH_YEAR_OUT_OF_RANGE in state.errors) { { Text(ProfileValidator.message(ProfileError.BIRTH_YEAR_OUT_OF_RANGE)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     state.heightCm, actions::onHeight, label = { Text("Altezza (cm)") }, singleLine = true,
+                    isError = ProfileError.HEIGHT_OUT_OF_RANGE in state.errors,
+                    supportingText = if (ProfileError.HEIGHT_OUT_OF_RANGE in state.errors) { { Text(ProfileValidator.message(ProfileError.HEIGHT_OUT_OF_RANGE)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
                 )
                 Label("Livello")
@@ -87,19 +93,27 @@ internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileAction
                         FilterChip(state.level == lvl, { actions.onLevel(lvl) }, { Text(text) })
                     }
                 }
+                InlineError(state, ProfileError.LEVEL_MISSING)
                 Label("Attrezzatura disponibile")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     EQUIPMENT_OPTIONS.forEach { (id, text) -> FilterChip(id in state.equipment, { actions.onToggleEquipment(id) }, { Text(text) }) }
                 }
+                InlineError(state, ProfileError.EQUIPMENT_EMPTY)
                 OutlinedTextField(
                     state.weightKg, actions::onWeight, label = { Text("Peso attuale (kg, facoltativo)") }, singleLine = true,
+                    isError = ProfileError.WEIGHT_OUT_OF_RANGE in state.errors,
+                    supportingText = if (ProfileError.WEIGHT_OUT_OF_RANGE in state.errors) { { Text(ProfileValidator.message(ProfileError.WEIGHT_OUT_OF_RANGE)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
                 )
-                state.errors.forEach { Text(ProfileValidator.message(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             }
             PlateauButton("Salva", onClick = actions::save, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.lg))
         }
     }
+}
+
+@Composable
+private fun InlineError(state: ProfileSetupUiState, error: ProfileError) {
+    if (error in state.errors) Text("! " + ProfileValidator.message(error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

@@ -54,6 +54,8 @@ class PlanEditorViewModelTest {
         v.save()
         val s = v.uiState.value
         assertTrue(s.errors.isNotEmpty())
+        assertTrue(com.plateau.app.domain.service.PlanDraftError.BlankName in s.draftErrors)
+        assertTrue(com.plateau.app.domain.service.PlanDraftError.DayWithoutExercises(0) in s.draftErrors)
         assertTrue(db.planDao().getAll().first().isEmpty())
     }
 

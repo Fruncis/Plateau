@@ -43,6 +43,7 @@ import com.plateau.app.domain.model.MatchStatus
 import com.plateau.app.domain.service.ExerciseMatcher
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
+import com.plateau.app.ui.components.StepErrorCard
 import com.plateau.app.ui.plans.ExercisePickerDialog
 import com.plateau.app.ui.plans.WeekdayPicker
 import com.plateau.app.ui.session.formatWeight
@@ -51,7 +52,13 @@ import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Spacing
 
 @Composable
-fun ImportReviewRoute(viewModel: ImportReviewViewModel, importId: String, onCancel: () -> Unit, onImported: () -> Unit) {
+fun ImportReviewRoute(
+    viewModel: ImportReviewViewModel,
+    importId: String,
+    onCancel: () -> Unit,
+    onImported: () -> Unit,
+    onBackToImport: () -> Unit = onCancel
+) {
     LaunchedEffect(importId) { viewModel.load(importId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.importedPlanId) { if (state.importedPlanId != null) onImported() }
@@ -67,7 +74,8 @@ fun ImportReviewRoute(viewModel: ImportReviewViewModel, importId: String, onCanc
             onResolve = viewModel::onResolve,
             onCreateCustom = viewModel::onCreateCustom,
             onIgnore = viewModel::onIgnore,
-            onConfirm = viewModel::onConfirm
+            onConfirm = viewModel::onConfirm,
+            onBackToImport = { viewModel.onCancel(); onBackToImport() }
         )
     )
 }
@@ -80,7 +88,8 @@ internal data class ReviewActions(
     val onResolve: (Int, Int, String) -> Unit = { _, _, _ -> },
     val onCreateCustom: (Int, Int, CustomExerciseDraft) -> Unit = { _, _, _ -> },
     val onIgnore: (Int, Int) -> Unit = { _, _ -> },
-    val onConfirm: (Boolean) -> Unit = {}
+    val onConfirm: (Boolean) -> Unit = {},
+    val onBackToImport: () -> Unit = {}
 )
 
 private data class Target(val day: Int, val item: Int, val rawName: String)
@@ -103,8 +112,11 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
                 if (state.isLoading) {
                     Text("Lettura della scheda…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                state.errors.distinct().forEach {
-                    Text(reviewErrorMessage(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                // Errori senza un giorno preciso: il testo non è più disponibile o il salvataggio è fallito.
+                state.errors.distinct().filter { it is ReviewError.UnknownImport || it is ReviewError.SaveFailed }.forEach {
+                    StepErrorCard(reviewErrorMessage(it), if (it is ReviewError.UnknownImport) "Torna all'import" else "Riprova") {
+                        if (it is ReviewError.UnknownImport) actions.onBackToImport() else actions.onConfirm(activate)
+                    }
                 }
                 if (!state.isLoading && state.days.isNotEmpty()) {
                     Text(
@@ -115,10 +127,10 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
                     OutlinedTextField(state.name, actions.onName, label = { Text("Nome della scheda") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 if (!state.isLoading && state.days.all { it.items.isEmpty() } && state.errors.isEmpty()) {
-                    Text("Nessun esercizio trovato nel testo.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    StepErrorCard("Nessun esercizio trovato nel testo.", "Torna al testo e correggilo", onAction = actions.onBackToImport)
                 }
                 state.days.forEachIndexed { d, day ->
-                    DayCard(d, day, actions, onPick = { i -> picking = Target(d, i, day.items[i].rawName) }, onCreate = { i -> creating = Target(d, i, day.items[i].rawName) })
+                    DayCard(d, day, actions, state.errors, onPick = { i -> picking = Target(d, i, day.items[i].rawName) }, onCreate = { i -> creating = Target(d, i, day.items[i].rawName) })
                 }
                 if (state.warnings.isNotEmpty()) {
                     Text(
@@ -163,13 +175,21 @@ private fun filterCatalog(catalog: List<Exercise>, query: String): List<Exercise
 }
 
 @Composable
-private fun DayCard(d: Int, day: ReviewDay, actions: ReviewActions, onPick: (Int) -> Unit, onCreate: (Int) -> Unit) {
+private fun DayCard(d: Int, day: ReviewDay, actions: ReviewActions, errors: List<ReviewError>, onPick: (Int) -> Unit, onCreate: (Int) -> Unit) {
     Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Text(day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             WeekdayPicker(day.weekday) { actions.onWeekday(d, it) }
+            if (errors.any { it is ReviewError.DuplicateWeekday && it.dayIndex == d }) {
+                Text("! " + reviewErrorMessage(ReviewError.DuplicateWeekday(d, 0)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             day.items.forEachIndexed { i, item ->
-                if (!item.ignored) ItemRow(d, i, item, actions, onPick, onCreate)
+                if (!item.ignored) {
+                    ItemRow(d, i, item, actions, onPick, onCreate)
+                    if (errors.any { it is ReviewError.InvalidPrescription && it.dayIndex == d && it.itemIndex == i }) {
+                        Text("! Serie, ripetizioni o carico non validi: correggi i valori", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         }
     }

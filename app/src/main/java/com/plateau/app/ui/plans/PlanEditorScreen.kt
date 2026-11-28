@@ -36,6 +36,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.ui.components.PlateauButton
+import com.plateau.app.domain.service.PlanDraftError
+import com.plateau.app.domain.service.PlanDraftValidator
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
@@ -88,17 +90,25 @@ internal fun PlanEditorContent(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
-                OutlinedTextField(state.name, onName, label = { Text("Nome della scheda") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val nameError = PlanDraftError.BlankName in state.draftErrors
+                OutlinedTextField(
+                    state.name, onName, label = { Text("Nome della scheda") }, singleLine = true, isError = nameError,
+                    supportingText = if (nameError) { { Text(PlanDraftValidator.message(PlanDraftError.BlankName)) } } else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     listOf(1 to "Beginner", 2 to "Intermedio", 3 to "Esperto").forEach { (lvl, label) ->
                         FilterChip(selected = state.level == lvl, onClick = { onLevel(lvl) }, label = { Text(label) })
                     }
                 }
                 state.days.forEachIndexed { d, day ->
-                    DayEditor(d, day, onRemoveDay, onDayLabel, onDayWeekday, onOpenPicker, onRemoveItem, onUpdateItem)
+                    DayEditor(d, day, onRemoveDay, onDayLabel, onDayWeekday, onOpenPicker, onRemoveItem, onUpdateItem, dayErrors(state, d, day))
                 }
                 OutlinedButton(onClick = onAddDay) { Text("Aggiungi giorno") }
-                state.errors.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                // Solo gli errori senza un posto preciso restano qui in fondo.
+                state.draftErrors.filter { it is PlanDraftError.NoDays }.forEach {
+                    Text(PlanDraftValidator.message(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
             }
             PlateauButton(
                 "Salva",
@@ -119,10 +129,15 @@ private fun DayEditor(
     onDayWeekday: (Int, Int?) -> Unit,
     onOpenPicker: (Int) -> Unit,
     onRemoveItem: (Int, Int) -> Unit,
-    onUpdateItem: (Int, Int, Int, Int, Int, Int) -> Unit
+    onUpdateItem: (Int, Int, Int, Int, Int, Int) -> Unit,
+    errors: List<String> = emptyList()
 ) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
+        border = if (errors.isNotEmpty()) androidx.compose.foundation.BorderStroke(Size.chartGrid, MaterialTheme.colorScheme.error) else null
+    ) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            errors.forEach { Text("! $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(day.label, { onDayLabel(d, it) }, label = { Text("Etichetta") }, singleLine = true, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onRemoveDay(d) }) { Text("Rimuovi") }
@@ -133,6 +148,19 @@ private fun DayEditor(
             }
             OutlinedButton(onClick = { onOpenPicker(d) }) { Text("Aggiungi esercizio") }
         }
+    }
+}
+
+/** Errori che riguardano il giorno [d]: senza esercizi, prescrizioni non valide, giorno della settimana doppio. */
+private fun dayErrors(state: PlanEditorUiState, d: Int, day: EditorDay): List<String> = state.draftErrors.mapNotNull { e ->
+    when (e) {
+        is PlanDraftError.DayWithoutExercises -> if (e.dayIndex == d) "Aggiungi almeno un esercizio" else null
+        is PlanDraftError.RepsMinGreaterThanMax -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni minime oltre le massime" else null
+        is PlanDraftError.SetsLessThanOne -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: serve almeno una serie" else null
+        is PlanDraftError.InvalidReps -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni non valide" else null
+        is PlanDraftError.DuplicateWeekday -> if (day.weekday == e.weekday) "Un altro giorno usa lo stesso giorno della settimana" else null
+        is PlanDraftError.InvalidWeekday -> if (e.dayIndex == d) PlanDraftValidator.message(e) else null
+        else -> null
     }
 }
 

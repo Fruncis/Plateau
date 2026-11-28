@@ -117,4 +117,27 @@ class GeneratorAndDraftTest {
         assertEquals(listOf("Squat" to "Front squat"), s.draftReviews.single().changes)
         assertEquals(Fx.muscles.size, Fx.muscles.size)
     }
+
+    @Test fun insufficient_marksMusclesAndEquipmentSteps_andGoToJumpsBack() = runBlocking {
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = 1, equipment = "[\"bodyweight\"]"))
+        val v = vm()
+        v.uiState.awaitValue { it.muscleNames.isNotEmpty() }
+        v.uiState.value.muscleIds.forEach { v.toggleMuscle(it) }
+        v.toggleMuscle("calves")
+        repeat(5) { v.next() }
+        val s = v.uiState.awaitValue { it.insufficientMuscles.isNotEmpty() }
+        assertEquals(WizardStep.PREVIEW, s.step)
+        assertEquals(setOf(WizardStep.MUSCLES, WizardStep.EQUIPMENT), s.errorSteps)
+        v.goTo(WizardStep.MUSCLES)
+        assertEquals(WizardStep.MUSCLES, v.uiState.value.step)
+        v.toggleMuscle("calves"); v.toggleMuscle("chest")
+        v.goTo(WizardStep.PREVIEW)
+        assertTrue(v.uiState.awaitValue { it.preview != null }.errorSteps.isEmpty())
+    }
+
+    @Test fun goTo_cannotSkipAheadOfReachedStep() = runBlocking {
+        val v = vm()
+        v.goTo(WizardStep.PREVIEW)
+        assertEquals(WizardStep.DAYS, v.uiState.value.step)
+    }
 }

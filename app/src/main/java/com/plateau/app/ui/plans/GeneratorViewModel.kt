@@ -39,8 +39,17 @@ data class GeneratorUiState(
     val exerciseNames: Map<String, String> = emptyMap(),
     val muscleNames: Map<String, String> = emptyMap(),
     val savedPlanId: String? = null,
-    val isWorking: Boolean = false
+    val isWorking: Boolean = false,
+    /** Ultimo step raggiunto: quelli fino a qui si possono riaprire dall'indicatore. */
+    val furthestStep: WizardStep = WizardStep.DAYS
 ) {
+    /** Step da correggere per gli errori dell'anteprima. */
+    val errorSteps: Set<WizardStep>
+        get() = buildSet {
+            if (insufficientMuscles.isNotEmpty()) { add(WizardStep.MUSCLES); add(WizardStep.EQUIPMENT) }
+            if (warnings.any { it is GeneratorWarning.TimeExceeded }) add(WizardStep.MINUTES)
+        }
+
     companion object {
         val DEFAULT_MUSCLES = setOf("chest", "back", "quads", "hamstrings", "shoulders", "biceps", "triceps")
     }
@@ -97,8 +106,16 @@ class GeneratorViewModel @Inject constructor(
         val s = _uiState.value
         validate(s)?.let { msg -> _uiState.update { it.copy(error = msg) }; return }
         val nextStep = WizardStep.entries.getOrNull(s.step.ordinal + 1) ?: return
-        _uiState.update { it.copy(step = nextStep, error = null) }
+        _uiState.update { it.copy(step = nextStep, error = null, furthestStep = maxOf(it.furthestStep, nextStep)) }
         if (nextStep == WizardStep.PREVIEW) generate()
+    }
+
+    /** Torna (o avanza) a uno step già raggiunto, per correggere sul momento. */
+    fun goTo(step: WizardStep) {
+        val s = _uiState.value
+        if (step > s.furthestStep) return
+        _uiState.update { it.copy(step = step, error = null) }
+        if (step == WizardStep.PREVIEW) generate()
     }
 
     fun back() = _uiState.update { s -> s.copy(step = WizardStep.entries.getOrNull(s.step.ordinal - 1) ?: s.step, error = null) }

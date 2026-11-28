@@ -219,7 +219,8 @@ fun AppNavHost(
                     viewModel = hiltViewModel<ImportReviewViewModel>(),
                     importId = entry.arguments?.getString(Destination.IMPORT_ID).orEmpty(),
                     onCancel = { navController.popBackStack() },
-                    onImported = { navigateToTab(Destination.Plans) }
+                    onImported = { navigateToTab(Destination.Plans) },
+                    onBackToImport = { navController.popBackStack(); importEntry.clearError(); showImportSheet = true }
                 )
             }
         }

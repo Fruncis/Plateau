@@ -10,7 +10,7 @@ App per il tracking dell'allenamento con focus su log serie, import schede, gene
 - **Database**: Room (SQLite)
 - **Preferenze**: DataStore
 - **Background**: WorkManager
-- **Fotocamera/ML**: CameraX + ML Kit (Pose Detection, Subject Segmentation)
+- **Fotocamera/ML**: CameraX + ML Kit (Pose Detection e Selfie Segmentation, modelli inclusi: tutto offline)
 - **Networking**: OkHttp + Retrofit + Kotlinx Serialization (per LLM proxy opzionale)
 - **Immagini**: Coil
 
@@ -81,4 +81,4 @@ Mockito gira con `-Dnet.bytebuddy.experimental=true` (già impostato in `app/bui
 - [x] **Fase 1**: catalogo, schede manuali, Home "oggi", logging, progressi, e1RM (verificata su emulatore API 37)
 - [x] **Fase 2**: import .md/.txt con revisione, profilo minimo, Scopri con filtri e consigli (verificata su emulatore API 37)
 - [x] **Fase 3**: generatore da zero, rotazione bimestrale (WorkManager + notifica), toggle Volume/Definizione (verificata su emulatore API 37)
-- [ ] **Fase 4**: foto guidate, report overlay, kcal adattivi
+- [x] **Fase 4**: foto guidate (CameraX, sagoma fantasma, timer), analisi on-device con ML Kit, report con overlay e margine, kcal adattivi (Mifflin-St Jeor). Soglie in `PhotoThresholds` e `NutritionThresholds` da validare con un professionista prima della pubblicazione

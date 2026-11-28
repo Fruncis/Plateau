@@ -54,16 +54,22 @@ class RotatePlanUseCase @Inject constructor(
         val previousIds = detail.days.flatMap { d -> d.exercises.map { it.exercise.id } }.toSet()
         val setLogDao = database.setLogDao()
 
+        // I sostituti già scelti vengono evitati (come quelli del ciclo precedente) e mai ripetuti nello stesso giorno.
+        val chosen = mutableSetOf<String>()
         val draft = ManualPlanDraft(
             name = "${active.name} (rotazione)",
             level = active.level,
             goal = active.goal,
             days = detail.days.map { day ->
+                val usedToday = mutableSetOf<String>()
                 ManualDayDraft(day.day.weekday, day.day.label, day.exercises.map { item ->
                     val pe = item.planExercise
                     val keep = settings.keepFundamentals && item.exercise.id in CatalogSeed.fundamentalIds
-                    val substitute = if (keep) null else ExerciseSubstitutor.pick(item.exercise, catalog, previousIds, level, equipment)
+                    val candidates = catalog.filter { it.id !in usedToday && it.id !in day.exercises.map { e -> e.exercise.id } }
+                    val substitute = if (keep) null else ExerciseSubstitutor.pick(item.exercise, candidates, previousIds + chosen, level, equipment)
                     val exerciseId = substitute?.id ?: item.exercise.id
+                    substitute?.let { chosen += it.id }
+                    usedToday += exerciseId
                     val targetWeight = if (substitute != null) null else setLogDao.getLastSet(item.exercise.id)?.weight ?: pe.targetWeight
                     ManualItemDraft(exerciseId, pe.sets, pe.repsMin, pe.repsMax, pe.restSec, targetWeight, pe.notes)
                 })

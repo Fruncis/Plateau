@@ -80,5 +80,5 @@ Mockito gira con `-Dnet.bytebuddy.experimental=true` (già impostato in `app/bui
 ## Roadmap (da SPEC)
 - [x] **Fase 1**: catalogo, schede manuali, Home "oggi", logging, progressi, e1RM (verificata su emulatore API 37)
 - [x] **Fase 2**: import .md/.txt con revisione, profilo minimo, Scopri con filtri e consigli (verificata su emulatore API 37)
-- [ ] **Fase 3**: generatore da zero, rotazione bimestrale, toggle bulk/cut
+- [x] **Fase 3**: generatore da zero, rotazione bimestrale (WorkManager + notifica), toggle Volume/Definizione (verificata su emulatore API 37)
 - [ ] **Fase 4**: foto guidate, report overlay, kcal adattivi

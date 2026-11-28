@@ -123,6 +123,19 @@ class RotatePlanUseCaseTest {
         assertNull(item.planExercise.targetWeight)
     }
 
+    @Test fun substitutes_areNotRepeatedWithinADay_andSpreadAcrossDays() = runBlocking {
+        db.planDao().updateStatus(activeId, "archived", 0)
+        val two = ManualPlanDraft("Due", 2, listOf(
+            ManualDayDraft(1, "A", listOf(ManualItemDraft("ex_curl_manubri", 3, 10, 12, 75), ManualItemDraft("ex_hammer_curl", 3, 10, 12, 75))),
+            ManualDayDraft(3, "B", listOf(ManualItemDraft("ex_curl_manubri", 3, 10, 12, 75)))
+        ))
+        plans.createManualPlan(two, activate = true)
+        val d = plans.getDetailOnce((useCase(start.plusDays(56)) as RotationResult.Created).planId)!!
+        val dayA = d.days[0].exercises.map { it.exercise.id }
+        assertEquals(dayA.distinct(), dayA)
+        assertNotEquals(dayA[0], d.days[1].exercises[0].exercise.id)
+    }
+
     @Test fun noActivePlan_returnsNoActivePlan() = runBlocking {
         db.planDao().updateStatus(activeId, "archived", 0)
         assertEquals(RotationResult.NoActivePlan, useCase(start.plusDays(60)))

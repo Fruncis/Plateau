@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,7 +36,8 @@ data class PlansActions(
 @Composable
 fun PlansScreen(viewModel: PlansViewModel, actions: PlansActions, header: @Composable () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PlansContent(state, actions, viewModel::activate, viewModel::delete, header)
+    NotificationPermissionOnDraft(state.drafts.isNotEmpty())
+    PlansContent(state, actions, viewModel::activate, viewModel::delete, header, viewModel::activateDraft, viewModel::discardDraft)
 }
 
 @Composable
@@ -44,7 +46,9 @@ internal fun PlansContent(
     actions: PlansActions,
     onActivate: (String) -> Unit,
     onDelete: (String) -> Unit,
-    header: @Composable () -> Unit = {}
+    header: @Composable () -> Unit = {},
+    onActivateDraft: (String) -> Unit = {},
+    onDiscardDraft: (String) -> Unit = {}
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -66,9 +70,11 @@ internal fun PlansContent(
             }
             header()
             ActivePlanCard(state.active)
-            if (state.drafts.isNotEmpty()) {
-                SectionTitle("Bozze")
-                state.drafts.forEach { PlanRow(it, "Attiva", onActivate, onDelete) }
+            if (state.draftReviews.isNotEmpty()) {
+                SectionTitle("Bozze da rivedere")
+                state.draftReviews.forEach { review ->
+                    DraftReviewCard(review, onActivate = { onActivateDraft(review.plan.id) }, onDiscard = { onDiscardDraft(review.plan.id) })
+                }
             }
             SectionTitle("Archivio")
             if (state.archived.isEmpty()) {
@@ -142,3 +148,23 @@ private fun PlansDark() = PlateauTheme(darkTheme = true) { PlansContent(PreviewS
 @Preview(name = "Schede chiaro")
 @Composable
 private fun PlansLight() = PlateauTheme(darkTheme = false) { PlansContent(PreviewState, PlansActions(), {}, {}) }
+
+/** Chiede il permesso delle notifiche (API 33+) la prima volta che c'è una bozza, non all'avvio. */
+@Composable
+private fun NotificationPermissionOnDraft(hasDraft: Boolean) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(hasDraft) {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (hasDraft && !granted && !asked) {
+            asked = true
+            launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

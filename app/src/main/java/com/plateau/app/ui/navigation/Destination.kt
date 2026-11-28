@@ -10,6 +10,7 @@ sealed class Destination(val route: String, val label: String) {
     data object Photo : Destination("photo", "Foto")
     data object Session : Destination(SESSION_PATTERN, "Sessione")
     data object Profile : Destination("profile", "Profilo")
+    data object Generator : Destination("plans/generate", "Genera scheda")
     data object PlanEditor : Destination("plans/new", "Nuova scheda")
     data class ImportReview(val importId: String) : Destination("import-review/${Uri.encode(importId)}", "Importa")
 

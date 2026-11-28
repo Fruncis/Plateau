@@ -140,6 +140,21 @@ class PlanRepository @Inject constructor(
         database.withTransaction { activateInTransaction(planId) }
     }
 
+    /** Attiva una bozza (la scheda attiva diventa archiviata). */
+    suspend fun activateDraft(planId: String) {
+        val plan = planDao.getById(planId) ?: return
+        if (plan.status != STATUS_DRAFT) return
+        activate(planId)
+    }
+
+    /** Elimina una bozza; schede attive o archiviate non vengono toccate. */
+    suspend fun discardDraft(planId: String): Boolean = database.withTransaction {
+        val plan = planDao.getById(planId) ?: return@withTransaction false
+        if (plan.status != STATUS_DRAFT) return@withTransaction false
+        planDao.delete(planId)
+        true
+    }
+
     private suspend fun activateInTransaction(planId: String) {
         val now = clock.millis()
         planDao.getByStatusOnce(STATUS_ACTIVE).filter { it.id != planId }

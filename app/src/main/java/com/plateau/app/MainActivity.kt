@@ -44,6 +44,8 @@ import com.plateau.app.ui.plans.ImportEntryEvent
 import com.plateau.app.ui.plans.ImportEntrySheet
 import com.plateau.app.ui.plans.ImportEntryViewModel
 import com.plateau.app.ui.plans.PlanEditorScreen
+import com.plateau.app.ui.plans.GeneratorWizard
+import com.plateau.app.ui.plans.GeneratorViewModel
 import com.plateau.app.ui.plans.PlanEditorViewModel
 import com.plateau.app.ui.plans.PlansActions
 import com.plateau.app.ui.plans.PlansScreen
@@ -167,9 +169,13 @@ fun AppNavHost(
                     viewModel = hiltViewModel<PlansViewModel>(),
                     actions = PlansActions(
                         onNewPlan = { navController.navigate(Destination.PlanEditor.route) },
-                        onImport = { importEntry.clearError(); showImportSheet = true }
+                        onImport = { importEntry.clearError(); showImportSheet = true },
+                        onGenerate = { navController.navigate(Destination.Generator.route) }
                     )
                 )
+            }
+            composable(Destination.Generator.route) {
+                GeneratorWizard(viewModel = hiltViewModel<GeneratorViewModel>(), onDone = { navController.popBackStack() })
             }
             composable(Destination.PlanEditor.route) {
                 PlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })

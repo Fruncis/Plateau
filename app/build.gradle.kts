@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("com.android.legacy-kapt")
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.dagger.hilt.android") version "2.60.1"
 }
 

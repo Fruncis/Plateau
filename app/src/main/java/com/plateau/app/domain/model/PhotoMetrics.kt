@@ -16,7 +16,10 @@ data class RegionMetric(
     val regionName: String,
     val changePercent: Double,
     val confidence: Double,
-    val isPositive: Boolean
+    val isPositive: Boolean,
+    val rangeLow: Double = changePercent,
+    val rangeHigh: Double = changePercent,
+    val significant: Boolean = true
 )
 
 @Serializable

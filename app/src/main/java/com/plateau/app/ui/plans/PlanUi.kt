@@ -39,6 +39,7 @@ import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.staggerIn
 
 /** Muscoli di un giorno, in ordine di serie: "Petto, Spalle, Tricipiti". */
 fun PlanDayWithExercises.muscles(): String =
@@ -77,6 +78,7 @@ fun PlanDaysList(
             val empty = day.exercises.isEmpty() && onAddExercises != null
             Row(
                 Modifier
+                    .staggerIn(i)
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
                     .heightIn(min = Size.setRowMin)

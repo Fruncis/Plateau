@@ -54,6 +54,10 @@ import com.plateau.app.ui.theme.NumberDisplay
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Spacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.plateau.app.ui.theme.rememberBreath
 
 /** Esercizio della sessione come lo mostra la UI. */
 data class SessionExercise(
@@ -62,13 +66,14 @@ data class SessionExercise(
     val lastTime: String,
     val sets: List<Pair<Double, Int>>, // kg, reps
     val restSec: Int,
+    val bestE1rm: Double, // miglior e1RM registrato finora (TODO: dai SetLog); superarlo è un nuovo record
 )
 
 // TODO: sostituire con lo stato del SessionViewModel (scheda del giorno + SetLog)
 private val SampleSession = listOf(
-    SessionExercise("Panca piana", listOf("Petto", "Tricipiti", "Spalle"), "80 kg × 10, 9, 8", listOf(80.0 to 10, 80.0 to 9, 82.5 to 8, 82.5 to 8), 120),
-    SessionExercise("Military press", listOf("Spalle", "Tricipiti"), "50 kg × 9, 8, 8", listOf(50.0 to 9, 50.0 to 8, 50.0 to 8, 50.0 to 8), 90),
-    SessionExercise("Croci ai cavi", listOf("Petto"), "15 kg × 15, 14, 12", listOf(15.0 to 15, 15.0 to 14, 15.0 to 12, 15.0 to 12), 60),
+    SessionExercise("Panca piana", listOf("Petto", "Tricipiti", "Spalle"), "80 kg × 10, 9, 8", listOf(80.0 to 10, 80.0 to 9, 82.5 to 8, 82.5 to 8), 120, 106.0),
+    SessionExercise("Military press", listOf("Spalle", "Tricipiti"), "50 kg × 9, 8, 8", listOf(50.0 to 9, 50.0 to 8, 50.0 to 8, 50.0 to 8), 90, 65.0),
+    SessionExercise("Croci ai cavi", listOf("Petto"), "15 kg × 15, 14, 12", listOf(15.0 to 15, 15.0 to 14, 15.0 to 12, 15.0 to 12), 60, 22.5),
 )
 
 @Composable
@@ -86,6 +91,11 @@ private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit,
     var remaining by rememberSaveable { mutableIntStateOf(0) }
     var restTotal by rememberSaveable { mutableIntStateOf(0) }
     var timerRun by rememberSaveable { mutableIntStateOf(0) }
+    // Miglior e1RM per esercizio in questa sessione, e l'ultimo record fatto (per la riga nella card del recupero)
+    var bests by rememberSaveable { mutableStateOf(exercises.associate { it.name to it.bestE1rm }) }
+    var lastRecord by rememberSaveable { mutableStateOf<String?>(null) }
+    val breath = rememberBreath()
+    val scope = rememberCoroutineScope()
 
     // Esercizio corrente e indice della serie al suo interno
     val (exIndex, setIndex) = run {
@@ -109,7 +119,7 @@ private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit,
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    GlowBackdrop {
+    GlowBackdrop(breath = breath.current) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
@@ -199,6 +209,7 @@ private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 val e1rm = currentWeight * (1 + currentReps / 30.0) // formula di Epley
+                                if (lastRecord != null) Text(lastRecord!!, style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.progressText)
                                 Text(
                                     buildAnnotatedString {
                                         append(if (restTotal > 0 && remaining == 0) "Recupero finito · e1RM stimato " else "Recupero · e1RM stimato ")
@@ -217,6 +228,15 @@ private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit,
                 onClick = {
                     if (!finished) {
                         view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+                        // Nuovo record: gli aloni fanno un solo respiro e il telefono vibra a lungo. Niente coriandoli.
+                        val setE1rm = currentWeight * (1 + currentReps / 30.0) // formula di Epley
+                        val best = bests[exercise.name] ?: 0.0
+                        if (setE1rm > best) {
+                            bests = bests + (exercise.name to setE1rm)
+                            lastRecord = "Nuovo record: ${exercise.name} ${Math.round(setE1rm)} kg e1RM"
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            scope.launch { breath.breathe() }
+                        }
                         done++
                         weightDelta = 0.0; repsDelta = 0
                         restTotal = exercise.restSec; remaining = exercise.restSec; timerRun++

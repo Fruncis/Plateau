@@ -82,15 +82,15 @@ Codice: `ui/theme/Motion.kt`. Usa solo `Motion.Duration.*`, `Motion.Easing.*` e 
 | Numero che cambia (stepper kg e reps) | La cifra vecchia esce e la nuova entra: verso l'alto se aumenta, verso il basso se diminuisce. | `AnimatedContent` + `numberShift()`, 150 ms |
 | **Completa serie** (momento di brand) | Il cerchio di spunta si riempie di `progress` con un pop (0 → 1.15 → 1); la riga sfuma al 60%; il bordo `primary` passa alla serie successiva; vibrazione di conferma; parte il timer. | check `pop()`, riga `standard(medium)`, bordo `settle()`, vibrazione `HapticFeedbackConstants.CONFIRM` (Android 11+, altrimenti `VIRTUAL_KEY`) |
 | Timer di recupero | L'anello si svuota in modo continuo; negli ultimi 3 s l'orb pulsa una volta al secondo; a zero l'anello diventa `progress` e vibra. | `Easing.linear`, pulsazione 1.0 → 1.06 |
-| Nuovo record | Gli aloni dello sfondo fanno un solo respiro (alpha +40% e ritorno); il numero conta fino al valore; vibrazione lunga. Niente coriandoli. | `Duration.count`, `Easing.decelerate` |
+| Nuovo record | Gli aloni dello sfondo fanno un solo respiro (alpha +40% e ritorno); il numero conta fino al valore; vibrazione lunga. Niente coriandoli. | `rememberBreath()` → `GlowBackdrop(breath = …)`; in Sessione quando l'e1RM della serie supera il migliore (riga "Nuovo record" in `progressText` nella card del recupero) |
 | **Barra di progresso** (sessione, programma, obiettivi) | La traccia si riempie con la sfumatura Alba; in punta c'è il masso che **rotola**: ruota esattamente di quanto ha percorso (un segno bianco sulla superficie rende visibile la rotazione). Alla prima apparizione cresce da 0. Se il valore cala torna indietro più in fretta. Al 100% il masso fa un pop e manda un anello di luce. | crescita `extraLong` decelerate · calo `medium` accelerate · arrivo `extraLong` |
 | Anelli della settimana (Home) | Alla prima apparizione si disegnano da zero, uno dopo l'altro. Non si ripete se torni sulla tab. | `extraLong`, ritardo 40 ms per anello |
-| Lista che appare (schede, esercizi, risultati) | Gli elementi salgono di 8 dp con dissolvenza, in sequenza; sequenza solo per i primi 6. | `enter(medium, i * stagger)` |
-| Caricamento | Riquadri scheletro con un riflesso sfumato che scorre ogni 1.2 s. Indicatore circolare solo dopo 1 s. | `Easing.linear` |
-| Errore di inserimento | Il campo oscilla 3 volte di 4 dp, il bordo diventa errore con icona; vibrazione di rifiuto. | 300 ms totali, `HapticFeedbackConstants.REJECT` |
+| Lista che appare (schede, esercizi, risultati) | Gli elementi salgono di 8 dp con dissolvenza, in sequenza; sequenza solo per i primi 6, solo la prima volta (non si ripete tornando sulla tab). Il catalogo filtrato si allunga o accorcia con `settle()`. | `Modifier.staggerIn(i)`, `animateContentSize(settle())` |
+| Caricamento | Riquadri scheletro con un riflesso sfumato che scorre ogni 1.2 s. Niente spinner. | `SkeletonList(rows)` (Schede e Scopri), `Easing.linear` |
+| Errore di inserimento | Il campo oscilla 3 volte di 4 dp, il bordo diventa errore con icona; vibrazione di rifiuto. Negli stepper scatta premendo − o + oltre il limite (`canMinus`/`canPlus`). | `rememberShake()` + `Modifier.shake()`, 300 ms totali, `HapticFeedbackConstants.REJECT` |
 | Elimina serie (scorrimento) | La riga segue il dito; oltre il 40% compare l'icona cestino e la riga esce a sinistra; le altre si ricompattano. Snackbar "Serie eliminata · Annulla". | uscita `exit(medium)`, ricompattamento `settle()` |
 | Snackbar | Sale dal basso sopra la tab bar, resta 4 s. | `riseIn` / `sinkOut` |
-| Splash | L'orb rotola su per il pendio e si posa sull'altopiano, poi dissolve sulla Home. | `extraLong` + `settle()` |
+| Splash | L'orb rotola su per il pendio e si posa sull'altopiano, poi dissolve sulla Home; una volta per avvio, dopo lo splash di sistema. Il masso ruota di quanto ha percorso (segno chiaro sulla superficie). | `SplashOverlay` (`Splash.kt`): `extraLong` decelerate, uscita `exit(medium)` |
 | Aloni dello sfondo | Fermi. Si muovono solo per il record. | - |
 
 ### Movimento ridotto

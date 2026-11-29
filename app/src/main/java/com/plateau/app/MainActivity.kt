@@ -27,6 +27,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.TabBarScrim
+import com.plateau.app.ui.components.SplashOverlay
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
@@ -61,7 +64,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PlateauTheme { AppNavHost() }
+            PlateauTheme {
+                // Splash del brand una sola volta per avvio: il masso sale e si posa, poi dissolve sulla Home
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize()) {
+                    AppNavHost()
+                    if (showSplash) SplashOverlay(onFinished = { showSplash = false })
+                }
+            }
         }
     }
 }

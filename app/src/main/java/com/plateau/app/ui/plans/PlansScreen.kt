@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.plateau.app.ui.theme.staggerIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -95,8 +96,9 @@ private fun PlansContent(
             }
             if (archived.isNotEmpty()) {
                 item { SectionLabel("Archivio", Modifier.padding(top = Spacing.sm)) }
-                items(archived, key = { it.plan.id }) { p ->
+                itemsIndexed(archived, key = { _, p -> p.plan.id }) { i, p ->
                     MetricCard(
+                        modifier = Modifier.staggerIn(i),
                         icon = null,
                         orbLabel = p.days.size.toString(),
                         tone = if (p.days.size % 2 == 0) OrbTone.Fresh else OrbTone.Dusk,

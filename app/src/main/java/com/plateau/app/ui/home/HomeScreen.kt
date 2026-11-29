@@ -177,9 +177,15 @@ private fun HomeContent(
     }
 }
 
-/** Il primo giorno con un allenamento dopo [dayIndex], girando sulla settimana (domenica → lunedì). */
-private fun WeekUi.nextWorkoutAfter(dayIndex: Int): Pair<Int, TodayUi>? =
-    (1..7).map { (dayIndex + it) % 7 }.firstNotNullOfOrNull { i -> days[i]?.takeIf { it.exerciseCount > 0 }?.let { i to it } }
+/** Prossimo allenamento dopo un giorno di riposo; [nextWeek] = true se cade nella settimana dopo (fuori dalle pagine). */
+private data class NextWorkout(val dayIndex: Int, val day: TodayUi, val nextWeek: Boolean)
+
+/** Il primo giorno con un allenamento dopo [dayIndex]; se la settimana è finita, guarda la prossima. */
+private fun WeekUi.nextWorkoutAfter(dayIndex: Int): NextWorkout? =
+    (1..7).firstNotNullOfOrNull { step ->
+        val i = (dayIndex + step) % 7
+        days[i]?.takeIf { it.exerciseCount > 0 }?.let { NextWorkout(i, it, nextWeek = dayIndex + step > 6) }
+    }
 
 /** Una pagina della settimana: allenamento o riposo di quel giorno. */
 @Composable
@@ -187,7 +193,7 @@ private fun DayPage(
     day: TodayUi?,
     dayIndex: Int,
     isToday: Boolean,
-    next: Pair<Int, TodayUi>?,
+    next: NextWorkout?,
     onStartSession: () -> Unit,
     onBackToToday: () -> Unit,
     onOpenDay: (Int) -> Unit,
@@ -202,7 +208,8 @@ private fun DayPage(
                 modifier = Modifier.padding(top = Spacing.sm),
             )
             // Il riposo guarda avanti: cosa ti aspetta alla prossima seduta
-            if (next != null) NextWorkoutCard(next.first, next.second, onClick = { onOpenDay(next.first) })
+            // Nella settimana corrente apre la pagina di quel giorno; nella prossima non c'è una pagina da aprire
+            if (next != null) NextWorkoutCard(next.dayIndex, next.day, next.nextWeek, onClick = if (next.nextWeek) null else { { onOpenDay(next.dayIndex) } })
             if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
             return@Column
         }
@@ -242,14 +249,14 @@ private fun DayPage(
 
 /** Anteprima del prossimo allenamento nei giorni di riposo: giorno, nome, muscoli in orb, durata. Tocca per aprirlo. */
 @Composable
-private fun NextWorkoutCard(dayIndex: Int, day: TodayUi, onClick: () -> Unit) {
+private fun NextWorkoutCard(dayIndex: Int, day: TodayUi, nextWeek: Boolean, onClick: (() -> Unit)?) {
     GlassCard(onClick = onClick, onClickLabel = "Vedi ${day.label}", verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text("Prossimo, ${WeekdayNames[dayIndex].lowercase()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Prossimo, ${WeekdayNames[dayIndex].lowercase()}${if (nextWeek) " prossimo" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             }
-            Chevron()
+            if (onClick != null) Chevron()
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             day.slots.take(4).forEach { s ->

@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.animateContentSize
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.staggerIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +55,7 @@ import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.ScreenHeader
 import com.plateau.app.ui.components.SearchPill
 import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SkeletonList
 import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.NumberMedium
@@ -128,8 +133,8 @@ private fun DiscoverContent(
                         contentPadding = PaddingValues(horizontal = Spacing.lg),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        items(state.recommendations.topByMuscle(), key = { "recommend-${it.exercise.id}" }) { r ->
-                            RecommendationTile(r, onClick = { onOpenExercise(r.exercise.id) })
+                        itemsIndexed(state.recommendations.topByMuscle(), key = { _, r -> "recommend-${r.exercise.id}" }) { i, r ->
+                            RecommendationTile(r, onClick = { onOpenExercise(r.exercise.id) }, modifier = Modifier.staggerIn(i))
                         }
                     }
                 }
@@ -137,13 +142,20 @@ private fun DiscoverContent(
             item { SectionLabel("Catalogo · ${state.filteredExercises.size} esercizi", Modifier.padding(top = Spacing.xs)) }
             if (state.filteredExercises.isEmpty() && !state.isLoading) {
                 item { EmptyState("Nessun esercizio", "Prova un'altra parola o togli qualche filtro.", Modifier.padding(vertical = Spacing.lg)) }
+            } else if (state.isLoading) {
+                item { SkeletonList(rows = 5) }
             } else {
                 // Il catalogo è un elenco da scorrere, non una pila di card: righe dentro un solo vetro
                 item {
-                    GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                    // Con i filtri la card si accorcia o si allunga con un assestamento, senza salti
+                    GlassCard(
+                        modifier = Modifier.animateContentSize(Motion.settle()),
+                        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
+                        verticalArrangement = Arrangement.Top,
+                    ) {
                         state.filteredExercises.forEachIndexed { i, exercise ->
                             if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
-                            CatalogRow(exercise, onClick = { onOpenExercise(exercise.id) })
+                            CatalogRow(exercise, onClick = { onOpenExercise(exercise.id) }, modifier = Modifier.staggerIn(i))
                         }
                     }
                 }
@@ -198,10 +210,10 @@ private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
 
 /** Card del carosello consigliati: orb del muscolo, muscolo, esercizio e le serie che mancano in grande. */
 @Composable
-private fun RecommendationTile(r: ExerciseRecommendation, onClick: () -> Unit) {
+private fun RecommendationTile(r: ExerciseRecommendation, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (icon, tone) = muscleIcon(r.exercise.primaryMuscleId)
     GlassCard(
-        modifier = Modifier.width(Size.recommendTile),
+        modifier = modifier.width(Size.recommendTile),
         onClick = onClick,
         onClickLabel = "Apri ${r.exercise.name}",
         contentPadding = PaddingValues(Spacing.lg),
@@ -230,10 +242,10 @@ private fun RecommendationTile(r: ExerciseRecommendation, onClick: () -> Unit) {
 
 /** Riga del catalogo: orb piccola, nome, schema · difficoltà · attrezzo, freccia. */
 @Composable
-private fun CatalogRow(exercise: Exercise, onClick: () -> Unit) {
+private fun CatalogRow(exercise: Exercise, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (icon, tone) = muscleIcon(exercise.primaryMuscleId)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = Size.setRowMin)
             .clickable(role = Role.Button, onClickLabel = "Apri ${exercise.name}", onClick = onClick)

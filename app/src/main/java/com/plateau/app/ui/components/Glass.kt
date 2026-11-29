@@ -221,6 +221,7 @@ fun GlassTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
 ) {
     BasicTextField(
         value = value,
@@ -228,7 +229,7 @@ fun GlassTextField(
         singleLine = true,
         textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardOptions = keyboardOptions,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Size.minTouch)

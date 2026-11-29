@@ -84,6 +84,7 @@ import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -114,12 +115,28 @@ private val SampleKcal = listOf(
 @Composable
 fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit, onTakePhoto: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    var showProfile by rememberSaveable { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    if (showProfile) {
+        ProfileSheet(
+            profile = state.profile,
+            currentYear = Calendar.getInstance().get(Calendar.YEAR),
+            saveError = saveError,
+            onSave = { h, w, y, male ->
+                saveError = null
+                viewModel.saveProfile(h, w, y, male) { ok ->
+                    if (ok) showProfile = false else saveError = "Non sono riuscito a salvare. Riprova."
+                }
+            },
+            onDismiss = { showProfile = false; saveError = null },
+        )
+    }
     PhotoContent(
         state = state,
         kcalByGoal = SampleKcal,
         onSelectPose = viewModel::selectPose,
         onTakePhoto = onTakePhoto,
-        onEditProfile = {}, // TODO(Task 6): apre il pannello altezza, peso, anno di nascita e sesso
+        onEditProfile = { saveError = null; showProfile = true },
         onDeletePhoto = viewModel::deletePhoto,
     )
 }
@@ -467,6 +484,7 @@ private fun CompositionSection(composition: Composition?, hasProfile: Boolean, o
                     Note("Indicazione orientativa, non un valore clinico.")
                 }
             }
+            if (hasProfile) PlateauSecondaryButton("Modifica i tuoi dati", icon = PlateauIcons.User, onClick = onEditProfile)
         }
     }
 }

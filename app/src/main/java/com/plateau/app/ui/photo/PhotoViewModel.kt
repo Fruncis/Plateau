@@ -52,6 +52,21 @@ class PhotoViewModel @Inject constructor(private val repository: PhotoRepository
         this.pose.value = pose
     }
 
+    /** Salva il profilo e poi chiama [onResult] (true se riuscito); lo stato si aggiorna dal Flow del profilo. */
+    fun saveProfile(heightCm: Double, weightKg: Double, birthYear: Int, sexMale: Boolean, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.saveProfile(heightCm, weightKg, birthYear, sexMale)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            onResult(ok)
+        }
+    }
+
     fun deletePhoto(id: String) {
         viewModelScope.launch {
             try {

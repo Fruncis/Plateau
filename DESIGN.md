@@ -32,12 +32,13 @@ Il tema segue il sistema (`isSystemInDarkTheme()`).
 
 ## Materiali
 - **Aloni:** solo tramite `GlowBackdrop` (gradienti radiali già sfumati, niente `Modifier.blur`). Mai sopra il testo, mai sotto i numeri delle serie.
+- **L'ora del giorno (`GlowMood`):** stessi tre aloni, composti in modo diverso per tab, così ogni schermata ha la sua luce senza uscire dalla palette. Oggi `Dawn` (alba, albicocca da sinistra) · Schede `Day` (luce chiara, aloni lontani dal testo) · Scopri `Dusk` (tramonto, rosa in alto a destra) · Progressi `Evening` (sera, lilla in alto) · Foto `Studio` (quasi neutra, per giudicare le foto). Le schermate figlie usano l'ora della tab da cui si aprono. Nel tema scuro l'albicocca pesa il 55% (sul grafite diventerebbe marrone).
 - **Vetro:** `Modifier.glass(shape)` (= `extras.glass` + bordo `Size.hairline` `extras.glassBorder`). Card: `GlassCard` (`shapes.medium`, 22 dp). Niente sfocatura reale dello sfondo per ora. Mai `Surface` opache `surface`/`surfaceVariant` nelle schermate.
 - **Ombre:** morbide e colorate, `Modifier.shadow(elevation, shape, ambientColor = onBackground 8%, spotColor = primary 25%)`. Solo su elementi flottanti (tab bar, azione primaria).
 
 ## Tipografia
 Fraunces (serif, `res/font/fraunces_medium*.ttf`) solo per titoli di schermata e frasi del brand: `headlineLarge/Medium/Small`, `displayLarge`. Space Grotesk per bottoni, valori e numeri; Inter per il testo. Usa solo `MaterialTheme.typography.*`, più `NumberLarge`, `NumberMedium` e `NumberDisplay` per carichi e ripetizioni.
-Titolo schermata: `ScreenHeader` (etichetta `labelSmall` maiuscola + titolo `headlineMedium` con l'ultima parola in corsivo `accentText`). Nome esercizio in Sessione: `headlineLarge`. Nome in card: `titleMedium`. Dati secondari: `bodySmall` in `onSurfaceVariant`.
+Titolo schermata: `ScreenHeader` (titolo `headlineMedium` serif). L'etichetta maiuscola sopra (`eyebrow`) solo quando aggiunge qualcosa che il titolo non dice ("Scheda attiva", il muscolo dell'esercizio): la sezione la dice già la tab bar. Il corsivo `accentText` sull'ultima parola (`accent`) è la firma del brand: solo dove la frase la regge ("Cosa ti *manca*", "Rivedi la *scheda*"), non su ogni titolo. Nome esercizio in Sessione: `headlineLarge`. Nome in card: `titleMedium`. Dati secondari: `bodySmall` in `onSurfaceVariant`.
 Testo d'accento su fondo chiaro: sempre `extras.accentText`, mai `colorScheme.primary` (Ember sul chiaro è 2,9:1).
 
 ## Forme e spaziatura
@@ -97,7 +98,7 @@ Se `rememberReducedMotion()` è vero (animazioni di sistema disattivate): niente
 
 ## Componenti
 - `PlateauMark`: logo "Masso in quota" (altopiano + orb sfumata), per header e splash. Da 16 dp in su. `plateauColor` e `orbColors` sovrascrivibili.
-- `GlowBackdrop`: sfondo di ogni schermata principale, con i tre aloni.
+- `GlowBackdrop(mood, breath)`: sfondo di ogni schermata principale, con i tre aloni composti secondo `GlowMood`; `breath` (0..1) li alza per un momento, solo per il nuovo record.
 - `BottomNavBar`: pillola di vetro flottante, una voce per cerchio senza etichetta; inattive = cerchio `glassChip`, attiva = l'orb che rotola sotto l'icona `onPrimary`. È una sola, dentro `AppNavHost` sopra il `NavHost` (non nelle schermate), così l'orb sa da dove parte; si nasconde sulle schermate figlie. Sotto c'è `TabBarScrim`: lo sfondo sale da trasparente a pieno, così le liste sfumano prima delle icone (usalo anche dietro un bottone primario fisso).
 - `PlateauProgressBar`: avanzamento con il masso che rotola in punta. Usala per ogni progresso lineare (serie della sessione, settimane del programma, obiettivi).
 - `PlateauButton`: azione principale, pillola piena con bagliore; al massimo una per schermata. `PlateauSecondaryButton`: pillola di vetro con bordo Ember per azioni secondarie.
@@ -105,19 +106,20 @@ Se `rememberReducedMotion()` è vero (animazioni di sistema disattivate): niente
 - `GlassCard`, `CircleIconButton`, `ScreenHeader`, `SectionLabel`, `SearchPill`, `SegmentedPill` (`Glass.kt`): superfici e controlli di vetro.
 - `OrbIcon`, `ProfileAvatar`, `muscleIcon()`/`muscleName()` (`Orb.kt`): icona bianca dentro l'orb, tre toni (`Ember`, `Dusk`, `Fresh`).
 - `MetricCard`, `StatPill`, `RollingNumber`, `MuscleCarousel`, `MiniBar`, `EmptyState` (`Metrics.kt`). `EmptyState` sostituisce ogni emoji negli stati vuoti. `StatPill(positive = true)` è un velo verde con testo `progressText`, mai una pillola scura che pesa più del numero. `MiniBar(reached = true)` è piena di `progressText` (target raggiunto), altrimenti sfumatura Alba (manca ancora); il valore è sempre scritto accanto.
-- `Sparkline`, `VolumeBars`, `WeekRings`, `RestTimerRing` (`Charts.kt`): grafici su Canvas con le animazioni di "Movimento".
+- `Sparkline`, `TrendChart`, `VolumeBars`, `WeekRings`, `RestTimerRing` (`Charts.kt`). `TrendChart` è il grafico grande da esplorare col dito: trascina o tocca per scegliere un punto, il valore sopra cambia con `RollingNumber`.: grafici su Canvas con le animazioni di "Movimento".
 - `SetRow`, `ValueStepper`, `FilterSheet` (`SetRow.kt`): righe serie con check a pop, correzione kg/reps, pannello dal basso.
 Prima di creare un componente nuovo, controlla se uno esistente basta. I nuovi componenti vanno in `ui/components/` con un `@Preview` scuro e uno chiaro.
 
 ## Schermate di riferimento
 Riferimento visivo: [design/design-review.html](design/design-review.html) (prima/dopo di ogni schermata).
 - **Tab bar a 5 voci:** Oggi, Schede, Scopri, Progressi, Foto. La Sessione non è una tab: si apre a tutto schermo (transizione push, tab bar nascosta).
-- **Oggi:** avatar, data, "+" · `WeekRings` · frase serif · `MuscleCarousel` · riepilogo in `accentText` · `PlateauButton` "Inizia allenamento" · `MetricCard` dell'ultimo record. Riposo e nessuna scheda: `EmptyState`.
+- Ogni tab ha un protagonista diverso (stessi token, peso diverso): Oggi il carosello del giorno o il prossimo allenamento, Schede la timeline dei giorni, Scopri il carosello dei consigliati, Progressi il `TrendChart` dell'e1RM, Foto il confronto prima/dopo. Le liste lunghe sono righe dentro un solo vetro, non una card per voce.
+- **Oggi:** avatar, data, "+" · `WeekRings` con la didascalia "Ogni anello si riempie con il volume fatto quel giorno" · frase serif · `MuscleCarousel` · riepilogo in `accentText` · `PlateauButton` "Inizia allenamento" · `MetricCard` dell'ultimo record. Riposo: `EmptyState` più la card del prossimo allenamento (giorno, nome, muscoli in orb, durata; tocca per aprirlo). Nessuna scheda: `EmptyState`.
 - **Sessione:** indietro · "Esercizio N di M" · altro; titolo `headlineLarge`; `MuscleChip`; `PlateauProgressBar` della sessione; "Ultima volta" in una riga; `SetRow` (completate, corrente, prossime); `ValueStepper` kg e reps; card con `RestTimerRing` ed e1RM; `PlateauButton` "Completa serie N" in fondo.
-- **Schede:** `ScreenHeader` con "+" (pannello per incollare e importare una scheda), chip di stato, giorni in una `GlassCard` (orb sul giorno di oggi), archivio in `MetricCard`.
-- **Scopri:** `SearchPill` con filtri (`FilterSheet`), riga di `MuscleChip`, consigliati e catalogo in `MetricCard`.
-- **Progressi:** filtro esercizio in `FilterSheet`, card volume con `StatPill` e `VolumeBars`, e1RM con `Sparkline`, record recenti, consiglio con `PlateauSecondaryButton`.
-- **Foto:** `SegmentedPill` dell'obiettivo, cornici al tratto, regioni con `MiniBar`, card kcal che si espande sulle macro, `PlateauButton` "Scatta foto guidata" fisso sopra la tab bar.
+- **Schede:** `ScreenHeader` con "+" (pannello per incollare e importare una scheda), chip di stato, giorni come timeline in una `GlassCard` (linea che li collega, orb più grande sul giorno di oggi; un giorno vuoto mostra "Aggiungi esercizi" e apre l'editor), archivio in `MetricCard`.
+- **Scopri:** `SearchPill` con filtri (`FilterSheet`), riga di `MuscleChip` che esce fino al bordo, consigliati in un carosello orizzontale (un esercizio per muscolo, ordinati per serie mancanti, il deficit in `NumberLarge` `accentText`), catalogo come righe in un solo vetro.
+- **Progressi:** filtro esercizio in `FilterSheet`, e1RM in `TrendChart` grande in cima, card volume con `StatPill` e `VolumeBars`, record recenti come righe in un solo vetro ("Nuovo record" in `progressText`), consiglio con `PlateauSecondaryButton`.
+- **Foto:** `SegmentedPill` dell'obiettivo, confronto prima/dopo con maniglia orb da trascinare (sul bordo basso, mai sopra il corpo), regioni con `MiniBar`, card kcal che si espande sulle macro, `PlateauButton` "Scatta foto guidata" fisso sopra la tab bar.
 
 ## Da non fare
 - Colori, dimensioni di testo o raggi scritti a mano nelle schermate.

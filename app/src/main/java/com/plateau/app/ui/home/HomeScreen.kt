@@ -28,9 +28,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.domain.model.PlanDayWithExercises
+import com.plateau.app.ui.components.Chevron
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.MuscleCarousel
 import com.plateau.app.ui.components.MuscleSlot
@@ -129,6 +133,13 @@ private fun HomeContent(
                     onSelect = { i -> scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = Motion.standard(Motion.Duration.long)) } },
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
+                Text(
+                    "Ogni anello si riempie con il volume fatto quel giorno",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs, start = Spacing.lg, end = Spacing.lg),
+                )
             }
             item {
                 if (!week.hasPlan) {
@@ -143,8 +154,10 @@ private fun HomeContent(
                             day = week.days[page],
                             dayIndex = page,
                             isToday = page == todayIndex,
+                            next = week.nextWorkoutAfter(page),
                             onStartSession = onStartSession,
                             onBackToToday = { scope.launch { pager.animateScrollToPage(todayIndex) } },
+                            onOpenDay = { i -> scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = Motion.standard(Motion.Duration.long)) } },
                         )
                     }
                 }
@@ -164,9 +177,21 @@ private fun HomeContent(
     }
 }
 
+/** Il primo giorno con un allenamento dopo [dayIndex], girando sulla settimana (domenica → lunedì). */
+private fun WeekUi.nextWorkoutAfter(dayIndex: Int): Pair<Int, TodayUi>? =
+    (1..7).map { (dayIndex + it) % 7 }.firstNotNullOfOrNull { i -> days[i]?.takeIf { it.exerciseCount > 0 }?.let { i to it } }
+
 /** Una pagina della settimana: allenamento o riposo di quel giorno. */
 @Composable
-private fun DayPage(day: TodayUi?, dayIndex: Int, isToday: Boolean, onStartSession: () -> Unit, onBackToToday: () -> Unit) {
+private fun DayPage(
+    day: TodayUi?,
+    dayIndex: Int,
+    isToday: Boolean,
+    next: Pair<Int, TodayUi>?,
+    onStartSession: () -> Unit,
+    onBackToToday: () -> Unit,
+    onOpenDay: (Int) -> Unit,
+) {
     val accent = PlateauTheme.extras.accentText
     val dayName = WeekdayNames[dayIndex]
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -174,8 +199,10 @@ private fun DayPage(day: TodayUi?, dayIndex: Int, isToday: Boolean, onStartSessi
             EmptyState(
                 title = if (isToday) "Giorno di riposo" else "$dayName: riposo",
                 body = if (isToday) "Il masso resta in cima. Recupera per la prossima seduta." else "Nessun allenamento in programma.",
-                modifier = Modifier.padding(vertical = Spacing.lg),
+                modifier = Modifier.padding(top = Spacing.sm),
             )
+            // Il riposo guarda avanti: cosa ti aspetta alla prossima seduta
+            if (next != null) NextWorkoutCard(next.first, next.second, onClick = { onOpenDay(next.first) })
             if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
             return@Column
         }
@@ -210,6 +237,32 @@ private fun DayPage(day: TodayUi?, dayIndex: Int, isToday: Boolean, onStartSessi
         // Una sola azione piena: oggi si inizia, gli altri giorni si può allenare in anticipo
         if (isToday) PlateauButton("Inizia allenamento", onClick = onStartSession, modifier = Modifier.fillMaxWidth())
         else PlateauSecondaryButton("Allena ${day.label} adesso", onClick = onStartSession, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+/** Anteprima del prossimo allenamento nei giorni di riposo: giorno, nome, muscoli in orb, durata. Tocca per aprirlo. */
+@Composable
+private fun NextWorkoutCard(dayIndex: Int, day: TodayUi, onClick: () -> Unit) {
+    GlassCard(onClick = onClick, onClickLabel = "Vedi ${day.label}", verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text("Prossimo, ${WeekdayNames[dayIndex].lowercase()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Chevron()
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            day.slots.take(4).forEach { s ->
+                val (icon, tone) = muscleIcon(s.muscleId)
+                OrbIcon(icon, tone = tone, size = Size.orbSmall, contentDescription = "${s.name}, ${s.sets} serie")
+            }
+            Text(
+                "${if (day.exerciseCount == 1) "1 esercizio" else "${day.exerciseCount} esercizi"}, circa ${day.minutes} min",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Spacing.xs),
+            )
+        }
     }
 }
 

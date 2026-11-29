@@ -40,6 +40,7 @@ import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.ScreenHeader
@@ -87,7 +88,7 @@ private fun NewPlanContent(
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Day) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)

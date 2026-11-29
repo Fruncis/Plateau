@@ -8,7 +8,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.remember
+import com.plateau.app.ui.components.RollingNumber
+import com.plateau.app.ui.components.TrendChart
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.theme.NumberMedium
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +38,7 @@ import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.OrbIcon
@@ -81,20 +90,46 @@ private fun ProgressContent(exercises: List<ExerciseProgressUi>, records: List<R
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var applied by rememberSaveable { mutableStateOf(false) }
+    var scrub by remember { mutableStateOf<Int?>(null) }
     val ex = exercises[selected]
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val todayIndex = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK).let { (it + 5) % 7 }
     val best = ex.dailyVolume.withIndex().maxByOrNull { it.value }?.index ?: todayIndex
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Evening) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
-                ScreenHeader(eyebrow = "Progressi", title = "Il tuo", accent = "altopiano") {
+                ScreenHeader(title = "Il tuo altopiano") {
                     CircleIconButton(PlateauIcons.Filter, contentDescription = "Scegli esercizio", onClick = { showPicker = true })
+                }
+            }
+            item {
+                // Protagonista di Progressi: la curva dell'e1RM, grande, da esplorare col dito
+                val shown = scrub?.let { ex.trend[it].toDouble() } ?: ex.e1rm
+                GlassCard(contentPadding = PaddingValues(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text("e1RM · ${ex.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RollingNumber(
+                        value = shown,
+                        text = "${shown.it()} kg",
+                        style = NumberDisplay,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        scrub?.let { trendPointLabel(it, ex.trend.size) } ?: "+${ex.delta30.it()} kg in 30 giorni",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (scrub == null) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TrendChart(
+                        values = ex.trend,
+                        selected = scrub,
+                        onSelect = { scrub = it },
+                        modifier = Modifier.padding(top = Spacing.sm),
+                        contentDescription = "e1RM di ${ex.name} negli ultimi 30 giorni, da ${ex.trend.first().it()} a ${ex.trend.last().it()} kg",
+                    )
                 }
             }
             item {
@@ -115,25 +150,14 @@ private fun ProgressContent(exercises: List<ExerciseProgressUi>, records: List<R
                     VolumeBars(values = ex.dailyVolume, highlight = best)
                 }
             }
-            item {
-                MetricCard(
-                    icon = PlateauIcons.Trend,
-                    tone = OrbTone.Fresh,
-                    value = "${ex.name} ${ex.e1rm.it()} kg",
-                    caption = "e1RM · +${ex.delta30.it()} kg in 30 giorni",
-                    trailing = { Sparkline(ex.trend, contentDescription = "e1RM in crescita negli ultimi 30 giorni") },
-                )
-            }
             item { SectionLabel("Record recenti", Modifier.padding(top = Spacing.xs)) }
-            items(records, key = { it.exercise + it.set }) { r ->
-                val (icon, tone) = com.plateau.app.ui.components.muscleIcon(r.muscleId)
-                MetricCard(
-                    icon = icon,
-                    tone = tone,
-                    value = "${r.exercise} ${r.set}",
-                    caption = r.whenText,
-                    trailing = if (r.isNew) { { MuscleChip("Nuovo", emphasized = true) } } else null,
-                )
+            item {
+                GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                    records.forEachIndexed { i, r ->
+                        if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                        RecordRow(r)
+                    }
+                }
             }
             item {
                 GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -167,6 +191,34 @@ private fun ProgressContent(exercises: List<ExerciseProgressUi>, records: List<R
                 )
             }
         }
+    }
+}
+
+/** Punto i di n distribuiti sugli ultimi 30 giorni: "oggi", "15 giorni fa". */
+private fun trendPointLabel(i: Int, n: Int): String {
+    val daysAgo = if (n < 2) 0 else ((n - 1 - i) * 30f / (n - 1)).roundToInt()
+    return if (daysAgo == 0) "oggi" else "$daysAgo giorni fa"
+}
+
+/** Riga di un record: orb del muscolo, esercizio e quando; a destra la serie in Space Grotesk, "Nuovo" se è recente. */
+@Composable
+private fun RecordRow(r: RecordUi) {
+    val (icon, tone) = muscleIcon(r.muscleId)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Size.setRowMin).padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        OrbIcon(icon, tone = tone, size = Size.orbSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(r.exercise, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (r.isNew) "Nuovo record, ${r.whenText}" else r.whenText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (r.isNew) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(r.set, style = NumberMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

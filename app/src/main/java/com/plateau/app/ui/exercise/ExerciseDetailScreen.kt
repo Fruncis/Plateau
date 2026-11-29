@@ -49,6 +49,7 @@ import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MiniBar
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.OrbIcon
@@ -100,7 +101,7 @@ private fun ExerciseDetailContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Dusk) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)

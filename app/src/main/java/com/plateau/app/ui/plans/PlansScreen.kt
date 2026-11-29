@@ -26,6 +26,7 @@ import com.plateau.app.domain.model.PlanExerciseWithDetails
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
@@ -61,14 +62,14 @@ private fun PlansContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val todayIso = Calendar.getInstance().get(Calendar.DAY_OF_WEEK).let { (it + 5) % 7 + 1 }
     val plan = (active as? Loadable.Ready)?.value
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Day) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
-                ScreenHeader(eyebrow = "Schede", title = plan?.plan?.name ?: "Le tue", accent = if (plan == null) "schede" else null) {
+                ScreenHeader(eyebrow = if (plan != null) "Scheda attiva" else null, title = plan?.plan?.name ?: "Le tue", accent = if (plan == null) "schede" else null) {
                     CircleIconButton(PlateauIcons.Plus, contentDescription = "Nuova scheda", onClick = onNewPlan)
                 }
             }

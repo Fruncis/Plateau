@@ -23,9 +23,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.ui.theme.NumberLarge
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.MuscleGroup
 import com.plateau.app.ui.components.Chevron
@@ -33,6 +45,7 @@ import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.ScreenHeader
@@ -81,20 +94,25 @@ private fun DiscoverContent(
     val sheetFilters = listOf(f.equipment, f.maxDifficulty, f.movementPattern).count { it != null }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val accent = PlateauTheme.extras.accentText
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Dusk) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item { ScreenHeader(eyebrow = "Scopri", title = "Cosa ti", accent = "manca") }
+            item { ScreenHeader(title = "Cosa ti", accent = "manca") }
             item {
                 SearchPill(value = f.searchQuery, onValueChange = onSearch, placeholder = "Cerca esercizio") {
                     CircleIconButton(PlateauIcons.Filter, contentDescription = "Filtri", onClick = { showFilters = true }, badge = sheetFilters)
                 }
             }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                // Le righe orizzontali escono dal margine e scorrono fino al bordo dello schermo
+                LazyRow(
+                    Modifier.bleed(Spacing.lg),
+                    contentPadding = PaddingValues(horizontal = Spacing.lg),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
                     item { MuscleChip("Tutti", emphasized = f.muscleId == null, onClick = { onMuscle(null) }) }
                     items(muscles, key = { it.id }) { m ->
                         MuscleChip(m.name, emphasized = f.muscleId == m.id, onClick = { onMuscle(if (f.muscleId == m.id) null else m.id) })
@@ -103,20 +121,32 @@ private fun DiscoverContent(
             }
             if (state.recommendations.isNotEmpty() && !f.hasActiveFilters) {
                 item { SectionLabel("Consigliati per te", Modifier.padding(top = Spacing.xs)) }
-                items(state.recommendations.topByMuscle(), key = { "recommend-${it.exercise.id}" }) { r ->
-                    ExerciseCard(
-                        r.exercise,
-                        note = r.volumeGap.muscleGroup.name,
-                        onClick = { onOpenExercise(r.exercise.id) },
-                        trailing = { MissingSets(r.missingSets) },
-                    )
+                item {
+                    // Protagonista di Scopri: un carosello di muscoli che restano indietro, il deficit in grande
+                    LazyRow(
+                        Modifier.bleed(Spacing.lg),
+                        contentPadding = PaddingValues(horizontal = Spacing.lg),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        items(state.recommendations.topByMuscle(), key = { "recommend-${it.exercise.id}" }) { r ->
+                            RecommendationTile(r, onClick = { onOpenExercise(r.exercise.id) })
+                        }
+                    }
                 }
             }
             item { SectionLabel("Catalogo · ${state.filteredExercises.size} esercizi", Modifier.padding(top = Spacing.xs)) }
             if (state.filteredExercises.isEmpty() && !state.isLoading) {
                 item { EmptyState("Nessun esercizio", "Prova un'altra parola o togli qualche filtro.", Modifier.padding(vertical = Spacing.lg)) }
             } else {
-                items(state.filteredExercises, key = { it.id }) { exercise -> ExerciseCard(exercise, onClick = { onOpenExercise(exercise.id) }) }
+                // Il catalogo è un elenco da scorrere, non una pila di card: righe dentro un solo vetro
+                item {
+                    GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                        state.filteredExercises.forEachIndexed { i, exercise ->
+                            if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                            CatalogRow(exercise, onClick = { onOpenExercise(exercise.id) })
+                        }
+                    }
+                }
             }
         }
     }
@@ -159,32 +189,69 @@ private fun List<ExerciseRecommendation>.topByMuscle(limit: Int = 5) =
         .sortedWith(compareByDescending<ExerciseRecommendation> { it.missingSets }.thenByDescending { it.score })
         .take(limit)
 
-/** Serie che mancano al muscolo questa settimana: il numero è il dato, l'accento lo fa leggere per primo. */
+/** Allarga il contenuto di [amount] a destra e a sinistra, oltre il margine della lista (per i caroselli). */
+private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
+    val extra = amount.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+/** Card del carosello consigliati: orb del muscolo, muscolo, esercizio e le serie che mancano in grande. */
 @Composable
-private fun MissingSets(sets: Int) {
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text("−$sets", style = NumberMedium, color = PlateauTheme.extras.accentText)
-        Text("serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun RecommendationTile(r: ExerciseRecommendation, onClick: () -> Unit) {
+    val (icon, tone) = muscleIcon(r.exercise.primaryMuscleId)
+    GlassCard(
+        modifier = Modifier.width(Size.recommendTile),
+        onClick = onClick,
+        onClickLabel = "Apri ${r.exercise.name}",
+        contentPadding = PaddingValues(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            OrbIcon(icon, tone = tone)
+            Column(horizontalAlignment = Alignment.End) {
+                Text("−${r.missingSets}", style = NumberLarge, color = PlateauTheme.extras.accentText)
+                Text("serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(r.volumeGap.muscleGroup.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                r.exercise.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
+/** Riga del catalogo: orb piccola, nome, schema · difficoltà · attrezzo, freccia. */
 @Composable
-private fun ExerciseCard(
-    exercise: Exercise,
-    note: String? = null,
-    onClick: () -> Unit,
-    trailing: (@Composable () -> Unit)? = { Chevron() },
-) {
+private fun CatalogRow(exercise: Exercise, onClick: () -> Unit) {
     val (icon, tone) = muscleIcon(exercise.primaryMuscleId)
-    MetricCard(
-        icon = icon,
-        tone = tone,
-        value = exercise.name,
-        valueStyle = MaterialTheme.typography.titleMedium,
-        caption = note ?: "${exercise.movementPattern.toMovementLabel()} · ${exercise.difficulty.toDifficultyLabel()} · ${exercise.equipment.toEquipmentLabel()}",
-        onClick = onClick,
-        trailing = trailing,
-    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.setRowMin)
+            .clickable(role = Role.Button, onClickLabel = "Apri ${exercise.name}", onClick = onClick)
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        OrbIcon(icon, tone = tone, size = Size.orbSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(exercise.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "${exercise.movementPattern.toMovementLabel()} · ${exercise.difficulty.toDifficultyLabel()} · ${exercise.equipment.toEquipmentLabel()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Chevron()
+    }
 }
 
 private val MOVEMENT_PATTERNS = listOf("push", "pull", "hinge", "squat", "lunge", "carry", "rotation", "core")

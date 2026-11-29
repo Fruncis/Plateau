@@ -54,6 +54,10 @@ object Size {
     val carouselLargeWidth = 104.dp
     val carouselLargeHeight = 150.dp
     val emptyArt = 120.dp
+    val recommendTile = 168.dp // card del carosello "Consigliati per te"
+    val trendChart = 140.dp    // grafico e1RM grande in Progressi
+    val compareHandle = 36.dp  // maniglia del confronto prima/dopo in Foto
+    val compareHeight = 220.dp // cornice del confronto prima/dopo
     val bodyOutlineWidth = 48.dp
     val bodyOutlineHeight = 72.dp
 }

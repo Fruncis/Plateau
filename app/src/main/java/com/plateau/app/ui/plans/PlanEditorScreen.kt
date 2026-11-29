@@ -49,6 +49,7 @@ import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.PlateauButton
@@ -101,7 +102,7 @@ private fun PlanEditorContent(state: Loadable<PlanDetail?>, catalog: List<Exerci
     var pickerForDay by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Day) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onDone)

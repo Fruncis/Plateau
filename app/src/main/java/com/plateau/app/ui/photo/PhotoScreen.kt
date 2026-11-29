@@ -5,8 +5,27 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import com.plateau.app.ui.components.orb
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +60,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.ui.components.Chevron
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MiniBar
 import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.PlateauButton
@@ -88,7 +108,7 @@ private fun PhotoContent(regions: List<RegionUi>, kcalByGoal: List<KcalUi>, onTa
     val extras = PlateauTheme.extras
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Studio) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -97,14 +117,12 @@ private fun PhotoContent(regions: List<RegionUi>, kcalByGoal: List<KcalUi>, onTa
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item { ScreenHeader(eyebrow = "Foto e report", title = "Come stai", accent = "cambiando") }
+            item { ScreenHeader(title = "Come stai cambiando") }
             item { SegmentedPill(Goals, goal, onSelect = { goal = it }) }
             item {
                 GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        PhotoFrame("14 nov", Modifier.weight(1f))
-                        PhotoFrame("Oggi", Modifier.weight(1f))
-                    }
+                    // Protagonista di Foto: prima e dopo sovrapposti, la maniglia scopre l'uno o l'altro
+                    CompareSlider(beforeLabel = "14 nov", afterLabel = "Oggi")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Crescita stimata · confidenza media", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("+2–4%", style = NumberMedium, color = extras.progressText)
@@ -171,23 +189,66 @@ private fun PhotoContent(regions: List<RegionUi>, kcalByGoal: List<KcalUi>, onTa
     }
 }
 
+/**
+ * Confronto prima/dopo: le due foto (per ora la sagoma guidata) stanno una sopra l'altra; la maniglia orb si trascina
+ * o si tocca in un punto, e la foto "dopo" si scopre da destra. Parte a metà. Nessuna animazione propria: segue il dito.
+ */
 @Composable
-private fun PhotoFrame(label: String, modifier: Modifier = Modifier) {
+private fun CompareSlider(beforeLabel: String, afterLabel: String, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.small
-    Box(
+    var split by rememberSaveable { mutableFloatStateOf(0.5f) }
+    val outline = MaterialTheme.colorScheme.outline
+    BoxWithConstraints(
         modifier
-            .height(Size.photoFrame)
+            .fillMaxWidth()
+            .height(Size.compareHeight)
             .clip(shape)
-            .border(Size.hairline, MaterialTheme.colorScheme.outline, shape),
-        contentAlignment = Alignment.Center,
+            .border(Size.hairline, outline, shape)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ -> split = (change.position.x / size.width).coerceIn(0.05f, 0.95f) }
+            }
+            .pointerInput(Unit) { detectTapGestures { o -> split = (o.x / size.width).coerceIn(0.05f, 0.95f) } }
+            .semantics {
+                contentDescription = "Confronto tra $beforeLabel e $afterLabel"
+                stateDescription = "${(split * 100).roundToInt()}% $beforeLabel"
+                setProgress { v -> split = v.coerceIn(0.05f, 0.95f); true }
+            },
     ) {
-        Icon(
-            PlateauIcons.BodyOutline,
-            contentDescription = "Foto del $label",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(Size.bodyOutlineWidth, Size.bodyOutlineHeight),
-        )
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
+        val w = maxWidth
+        // Prima: tutta la cornice
+        PhotoLayer(beforeLabel, Alignment.BottomStart, MaterialTheme.colorScheme.onSurfaceVariant)
+        // Dopo: solo a destra della maniglia
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawWithContent { clipRect(left = size.width * split) { this@drawWithContent.drawContent() } }
+                .background(MaterialTheme.colorScheme.surface),
+        ) { PhotoLayer(afterLabel, Alignment.BottomEnd, MaterialTheme.colorScheme.onSurface) }
+        // Linea e maniglia
+        Box(Modifier.fillMaxHeight().width(Size.hairline * 2).offset(x = w * split - Size.hairline).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)))
+        // La maniglia sta sul bordo basso, tra le due date: al centro coprirebbe il corpo che si sta confrontando
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = w * split - Size.compareHandle / 2, y = -Spacing.xs)
+                .size(Size.compareHandle)
+                .orb(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row {
+                Icon(PlateauIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(Size.iconSmall).graphicsLayer { rotationZ = 180f })
+                Icon(PlateauIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(Size.iconSmall))
+            }
+        }
+    }
+}
+
+/** Uno strato del confronto: sagoma al centro e data nell'angolo. */
+@Composable
+private fun PhotoLayer(label: String, labelAlignment: Alignment, tint: Color) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(PlateauIcons.BodyOutline, contentDescription = null, tint = tint, modifier = Modifier.size(Size.bodyOutlineWidth, Size.bodyOutlineHeight))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = tint, modifier = Modifier.align(labelAlignment).padding(Spacing.sm))
     }
 }
 

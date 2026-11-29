@@ -1,0 +1,150 @@
+package com.plateau.app.ui.plans
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.plateau.app.data.repository.ExerciseRepository
+import com.plateau.app.data.repository.GoalRepository
+import com.plateau.app.data.repository.PlanRepository
+import com.plateau.app.data.repository.UserProfileRepository
+import com.plateau.app.domain.model.GeneratedPlan
+import com.plateau.app.domain.model.GeneratorRequest
+import com.plateau.app.domain.model.GeneratorResult
+import com.plateau.app.domain.model.GeneratorWarning
+import com.plateau.app.domain.model.GoalType
+import com.plateau.app.domain.service.PlanGenerator
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class WizardStep { DAYS, MINUTES, MUSCLES, LEVEL, EQUIPMENT, PREVIEW }
+
+data class GeneratorUiState(
+    val step: WizardStep = WizardStep.DAYS,
+    val daysPerWeek: Int = 3,
+    val minutesPerSession: Int = 60,
+    val muscleIds: Set<String> = DEFAULT_MUSCLES,
+    val level: Int = 1,
+    val equipment: Set<String> = setOf("bodyweight"),
+    val goal: GoalType = GoalType.MAINTENANCE,
+    val preview: GeneratedPlan? = null,
+    val warnings: List<GeneratorWarning> = emptyList(),
+    /** Gruppi senza esercizi disponibili (nomi), se il catalogo non basta. */
+    val insufficientMuscles: List<String> = emptyList(),
+    val error: String? = null,
+    val exerciseNames: Map<String, String> = emptyMap(),
+    val muscleNames: Map<String, String> = emptyMap(),
+    val savedPlanId: String? = null,
+    val isWorking: Boolean = false,
+    /** Ultimo step raggiunto: quelli fino a qui si possono riaprire dall'indicatore. */
+    val furthestStep: WizardStep = WizardStep.DAYS
+) {
+    /** Step da correggere per gli errori dell'anteprima. */
+    val errorSteps: Set<WizardStep>
+        get() = buildSet {
+            if (insufficientMuscles.isNotEmpty()) { add(WizardStep.MUSCLES); add(WizardStep.EQUIPMENT) }
+            if (warnings.any { it is GeneratorWarning.TimeExceeded }) add(WizardStep.MINUTES)
+        }
+
+    companion object {
+        val DEFAULT_MUSCLES = setOf("chest", "back", "quads", "hamstrings", "shoulders", "biceps", "triceps")
+    }
+}
+
+@HiltViewModel
+class GeneratorViewModel @Inject constructor(
+    private val generator: PlanGenerator,
+    private val planRepository: PlanRepository,
+    private val exerciseRepository: ExerciseRepository,
+    private val profileRepository: UserProfileRepository,
+    private val goalRepository: GoalRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(GeneratorUiState())
+    val uiState: StateFlow<GeneratorUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val profile = profileRepository.getProfileOnce()
+            val names = exerciseRepository.getMuscleGroupNames().first()
+            _uiState.update {
+                it.copy(
+                    level = profile?.level ?: it.level,
+                    equipment = profileRepository.equipmentOf(profile).ifEmpty { it.equipment },
+                    goal = goalRepository.currentOnce(),
+                    muscleNames = names
+                )
+            }
+        }
+    }
+
+    fun setDays(days: Int) = _uiState.update { it.copy(daysPerWeek = days, error = null) }
+    fun setMinutes(minutes: Int) = _uiState.update { it.copy(minutesPerSession = minutes, error = null) }
+    fun toggleMuscle(id: String) = _uiState.update { s -> s.copy(muscleIds = if (id in s.muscleIds) s.muscleIds - id else s.muscleIds + id, error = null) }
+    fun setLevel(level: Int) = _uiState.update { it.copy(level = level, error = null) }
+    fun toggleEquipment(id: String) = _uiState.update { s -> s.copy(equipment = if (id in s.equipment) s.equipment - id else s.equipment + id, error = null) }
+    fun setGoal(goal: GoalType) {
+        _uiState.update { it.copy(goal = goal) }
+        viewModelScope.launch { goalRepository.set(goal) }
+    }
+
+    /** Errore del passo corrente; null se valido. */
+    fun validate(state: GeneratorUiState = _uiState.value): String? = when (state.step) {
+        WizardStep.DAYS -> if (state.daysPerWeek !in 1..6) "Da 1 a 6 giorni" else null
+        WizardStep.MINUTES -> if (state.minutesPerSession !in 20..120) "Da 20 a 120 minuti" else null
+        WizardStep.MUSCLES -> if (state.muscleIds.isEmpty()) "Scegli almeno un gruppo" else null
+        WizardStep.LEVEL -> if (state.level !in 1..3) "Scegli il livello" else null
+        WizardStep.EQUIPMENT -> null
+        WizardStep.PREVIEW -> null
+    }
+
+    fun next() {
+        val s = _uiState.value
+        validate(s)?.let { msg -> _uiState.update { it.copy(error = msg) }; return }
+        val nextStep = WizardStep.entries.getOrNull(s.step.ordinal + 1) ?: return
+        _uiState.update { it.copy(step = nextStep, error = null, furthestStep = maxOf(it.furthestStep, nextStep)) }
+        if (nextStep == WizardStep.PREVIEW) generate()
+    }
+
+    /** Torna (o avanza) a uno step già raggiunto, per correggere sul momento. */
+    fun goTo(step: WizardStep) {
+        val s = _uiState.value
+        if (step > s.furthestStep) return
+        _uiState.update { it.copy(step = step, error = null) }
+        if (step == WizardStep.PREVIEW) generate()
+    }
+
+    fun back() = _uiState.update { s -> s.copy(step = WizardStep.entries.getOrNull(s.step.ordinal - 1) ?: s.step, error = null) }
+
+    fun generate() {
+        val s = _uiState.value
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true) }
+            val request = GeneratorRequest(s.daysPerWeek, s.minutesPerSession, s.muscleIds, s.level, s.goal, s.equipment)
+            val names = exerciseRepository.getAllOnce().associate { it.id to it.name }
+            when (val r = generator.generate(request)) {
+                is GeneratorResult.Success -> _uiState.update {
+                    it.copy(preview = r.plan, warnings = r.warnings, insufficientMuscles = emptyList(), exerciseNames = names, isWorking = false)
+                }
+                is GeneratorResult.Insufficient -> _uiState.update {
+                    it.copy(preview = null, insufficientMuscles = r.muscleIds.map { id -> it.muscleNames[id] ?: id }.sorted(), isWorking = false)
+                }
+            }
+        }
+    }
+
+    fun save(activate: Boolean) {
+        val s = _uiState.value
+        val plan = s.preview ?: return
+        if (s.savedPlanId != null || s.isWorking) return
+        _uiState.update { it.copy(isWorking = true) }
+        viewModelScope.launch {
+            val id = planRepository.saveGenerated(plan, activate)
+            _uiState.update { it.copy(savedPlanId = id, isWorking = false) }
+        }
+    }
+}

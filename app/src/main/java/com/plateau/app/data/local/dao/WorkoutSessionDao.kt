@@ -15,6 +15,12 @@ interface WorkoutSessionDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :id")
     suspend fun getById(id: String): WorkoutSession?
 
+    @Query("SELECT * FROM workout_sessions WHERE id = :id")
+    fun observeById(id: String): Flow<WorkoutSession?>
+
+    @Query("UPDATE workout_sessions SET durationSec = :durationSec WHERE id = :id")
+    suspend fun updateDuration(id: String, durationSec: Int)
+
     @Query("SELECT * FROM workout_sessions WHERE planDayId = :planDayId ORDER BY date DESC")
     fun getByPlanDayId(planDayId: String): Flow<List<WorkoutSession>>
 

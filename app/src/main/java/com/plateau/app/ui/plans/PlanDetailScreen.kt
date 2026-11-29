@@ -19,6 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.domain.model.PlanDetail
@@ -45,7 +52,8 @@ fun PlanDetailScreen(
     onOpenExercise: (String) -> Unit,
 ) {
     val plan by viewModel.plan.collectAsState()
-    PlanDetailContent(plan, onBack, { onEdit(viewModel.planId) }, viewModel::activate, viewModel::archive, onOpenExercise)
+    PlanDetailContent(plan, onBack, { onEdit(viewModel.planId) }, viewModel::activate, viewModel::archive, onOpenExercise,
+        onDelete = { viewModel.delete(); onBack() })
 }
 
 @Composable
@@ -56,7 +64,9 @@ private fun PlanDetailContent(
     onActivate: () -> Unit,
     onArchive: () -> Unit,
     onOpenExercise: (String) -> Unit,
+    onDelete: () -> Unit = {},
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val plan = (state as? Loadable.Ready)?.value
@@ -64,6 +74,11 @@ private fun PlanDetailContent(
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)
+                // Solo le schede non attive si possono eliminare (la scheda attiva va prima archiviata)
+                if (plan != null && plan.plan.status != "active") {
+                    Spacer(Modifier.weight(1f))
+                    CircleIconButton(PlateauIcons.Trash, contentDescription = "Elimina scheda", onClick = { confirmDelete = true })
+                }
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -107,6 +122,15 @@ private fun PlanDetailContent(
                 }
             }
         }
+    }
+    if (confirmDelete && plan != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Eliminare ${plan.plan.name}?") },
+            text = { Text("La scheda e i suoi giorni spariscono. Le serie già registrate restano nei Progressi.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Elimina", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
+        )
     }
 }
 

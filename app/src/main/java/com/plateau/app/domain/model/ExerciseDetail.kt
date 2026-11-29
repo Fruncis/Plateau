@@ -14,6 +14,7 @@ data class ExerciseDetail(
     val volumeTrend: VolumeTrend?
 )
 
+
 @Serializable
 data class VolumeTrend(
     val weeklyVolume: Double,

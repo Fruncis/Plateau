@@ -64,7 +64,10 @@ data class PlateauExtras(
     val glass: Color,        // superficie di vetro (tab bar, card sopra gli aloni)
     val glassBorder: Color,  // bordo da 1 dp del vetro
     val glassChip: Color,    // cerchi inattivi dentro il vetro
-)
+) {
+    /** Segni grafici dei dati (arco, linea, barre): contrasto >= 3:1 sulla superficie. */
+    val chartProgress: Color get() = progressText
+}
 
 internal val DarkExtras = PlateauExtras(
     progress = Brand.Mint, onProgress = Brand.Ink, progressText = Brand.Mint, accentText = Brand.Ember,

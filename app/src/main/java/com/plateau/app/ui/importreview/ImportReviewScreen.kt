@@ -1,7 +1,11 @@
 package com.plateau.app.ui.importreview
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,33 +16,48 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import com.plateau.app.domain.service.ImportResult
-import com.plateau.app.domain.service.ParsedSet
-import com.plateau.app.domain.service.ParsedWorkout
+import com.plateau.app.data.local.entity.Exercise
+import com.plateau.app.data.local.seed.CatalogSeed
+import com.plateau.app.domain.model.CustomExerciseDraft
+import com.plateau.app.domain.model.MatchStatus
+import com.plateau.app.domain.service.ExerciseMatcher
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.ScreenHeader
-import com.plateau.app.ui.components.it
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SkeletonList
 import com.plateau.app.ui.icons.PlateauIcons
-import com.plateau.app.ui.theme.NumberMedium
+import com.plateau.app.ui.plans.ExercisePickerSheet
+import com.plateau.app.ui.plans.WeekdayPicker
+import com.plateau.app.ui.session.formatWeight
+import com.plateau.app.ui.session.parseDecimal
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
@@ -46,56 +65,57 @@ import com.plateau.app.ui.theme.Spacing
 @Composable
 fun ImportReviewRoute(
     viewModel: ImportReviewViewModel,
-    input: String,
+    importId: String,
     onCancel: () -> Unit,
-    onImported: () -> Unit
+    onImported: () -> Unit,
+    onBackToImport: () -> Unit = onCancel,
 ) {
-    LaunchedEffect(input) { viewModel.parseImportText(input) }
+    LaunchedEffect(importId) { viewModel.load(importId) }
     val state by viewModel.uiState.collectAsState()
-    LaunchedEffect(state.imported) {
-        if (state.imported) onImported()
-    }
+    LaunchedEffect(state.importedPlanId) { if (state.importedPlanId != null) onImported() }
+    val cancel = { viewModel.onCancel(); onCancel() }
+    BackHandler(onBack = cancel)
     ImportReviewContent(
         state = state,
-        onDismissUnmatched = viewModel::onDismissUnmatched,
-        onConfirm = viewModel::onConfirmImport,
-        onCancel = onCancel
+        actions = ReviewActions(
+            onCancel = cancel,
+            onName = viewModel::onNameChange,
+            onWeekday = viewModel::onWeekdayChange,
+            onEdit = viewModel::onItemEdit,
+            onResolve = viewModel::onResolve,
+            onCreateCustom = viewModel::onCreateCustom,
+            onIgnore = viewModel::onIgnore,
+            onConfirm = viewModel::onConfirm,
+            onBackToImport = { viewModel.onCancel(); onBackToImport() },
+        ),
     )
 }
 
-@Composable
-fun ImportReviewScreen(
-    viewModel: ImportReviewViewModel,
-    result: ImportResult,
-    onCancel: () -> Unit,
-    onImported: () -> Unit
-) {
-    LaunchedEffect(result) { viewModel.setImportResult(result) }
-    val state by viewModel.uiState.collectAsState()
-    LaunchedEffect(state.imported) {
-        if (state.imported) onImported()
-    }
-    ImportReviewContent(
-        state = state,
-        onDismissUnmatched = viewModel::onDismissUnmatched,
-        onConfirm = viewModel::onConfirmImport,
-        onCancel = onCancel
-    )
-}
+internal data class ReviewActions(
+    val onCancel: () -> Unit = {},
+    val onName: (String) -> Unit = {},
+    val onWeekday: (Int, Int?) -> Unit = { _, _ -> },
+    val onEdit: (Int, Int, Int, Int, Int, Int, Double?) -> Unit = { _, _, _, _, _, _, _ -> },
+    val onResolve: (Int, Int, String) -> Unit = { _, _, _ -> },
+    val onCreateCustom: (Int, Int, CustomExerciseDraft) -> Unit = { _, _, _ -> },
+    val onIgnore: (Int, Int) -> Unit = { _, _ -> },
+    val onConfirm: (Boolean) -> Unit = {},
+    val onBackToImport: () -> Unit = {},
+)
+
+private data class Target(val day: Int, val item: Int, val rawName: String)
 
 @Composable
-private fun ImportReviewContent(
-    state: ImportReviewUiState,
-    onDismissUnmatched: (Int) -> Unit,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit
-) {
+internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActions) {
+    var activate by rememberSaveable(state.activateByDefault) { mutableStateOf(state.activateByDefault) }
+    var picking by remember { mutableStateOf<Target?>(null) }
+    var creating by remember { mutableStateOf<Target?>(null) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     GlowBackdrop(mood = GlowMood.Day) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.sm)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onCancel)
+                CircleIconButton(PlateauIcons.Back, contentDescription = "Annulla import", onClick = actions.onCancel)
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -105,92 +125,207 @@ private fun ImportReviewContent(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         ScreenHeader(eyebrow = "Importa", title = "Rivedi la", accent = "scheda")
-                        Text("Controlla esercizi e serie prima di salvarli.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                itemsIndexed(state.editedWorkouts) { _, workout ->
-                    WorkoutReviewCard(workout, state.primaryMuscleNames[workout.exerciseName].orEmpty())
-                }
-                itemsIndexed(state.unmatched) { index, unmatched ->
-                    GlassCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                Text("Non riconosciuto", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
-                                Text(unmatched.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                            }
-                            CircleIconButton(PlateauIcons.Trash, contentDescription = "Rimuovi la riga", onClick = { onDismissUnmatched(index) })
-                        }
-                        if (unmatched.suggestions.isNotEmpty()) {
-                            Text("Forse intendevi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                unmatched.suggestions.take(3).forEach { MuscleChip(it) }
-                            }
+                        if (!state.isLoading && state.days.isNotEmpty()) {
+                            Text(
+                                "${state.resolvedCount} esercizi riconosciuti, ${state.toReviewCount} da controllare",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (state.toReviewCount > 0) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-                if (state.editedWorkouts.isEmpty() && state.unmatched.isEmpty()) {
+                if (state.isLoading) item { SkeletonList(rows = 4) }
+                // Errori senza un giorno preciso: il testo non è più disponibile o il salvataggio è fallito
+                state.errors.distinct().filter { it is ReviewError.UnknownImport || it is ReviewError.SaveFailed }.forEach { error ->
                     item {
-                        EmptyState(
-                            title = "Niente da importare",
-                            body = (state.importResult as? ImportResult.Failure)?.message ?: "Non ho trovato esercizi nel testo. Prova con un esercizio per riga.",
-                            modifier = Modifier.padding(vertical = Spacing.lg),
-                        )
+                        ErrorCard(reviewErrorMessage(error), if (error is ReviewError.UnknownImport) "Torna all'import" else "Riprova") {
+                            if (error is ReviewError.UnknownImport) actions.onBackToImport() else actions.onConfirm(activate)
+                        }
                     }
                 }
-                state.error?.let { message ->
-                    item { Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (!state.isLoading && state.days.isNotEmpty()) {
+                    item { GlassTextField(state.name, actions.onName, placeholder = "Nome della scheda", modifier = Modifier.fillMaxWidth()) }
+                }
+                if (!state.isLoading && state.days.all { it.items.isEmpty() } && state.errors.isEmpty()) {
+                    item {
+                        EmptyState("Niente da importare", "Non ho trovato esercizi nel testo. Prova con un esercizio per riga.", Modifier.padding(vertical = Spacing.lg))
+                    }
+                    item { TextButton(onClick = actions.onBackToImport, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Torna al testo e correggilo", color = PlateauTheme.extras.accentText) } }
+                }
+                itemsIndexed(state.days) { d, day ->
+                    DayCard(d, day, actions, state.errors, onPick = { i -> picking = Target(d, i, day.items[i].rawName) }, onCreate = { i -> creating = Target(d, i, day.items[i].rawName) })
+                }
+                if (state.warnings.isNotEmpty()) item {
+                    Text(
+                        "${state.warnings.size} avvisi: righe non capite o valori predefiniti applicati",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                Text("Attiva subito", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Switch(checked = activate, onCheckedChange = { activate = it })
+            }
             PlateauButton(
-                text = if (state.isImporting) "Importazione…" else "Importa ${state.editedWorkouts.size} esercizi",
-                onClick = onConfirm,
-                enabled = state.editedWorkouts.isNotEmpty() && !state.isImporting && !state.imported,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+                if (state.isSaving) "Importazione…" else "Importa scheda",
+                onClick = { actions.onConfirm(activate) },
+                enabled = state.canImport && !state.isSaving,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             )
-            TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = Size.minTouch)) {
-                Text("Annulla", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    picking?.let { target ->
+        val results = remember(target, state.catalog) { filterCatalog(state.catalog, target.rawName).ifEmpty { state.catalog } }
+        ExercisePickerSheet(results, onDismiss = { picking = null }, onPick = { id -> actions.onResolve(target.day, target.item, id); picking = null })
+    }
+    creating?.let { target ->
+        CreateExerciseSheet(target.rawName, onDismiss = { creating = null }) { draft ->
+            actions.onCreateCustom(target.day, target.item, draft); creating = null
+        }
+    }
+}
+
+private fun filterCatalog(catalog: List<Exercise>, query: String): List<Exercise> {
+    val q = ExerciseMatcher.normalize(query)
+    if (q.isEmpty()) return catalog.take(50)
+    val tokens = q.split(' ')
+    return catalog.filter { ex ->
+        val name = ExerciseMatcher.normalize(ex.name + " " + ex.aliases)
+        tokens.any { it.length >= 3 && name.contains(it) } || name.contains(q)
+    }.take(50)
+}
+
+@Composable
+private fun ErrorCard(message: String, actionLabel: String, onAction: () -> Unit) {
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = Size.minTouch)) { Text(actionLabel, color = PlateauTheme.extras.accentText) }
+    }
+}
+
+@Composable
+private fun DayCard(d: Int, day: ReviewDay, actions: ReviewActions, errors: List<ReviewError>, onPick: (Int) -> Unit, onCreate: (Int) -> Unit) {
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Text(day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        WeekdayPicker(day.weekday, { actions.onWeekday(d, it) })
+        if (errors.any { it is ReviewError.DuplicateWeekday && it.dayIndex == d }) {
+            Text(reviewErrorMessage(ReviewError.DuplicateWeekday(d, 0)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        day.items.forEachIndexed { i, item ->
+            if (!item.ignored) {
+                ItemRow(d, i, item, actions, onPick, onCreate)
+                if (errors.any { it is ReviewError.InvalidPrescription && it.dayIndex == d && it.itemIndex == i }) {
+                    Text("Serie, ripetizioni o carico non validi: correggi i valori", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WorkoutReviewCard(workout: ParsedWorkout, primaryMuscle: String) {
-    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text(workout.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("${workout.sets.size} serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun ItemRow(d: Int, i: Int, item: ReviewItem, actions: ReviewActions, onPick: (Int) -> Unit, onCreate: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                Text(item.exercise?.name ?: item.rawName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                val status = when {
+                    item.exercise == null -> "Da scegliere"
+                    item.match == MatchStatus.FUZZY -> "Simile a \"${item.rawName}\""
+                    else -> "Riconosciuto"
+                }
+                Text(status, style = MaterialTheme.typography.bodySmall, color = if (item.exercise == null || item.match == MatchStatus.FUZZY) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            MuscleChip(primaryMuscle.ifBlank { "Importato" }, emphasized = primaryMuscle.isNotBlank())
+            item.exercise?.let { ex -> MuscleChip(muscleName(ex.primaryMuscleId), emphasized = true) }
         }
-        workout.sets.forEachIndexed { i, set ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(Size.check))
-                Text("${set.weight.it()} kg", style = NumberMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Text("${set.reps} reps", style = NumberMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                val extra = listOfNotNull(set.rpe?.let { "RPE $it" }, if (set.isDropSet) "drop set" else null).joinToString(" · ")
-                Text(extra, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            NumberBox("Serie", item.sets.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { actions.onEdit(d, i, it, item.repsMin, item.repsMax, item.restSec, item.weightKg) } }
+            NumberBox("Min", item.repsMin.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { actions.onEdit(d, i, item.sets, it, item.repsMax, item.restSec, item.weightKg) } }
+            NumberBox("Max", item.repsMax.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { actions.onEdit(d, i, item.sets, item.repsMin, it, item.restSec, item.weightKg) } }
+            NumberBox("Rec. s", item.restSec.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { actions.onEdit(d, i, item.sets, item.repsMin, item.repsMax, it, item.weightKg) } }
+            NumberBox("kg", item.weightKg?.let(::formatWeight) ?: "", Modifier.weight(1f), decimal = true) { v ->
+                actions.onEdit(d, i, item.sets, item.repsMin, item.repsMax, item.restSec, if (v.isBlank()) null else parseDecimal(v) ?: return@NumberBox)
             }
         }
+        item.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (item.exercise == null || item.match == MatchStatus.FUZZY) {
+            if (item.candidates.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    item.candidates.forEach { c -> MuscleChip(c.name, onClick = { actions.onResolve(d, i, c.id) }) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                ReviewTextAction("Scegli dal catalogo") { onPick(i) }
+                if (item.exercise == null) ReviewTextAction("Crea esercizio") { onCreate(i) }
+                ReviewTextAction("Ignora", accent = false) { actions.onIgnore(d, i) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewTextAction(label: String, accent: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = Size.minTouch)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = if (accent) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Campo numerico piccolo: etichetta sopra, valore nel vetro. */
+@Composable
+private fun NumberBox(label: String, value: String, modifier: Modifier, decimal: Boolean = false, onValue: (String) -> Unit) {
+    var text by remember(value) { mutableStateOf(value) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GlassTextField(
+            value = text,
+            onValueChange = { text = it; onValue(it) },
+            placeholder = "–",
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        )
+    }
+}
+
+private fun muscleName(id: String) = CatalogSeed.muscleGroups.firstOrNull { it.id == id }?.name ?: id
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CreateExerciseSheet(rawName: String, onDismiss: () -> Unit, onCreate: (CustomExerciseDraft) -> Unit) {
+    var name by remember { mutableStateOf(rawName) }
+    var muscle by remember { mutableStateOf<String?>(null) }
+    FilterSheet(title = "Crea esercizio", onDismiss = onDismiss) {
+        GlassTextField(name, { name = it }, placeholder = "Nome", modifier = Modifier.fillMaxWidth())
+        SectionLabel("Gruppo muscolare")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            CatalogSeed.muscleGroups.forEach { g -> MuscleChip(g.name, emphasized = muscle == g.id, onClick = { muscle = g.id }) }
+        }
+        PlateauButton(
+            "Crea",
+            onClick = { muscle?.let { onCreate(CustomExerciseDraft(name, it)) } },
+            enabled = name.isNotBlank() && muscle != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 private val PreviewState = ImportReviewUiState(
-    importResult = ImportResult.Success(emptyList()),
-    editedWorkouts = listOf(ParsedWorkout("Panca piana", listOf(ParsedSet(80.0, 10), ParsedSet(80.0, 10), ParsedSet(82.5, 8, rpe = 8)))),
-    unmatched = listOf(ImportResult.UnmatchedLine("Esercizio sconosciuto 3x10 40kg", listOf("Panca piana"))),
-    primaryMuscleNames = mapOf("Panca piana" to "Petto"),
+    isLoading = false,
+    name = "Scheda autunno",
+    days = listOf(
+        ReviewDay(
+            "Lunedì - Petto", 1,
+            listOf(
+                ReviewItem("Panca piana", CatalogSeed.exercises.first(), MatchStatus.EXACT, emptyList(), 4, 8, 10, 60.0, 90, null, false),
+                ReviewItem("Esercizio X", null, MatchStatus.UNRESOLVED, CatalogSeed.exercises.take(2), 3, 8, 12, null, 90, null, true),
+            ),
+        ),
+    ),
+    canImport = true,
 )
 
-@Preview(name = "Importa · scuro", widthDp = 380, heightDp = 820)
+@Preview(name = "Importa · scuro", widthDp = 380, heightDp = 900)
 @Composable
-private fun ImportReviewDarkPreview() = PlateauTheme(darkTheme = true) {
-    ImportReviewContent(state = PreviewState, onDismissUnmatched = {}, onConfirm = {}, onCancel = {})
-}
+private fun ReviewDark() = PlateauTheme(darkTheme = true) { ImportReviewContent(PreviewState, ReviewActions()) }
 
-@Preview(name = "Importa · chiaro", widthDp = 380, heightDp = 820)
+@Preview(name = "Importa · chiaro", widthDp = 380, heightDp = 900)
 @Composable
-private fun ImportReviewLightPreview() = PlateauTheme(darkTheme = false) {
-    ImportReviewContent(state = PreviewState, onDismissUnmatched = {}, onConfirm = {}, onCancel = {})
-}
+private fun ReviewLight() = PlateauTheme(darkTheme = false) { ImportReviewContent(PreviewState, ReviewActions()) }

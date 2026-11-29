@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -42,7 +44,7 @@ import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.ProfileAvatar
-import com.plateau.app.ui.components.Sparkline
+import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.WeekRings
 import com.plateau.app.ui.components.muscleName
 import com.plateau.app.ui.icons.PlateauIcons
@@ -56,7 +58,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /** Allenamento di un giorno già pronto per la UI. */
-data class TodayUi(val label: String, val slots: List<MuscleSlot>, val exerciseCount: Int, val minutes: Int)
+data class TodayUi(val label: String, val slots: List<MuscleSlot>, val exerciseCount: Int, val minutes: Int, val dayId: String = "")
 
 /**
  * Settimana della scheda attiva: un allenamento (o null = riposo) per ogni giorno ISO, lunedì → domenica.
@@ -67,23 +69,37 @@ data class WeekUi(val hasPlan: Boolean, val days: List<TodayUi?>)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onStartSession: () -> Unit,
+    onStartSession: (planDayId: String) -> Unit,
     onNewPlan: () -> Unit,
 ) {
-    val plan by viewModel.activePlan.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    val plan = state.plan
     val week = WeekUi(
         hasPlan = plan != null,
         days = (1..7).map { iso -> plan?.days?.firstOrNull { it.day.weekday == iso }?.toUi() },
     )
+    val todayIndex = viewModel.isoWeekday - 1
     HomeContent(
         week = week,
-        todayIndex = viewModel.isoWeekday - 1,
-        // TODO: volume fatto per giorno dalle sessioni della settimana
-        weekVolume = listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0f, 0f).take(viewModel.isoWeekday) + List(7 - viewModel.isoWeekday) { 0f },
+        todayIndex = todayIndex,
+        // anello pieno nei giorni in cui hai registrato un allenamento
+        weekVolume = (0 until 7).map { i -> if (state.weekStrip.getOrNull(i)?.isTrained == true) 1f else 0f },
+        record = state.lastPr?.let { RecordUi("${formatKg(it.weight)} kg × ${it.reps}", "Record ${it.exerciseName.lowercase()}", it.isNew) },
+        history = state.history.map { HistoryUi(it.label, it.totalSets, it.durationSec / 60) },
+        // i giorni passati mostrano gli allenamenti svolti: il ViewModel li carica quando la pagina cambia
+        onPageChange = { page -> state.date?.let { viewModel.selectDay(it.plusDays((page - todayIndex).toLong())) } },
         onStartSession = onStartSession,
         onNewPlan = onNewPlan,
     )
 }
+
+/** Ultimo record per la card in fondo. */
+data class RecordUi(val value: String, val caption: String, val isNew: Boolean)
+
+/** Allenamento svolto in un giorno passato. */
+data class HistoryUi(val label: String, val sets: Int, val minutes: Int)
+
+private fun formatKg(kg: Double): String = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg).replace('.', ',')
 
 /** Muscoli del giorno ordinati per numero di serie; durata stimata con 40 s per serie più il recupero. */
 private fun PlanDayWithExercises.toUi(): TodayUi {
@@ -92,7 +108,7 @@ private fun PlanDayWithExercises.toUi(): TodayUi {
         .map { (id, list) -> MuscleSlot(id, muscleName(id), list.sumOf { it.planExercise.sets }) }
         .sortedByDescending { it.sets }
     val seconds = exercises.sumOf { it.planExercise.sets * (it.planExercise.restSec + 40) }
-    return TodayUi(day.label, slots, exercises.size, (seconds / 60).coerceAtLeast(1))
+    return TodayUi(day.label, slots, exercises.size, (seconds / 60).coerceAtLeast(1), day.id)
 }
 
 @Composable
@@ -100,13 +116,17 @@ private fun HomeContent(
     week: WeekUi,
     todayIndex: Int,
     weekVolume: List<Float>,
-    onStartSession: () -> Unit,
+    record: RecordUi?,
+    history: List<HistoryUi>,
+    onPageChange: (Int) -> Unit,
+    onStartSession: (String) -> Unit,
     onNewPlan: () -> Unit,
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val pager = rememberPagerState(initialPage = todayIndex) { 7 }
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect(onPageChange) }
 
     GlowBackdrop {
         LazyColumn(
@@ -154,6 +174,7 @@ private fun HomeContent(
                             day = week.days[page],
                             dayIndex = page,
                             isToday = page == todayIndex,
+                            history = if (page < todayIndex) history else emptyList(),
                             next = week.nextWorkoutAfter(page),
                             onStartSession = onStartSession,
                             onBackToToday = { scope.launch { pager.animateScrollToPage(todayIndex) } },
@@ -162,14 +183,12 @@ private fun HomeContent(
                     }
                 }
             }
-            item {
-                // TODO: ultimo record dal ProgressRepository
+            if (record != null) item {
                 MetricCard(
                     icon = PlateauIcons.Flame,
-                    value = "100 kg × 8",
-                    caption = "Record panca · +2,5 kg",
+                    value = record.value,
+                    caption = if (record.isNew) "${record.caption} · nuovo" else record.caption,
                     tone = OrbTone.Ember,
-                    trailing = { Sparkline(listOf(60f, 62f, 61f, 66f, 70f, 72f, 78f), contentDescription = "Carico in crescita") },
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
             }
@@ -193,14 +212,30 @@ private fun DayPage(
     day: TodayUi?,
     dayIndex: Int,
     isToday: Boolean,
+    history: List<HistoryUi>,
     next: NextWorkout?,
-    onStartSession: () -> Unit,
+    onStartSession: (String) -> Unit,
     onBackToToday: () -> Unit,
     onOpenDay: (Int) -> Unit,
 ) {
     val accent = PlateauTheme.extras.accentText
     val dayName = WeekdayNames[dayIndex]
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        // Giorno passato con allenamenti registrati: mostra cosa hai fatto
+        if (history.isNotEmpty()) {
+            SectionLabel("$dayName · fatto")
+            history.forEach { h ->
+                MetricCard(
+                    icon = PlateauIcons.Check,
+                    value = h.label,
+                    valueStyle = MaterialTheme.typography.titleMedium,
+                    caption = "${h.sets} serie · ${h.minutes} min",
+                    tone = OrbTone.Fresh,
+                )
+            }
+            if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
+            return@Column
+        }
         if (day == null) {
             EmptyState(
                 title = if (isToday) "Giorno di riposo" else "$dayName: riposo",
@@ -242,8 +277,8 @@ private fun DayPage(
             modifier = Modifier.fillMaxWidth(),
         )
         // Una sola azione piena: oggi si inizia, gli altri giorni si può allenare in anticipo
-        if (isToday) PlateauButton("Inizia allenamento", onClick = onStartSession, modifier = Modifier.fillMaxWidth())
-        else PlateauSecondaryButton("Allena ${day.label} adesso", onClick = onStartSession, modifier = Modifier.align(Alignment.CenterHorizontally))
+        if (isToday) PlateauButton("Inizia allenamento", onClick = { onStartSession(day.dayId) }, modifier = Modifier.fillMaxWidth())
+        else PlateauSecondaryButton("Allena ${day.label} adesso", onClick = { onStartSession(day.dayId) }, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -286,22 +321,23 @@ private val SampleToday = TodayUi(
     exerciseCount = 5,
     minutes = 55,
 )
+private val SampleRecord = RecordUi("100 kg × 8", "Record panca piana", true)
 private val SampleWeek = WeekUi(true, listOf(SampleToday, null, SampleToday.copy(label = "Pull A", slots = listOf(MuscleSlot("back", "Dorso", 12), MuscleSlot("biceps", "Bicipiti", 6))), null, SampleToday, SampleToday, null))
 
 @Preview(name = "Oggi · scuro", widthDp = 380, heightDp = 820)
 @Composable
 private fun HomeDarkPreview() = PlateauTheme(darkTheme = true) {
-    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
 }
 
 @Preview(name = "Oggi · chiaro", widthDp = 380, heightDp = 820)
 @Composable
 private fun HomeLightPreview() = PlateauTheme(darkTheme = false) {
-    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
 }
 
 @Preview(name = "Oggi · riposo", widthDp = 380, heightDp = 820)
 @Composable
 private fun HomeRestPreview() = PlateauTheme(darkTheme = false) {
-    HomeContent(SampleWeek, 6, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
+    HomeContent(SampleWeek, 6, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
 }

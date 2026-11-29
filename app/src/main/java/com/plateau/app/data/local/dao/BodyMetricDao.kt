@@ -16,6 +16,9 @@ interface BodyMetricDao {
     suspend fun getByDate(date: Long): BodyMetric?
 
     @Query("SELECT * FROM body_metrics ORDER BY date DESC LIMIT :limit")
+    suspend fun getRecentOnce(limit: Int): List<BodyMetric>
+
+    @Query("SELECT * FROM body_metrics ORDER BY date DESC LIMIT :limit")
     fun getRecent(limit: Int): Flow<List<BodyMetric>>
 
     @Query("SELECT * FROM body_metrics WHERE date >= :startDate AND date <= :endDate ORDER BY date")

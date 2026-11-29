@@ -62,14 +62,14 @@ import com.plateau.app.ui.theme.NumberMedium
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.domain.service.RecommendationReason
 
 @Composable
 fun DiscoverScreen(viewModel: DiscoverViewModel, onOpenExercise: (String) -> Unit) {
     val state by viewModel.uiState.collectAsState()
-    val muscles by viewModel.muscleGroups.collectAsState(initial = emptyList())
     DiscoverContent(
         state = state,
-        muscles = muscles,
+        muscles = state.muscles,
         equipmentOptions = viewModel.equipmentOptions,
         onSearch = viewModel::onSearchChanged,
         onMuscle = viewModel::onMuscleSelected,
@@ -133,8 +133,8 @@ private fun DiscoverContent(
                         contentPadding = PaddingValues(horizontal = Spacing.lg),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        itemsIndexed(state.recommendations.topByMuscle(), key = { _, r -> "recommend-${r.exercise.id}" }) { i, r ->
-                            RecommendationTile(r, onClick = { onOpenExercise(r.exercise.id) }, modifier = Modifier.staggerIn(i))
+                        itemsIndexed(state.recommendations.topByMuscle(), key = { _, r -> "recommend-${r.card.exercise.id}" }) { i, r ->
+                            RecommendationTile(r, onClick = { onOpenExercise(r.card.exercise.id) }, modifier = Modifier.staggerIn(i))
                         }
                     }
                 }
@@ -153,9 +153,9 @@ private fun DiscoverContent(
                         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                         verticalArrangement = Arrangement.Top,
                     ) {
-                        state.filteredExercises.forEachIndexed { i, exercise ->
+                        state.filteredExercises.forEachIndexed { i, card ->
                             if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
-                            CatalogRow(exercise, onClick = { onOpenExercise(exercise.id) }, modifier = Modifier.staggerIn(i))
+                            CatalogRow(card, onClick = { onOpenExercise(card.exercise.id) }, modifier = Modifier.staggerIn(i))
                         }
                     }
                 }
@@ -189,17 +189,21 @@ private fun FilterGroup(title: String, options: List<Pair<String, String>>, sele
     }
 }
 
-private val ExerciseRecommendation.missingSets: Int
-    get() = (volumeGap.targetVolume - volumeGap.currentVolume).coerceAtLeast(0)
-
 /**
- * Un consiglio per muscolo (il primo esercizio del catalogo per quel muscolo), dal deficit più grande al più piccolo:
- * cinque esercizi dello stesso deficit non dicono niente, cinque muscoli diversi sì.
+ * Un consiglio per muscolo (il migliore per punteggio), dal più urgente al meno:
+ * cinque esercizi dello stesso muscolo non dicono niente, cinque muscoli diversi sì.
  */
-private fun List<ExerciseRecommendation>.topByMuscle(limit: Int = 5) =
-    distinctBy { it.volumeGap.muscleGroup.id }
-        .sortedWith(compareByDescending<ExerciseRecommendation> { it.missingSets }.thenByDescending { it.score })
+private fun List<RecommendationCard>.topByMuscle(limit: Int = 5) =
+    sortedByDescending { it.score }
+        .distinctBy { it.card.exercise.primaryMuscleId }
         .take(limit)
+
+/** Perché è consigliato, in una riga. */
+private fun RecommendationReason.label() = when (this) {
+    RecommendationReason.MUSCLE_BELOW_TARGET -> "Muscolo sotto obiettivo"
+    RecommendationReason.MISSING_MOVEMENT_PATTERN -> "Schema che manca"
+    RecommendationReason.COMPOUND -> "Multiarticolare"
+}
 
 /** Allarga il contenuto di [amount] a destra e a sinistra, oltre il margine della lista (per i caroselli). */
 private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
@@ -210,39 +214,39 @@ private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
 
 /** Card del carosello consigliati: orb del muscolo, muscolo, esercizio e le serie che mancano in grande. */
 @Composable
-private fun RecommendationTile(r: ExerciseRecommendation, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val (icon, tone) = muscleIcon(r.exercise.primaryMuscleId)
+private fun RecommendationTile(r: RecommendationCard, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val exercise = r.card.exercise
+    val (icon, tone) = muscleIcon(exercise.primaryMuscleId)
     GlassCard(
         modifier = modifier.width(Size.recommendTile),
         onClick = onClick,
-        onClickLabel = "Apri ${r.exercise.name}",
+        onClickLabel = "Apri ${exercise.name}",
         contentPadding = PaddingValues(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             OrbIcon(icon, tone = tone)
-            Column(horizontalAlignment = Alignment.End) {
-                Text("−${r.missingSets}", style = NumberLarge, color = PlateauTheme.extras.accentText)
-                Text("serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (r.card.inPlan) MuscleChip("In scheda", emphasized = true)
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(r.volumeGap.muscleGroup.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(r.card.muscleName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                r.exercise.name,
+                exercise.name,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 minLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            r.reasons.firstOrNull()?.let { Text(it.label(), style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText) }
         }
     }
 }
 
 /** Riga del catalogo: orb piccola, nome, schema · difficoltà · attrezzo, freccia. */
 @Composable
-private fun CatalogRow(exercise: Exercise, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CatalogRow(card: ExerciseCardModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val exercise = card.exercise
     val (icon, tone) = muscleIcon(exercise.primaryMuscleId)
     Row(
         modifier
@@ -262,6 +266,7 @@ private fun CatalogRow(exercise: Exercise, onClick: () -> Unit, modifier: Modifi
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (card.inPlan) MuscleChip("In scheda", emphasized = true)
         Chevron()
     }
 }
@@ -286,15 +291,16 @@ private val PreviewExercises = listOf(
     Exercise("2", "Curl con manubri", "[]", "biceps", null, "pull", "dumbbell", 1, false, "", "catalog"),
     Exercise("3", "Calf raise", "[]", "calves", null, "squat", "machine", 1, false, "", "catalog"),
 )
+private val PreviewCards = PreviewExercises.mapIndexed { i, e -> ExerciseCardModel(e, PreviewMuscles.firstOrNull { it.id == e.primaryMuscleId }?.name ?: e.primaryMuscleId, null, inPlan = i == 0) }
 
 @Preview(name = "Scopri · scuro", widthDp = 380, heightDp = 820)
 @Composable
 private fun DiscoverDarkPreview() = PlateauTheme(darkTheme = true) {
-    DiscoverContent(DiscoverUiState(filteredExercises = PreviewExercises, isLoading = false), PreviewMuscles, emptyList(), {}, {}, {}, {}, {}, {})
+    DiscoverContent(DiscoverUiState(filteredExercises = PreviewCards, isLoading = false), PreviewMuscles, emptyList(), {}, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Scopri · chiaro", widthDp = 380, heightDp = 820)
 @Composable
 private fun DiscoverLightPreview() = PlateauTheme(darkTheme = false) {
-    DiscoverContent(DiscoverUiState(filteredExercises = PreviewExercises, isLoading = false), PreviewMuscles, emptyList(), {}, {}, {}, {}, {}, {})
+    DiscoverContent(DiscoverUiState(filteredExercises = PreviewCards, isLoading = false), PreviewMuscles, emptyList(), {}, {}, {}, {}, {}, {})
 }

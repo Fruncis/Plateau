@@ -24,15 +24,19 @@ data class E1RMDataPoint(
 data class VolumeMetrics(
     val muscleGroupId: String,
     val muscleGroupName: String,
-    val weeklyVolume: Double,
-    val targetVolume: Double,
-    val weeklyData: List<WeeklyVolumePoint>
+    val weeklyVolume: Double, // carico (kg) della settimana corrente
+    val targetVolume: Double, // carico medio delle settimane con dati
+    val weeklyData: List<WeeklyVolumePoint>,
+    val weeklySets: Int = 0,  // serie della settimana corrente
+    val targetSets: Int = 0   // serie settimanali obiettivo
+
 )
 
 @Serializable
 data class WeeklyVolumePoint(
     val weekStart: Long,
-    val volume: Double
+    val volume: Double,
+    val sets: Int = 0
 )
 
 @Serializable

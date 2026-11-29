@@ -23,16 +23,6 @@ sealed interface Loadable<out T> {
     data class Ready<T>(val value: T) : Loadable<T>
 }
 
-@HiltViewModel
-class PlansViewModel @Inject constructor(repository: PlanRepository) : ViewModel() {
-    val active: StateFlow<Loadable<PlanDetail?>> = repository.getActivePlanDetail()
-        .map<PlanDetail?, Loadable<PlanDetail?>> { Loadable.Ready(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loadable.Loading)
-
-    val archived: StateFlow<List<PlanDetail>> = repository.observeArchivedPlans()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-}
-
 /** Dettaglio di una scheda per id: la stessa UI per la scheda attiva e per quelle in archivio. */
 @HiltViewModel
 class PlanDetailViewModel @Inject constructor(
@@ -47,11 +37,16 @@ class PlanDetailViewModel @Inject constructor(
 
     fun activate() = viewModelScope.launch { repository.activatePlan(planId) }
     fun archive() = viewModelScope.launch { repository.archivePlan(planId) }
+    /** Elimina la scheda (solo se non è attiva: il repository rifiuta quella attiva). */
+    fun delete() = viewModelScope.launch { repository.deletePlan(planId) }
 }
 
-/** Modifica scheda: ogni cambio si salva subito su Room (vedi docs/adr/ADR-001). */
+/**
+ * Modifica di una scheda esistente: ogni cambio si salva subito su Room (vedi docs/adr/ADR-001).
+ * Diverso da [PlanEditorViewModel], che compone una scheda nuova da zero con la validazione della bozza.
+ */
 @HiltViewModel
-class PlanEditorViewModel @Inject constructor(
+class PlanEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: PlanRepository,
     exerciseRepository: ExerciseRepository,

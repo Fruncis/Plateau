@@ -3,7 +3,7 @@ package com.plateau.app.ui.photo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.repository.PhotoReport
-import com.plateau.app.data.repository.PhotoRepository
+import com.plateau.app.data.repository.BodyPhotoRepository
 import com.plateau.app.domain.body.BodyComparison
 import com.plateau.app.domain.body.BodyComposition
 import com.plateau.app.domain.body.BodyProfile
@@ -37,7 +37,7 @@ data class PhotoUiState(
 )
 
 @HiltViewModel
-class PhotoViewModel @Inject constructor(private val repository: PhotoRepository) : ViewModel() {
+class PhotoViewModel @Inject constructor(private val repository: BodyPhotoRepository) : ViewModel() {
 
     private val pose = MutableStateFlow(CapturePose.FRONT)
 

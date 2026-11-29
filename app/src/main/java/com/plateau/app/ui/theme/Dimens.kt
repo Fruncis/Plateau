@@ -60,6 +60,13 @@ object Size {
     val compareHeight = 220.dp // cornice del confronto prima/dopo
     val bodyOutlineWidth = 48.dp
     val bodyOutlineHeight = 72.dp
+    val ringSize = 120.dp           // anello di completamento
+    val ringStroke = 12.dp          // spessore dell'anello
+    val chartHeightCompact = 160.dp // grafico volume
+    val chartLine = 2.dp            // linea dati e linea target
+    val chartPoint = 4.dp           // raggio dei punti
+    val chartGrid = 1.dp            // linee della griglia
+    val chartDash = 6.dp            // trattino della linea target
     val countdown = 96.dp    // cerchio del conto alla rovescia sulla fotocamera
 }
 

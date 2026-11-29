@@ -8,7 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.body.LiveBodyChecker
-import com.plateau.app.data.repository.PhotoRepository
+import com.plateau.app.data.repository.BodyPhotoRepository
 import com.plateau.app.domain.body.CaptureCheck
 import com.plateau.app.domain.body.CapturePose
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,7 +41,7 @@ sealed interface CaptureState {
 @HiltViewModel
 class PhotoCaptureViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repository: PhotoRepository,
+    private val repository: BodyPhotoRepository,
     val liveChecker: LiveBodyChecker,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {

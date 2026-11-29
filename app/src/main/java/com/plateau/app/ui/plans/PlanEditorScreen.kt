@@ -80,7 +80,7 @@ data class PlanEditorActions(
 )
 
 @Composable
-fun PlanEditorScreen(viewModel: PlanEditorViewModel, onDone: () -> Unit) {
+fun PlanEditorScreen(viewModel: PlanEditViewModel, onDone: () -> Unit) {
     val plan by viewModel.plan.collectAsState()
     val catalog by viewModel.catalog.collectAsState()
     PlanEditorContent(

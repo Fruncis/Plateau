@@ -24,7 +24,6 @@ android {
 
     buildFeatures {
         compose = true
-        viewBinding = true
     }
 
     packaging {
@@ -54,10 +53,16 @@ android {
         }
     }
 
-    composeOptions {
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            all { test ->
+                // Mockito/ByteBuddy on recent JDKs (Android Studio ships JDK 25)
+                test.jvmArgs("-Dnet.bytebuddy.experimental=true")
+            }
+        }
     }
-
-    namespace = "com.plateau.app"
 
     kapt {
         correctErrorTypes = true
@@ -69,14 +74,13 @@ dependencies {
     // Core Android
     val core_ktx_version = "1.15.0"
     val lifecycle_version = "2.8.7"
-    val room_version = "2.8.4"
-    val datastore_version = "1.1.5"
+    val room_version = "2.8.5"
+    val datastore_version = "1.1.1"
     val workmanager_version = "2.9.1"
     val camerax_version = "1.4.1"
     val compose_bom_version = "2024.10.00"
     val material3_version = "1.3.1"
     val serialization_version = "1.7.3"
-    val kotlinx_datetime_version = "0.6.2"
     val okhttp_version = "4.12.0"
     val retrofit_version = "2.11.0"
     val coil_version = "2.7.0"
@@ -85,6 +89,7 @@ dependencies {
     implementation("androidx.core:core-ktx:$core_ktx_version")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycle_version")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycle_version")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycle_version")
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.4")
@@ -110,10 +115,12 @@ dependencies {
     kapt("androidx.hilt:hilt-compiler:1.2.0")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     implementation("androidx.hilt:hilt-work:1.1.0")
+    kapt("androidx.hilt:hilt-compiler:1.1.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:$datastore_version")
     implementation("androidx.datastore:datastore-preferences-rxjava3:$datastore_version")
+    implementation("androidx.datastore:datastore-preferences-core:$datastore_version")
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:$workmanager_version")
@@ -133,7 +140,6 @@ dependencies {
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:$serialization_version")
-    implementation("org.jetbrains.kotlinx:kotlinx-datetime:$kotlinx_datetime_version")
 
     // Networking (for optional LLM proxy)
     implementation("com.squareup.okhttp3:okhttp:$okhttp_version")
@@ -147,10 +153,21 @@ dependencies {
 
     // Testing
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.14.0")
+    testImplementation("org.mockito:mockito-core:5.20.0")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
     testImplementation("androidx.arch.core:core-testing:2.2.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.room:room-testing:$room_version")
+    testImplementation("androidx.work:work-testing:$workmanager_version")
+    androidTestImplementation(platform("androidx.compose:compose-bom:$compose_bom_version"))
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core-ktx:1.6.1")
+    androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-tooling")

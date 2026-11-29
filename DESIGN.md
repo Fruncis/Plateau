@@ -23,11 +23,12 @@ Se cambia un valore, aggiorna `tokens.json`, il codice Kotlin e questo file nell
 | `PlateauTheme.extras.progress` | #2DBE8C | #2DBE8C | riempimenti positivi (check, pallini) |
 | `PlateauTheme.extras.progressText` | #2DBE8C | #17744D | numeri/testo positivi (record, +kg) |
 | `PlateauTheme.extras.accentText` | #FF6A2B | #9E421B | arancione usato come testo |
+| `PlateauTheme.extras.chartProgress` | #2DBE8C | #17744D | segni grafici dei dati: arco degli anelli, linea e1RM, barre a target (almeno 3:1 sulla superficie); è lo stesso valore di `progressText` |
 | `PlateauTheme.extras.glow1/2/3` | #FFB36B · #FF5FA2 · #A98BFF | stessi | aloni dello sfondo e sfumatura dell'orb |
 | `PlateauTheme.extras.glowAlpha` | 0.34 | 0.6 | opacità degli aloni |
 | `PlateauTheme.extras.glass` / `glassBorder` / `glassChip` | grafite 72% / bianco 9% / bianco 8% | bianco 72% / bianco 85% / inchiostro 6% | vetro: tab bar e superfici flottanti |
 
-Regole: l'arancione `primary` non va mai usato come testo su sfondo chiaro (usa `accentText`); il verde come testo usa sempre `progressText`.
+Regole: l'arancione `primary` non va mai usato come testo su sfondo chiaro (usa `accentText`); il verde come testo usa sempre `progressText`; i segni grafici dei dati usano `chartProgress` (WCAG 1.4.11).
 Il tema segue il sistema (`isSystemInDarkTheme()`).
 
 ## Materiali
@@ -108,6 +109,10 @@ Se `rememberReducedMotion()` è vero (animazioni di sistema disattivate): niente
 - `MetricCard`, `StatPill`, `RollingNumber`, `MuscleCarousel`, `MiniBar`, `EmptyState` (`Metrics.kt`). `EmptyState` sostituisce ogni emoji negli stati vuoti. `StatPill(positive = true)` è un velo verde con testo `progressText`, mai una pillola scura che pesa più del numero. `MiniBar(reached = true)` è piena di `progressText` (target raggiunto), altrimenti sfumatura Alba (manca ancora); il valore è sempre scritto accanto.
 - `Sparkline`, `TrendChart`, `VolumeBars`, `WeekRings`, `RestTimerRing` (`Charts.kt`). `TrendChart` è il grafico grande da esplorare col dito: trascina o tocca per scegliere un punto, il valore sopra cambia con `RollingNumber`.: grafici su Canvas con le animazioni di "Movimento".
 - `SetRow`, `ValueStepper`, `FilterSheet` (`SetRow.kt`): righe serie con check a pop, correzione kg/reps, pannello dal basso.
+- `GoalToggle`: obiettivo Volume/Definizione come `SegmentedPill` (mantenimento = nessuna voce scelta). In Progressi sotto l'intestazione.
+- `Stepper`: valore con − e + (serie, ripetizioni, carico a passi di 2,5 kg, recupero), bersagli da 44 dp e numero in `NumberLarge`. Usato dal generatore e dall'editor con esercizi; nelle schermate nuove preferisci `ValueStepper`.
+- `StepIndicator` e `StepErrorCard`: ogni processo a passi (generatore) mostra gli step; quelli già raggiunti si toccano per tornarci. Un errore si mostra dove va corretto (sotto il campo o nel giorno) oppure con un tasto che porta allo step da correggere.
+- Grafici di Progressi della prima versione (`ui/progress/chart/`: `E1RMChart`, `VolumeChart`, `CompletionRing`): restano disponibili con i token `chart*` e `ring*`; la schermata attuale usa `TrendChart`, `VolumeBars` e `MiniBar`.
 Prima di creare un componente nuovo, controlla se uno esistente basta. I nuovi componenti vanno in `ui/components/` con un `@Preview` scuro e uno chiaro.
 
 ## Schermate di riferimento
@@ -116,9 +121,9 @@ Riferimento visivo: [design/design-review.html](design/design-review.html) (prim
 - Ogni tab ha un protagonista diverso (stessi token, peso diverso): Oggi il carosello del giorno o il prossimo allenamento, Schede la timeline dei giorni, Scopri il carosello dei consigliati, Progressi il `TrendChart` dell'e1RM, Foto il confronto prima/dopo. Le liste lunghe sono righe dentro un solo vetro, non una card per voce.
 - **Oggi:** avatar, data, "+" · `WeekRings` con la didascalia "Ogni anello si riempie con il volume fatto quel giorno" · frase serif · `MuscleCarousel` · riepilogo in `accentText` · `PlateauButton` "Inizia allenamento" · `MetricCard` dell'ultimo record. Riposo: `EmptyState` più la card del prossimo allenamento (giorno, nome, muscoli in orb, durata; tocca per aprirlo). Nessuna scheda: `EmptyState`.
 - **Sessione:** indietro · "Esercizio N di M" · altro; titolo `headlineLarge`; `MuscleChip`; `PlateauProgressBar` della sessione; "Ultima volta" in una riga; `SetRow` (completate, corrente, prossime); `ValueStepper` kg e reps; card con `RestTimerRing` ed e1RM; `PlateauButton` "Completa serie N" in fondo.
-- **Schede:** `ScreenHeader` con "+" (pannello per incollare e importare una scheda), chip di stato, giorni come timeline in una `GlassCard` (linea che li collega, orb più grande sul giorno di oggi; un giorno vuoto mostra "Aggiungi esercizi" e apre l'editor), archivio in `MetricCard`.
+- **Schede:** `ScreenHeader` con "+" (pannello `FilterSheet` con le quattro strade: vuota, con gli esercizi, generata, importata da file o testo), bozze da rivedere in cima (rotazione automatica: esercizi vecchio → nuovo, Attiva/Scarta), chip di stato, giorni come timeline in una `GlassCard` (linea che li collega, orb più grande sul giorno di oggi; un giorno vuoto mostra "Aggiungi esercizi" e apre l'editor), archivio in `MetricCard`.
 - **Scopri:** `SearchPill` con filtri (`FilterSheet`), riga di `MuscleChip` che esce fino al bordo, consigliati in un carosello orizzontale (un esercizio per muscolo, ordinati per serie mancanti, il deficit in `NumberLarge` `accentText`), catalogo come righe in un solo vetro.
-- **Progressi:** filtro esercizio in `FilterSheet`, e1RM in `TrendChart` grande in cima, card volume con `StatPill` e `VolumeBars`, record recenti come righe in un solo vetro ("Nuovo record" in `progressText`), consiglio con `PlateauSecondaryButton`.
+- **Progressi:** filtro esercizio in `FilterSheet`, e1RM in `TrendChart` grande in cima, card volume con `StatPill` e `VolumeBars`, card del completamento settimanale (settimana, esercizio, muscolo con `MiniBar`), record recenti come righe in un solo vetro ("Nuovo record" in `progressText`), doppia progressione dai dati reali, `GoalToggle` e profilo in alto.
 - **Foto:** `SegmentedPill` dell'obiettivo, confronto prima/dopo con maniglia orb da trascinare (sul bordo basso, mai sopra il corpo), regioni con `MiniBar`, card kcal che si espande sulle macro, `PlateauButton` "Scatta foto guidata" fisso sopra la tab bar.
 
 ## Da non fare

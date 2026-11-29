@@ -1,5 +1,6 @@
 package com.plateau.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,13 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import com.plateau.app.ui.theme.Size
-import com.plateau.app.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -27,14 +29,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.plateau.app.domain.body.CapturePose
+import com.plateau.app.domain.service.SharedContent
+import com.plateau.app.domain.service.SharedContentExtractor
+import com.plateau.app.notification.RotationNotifier
 import com.plateau.app.ui.components.BottomNavBar
-import com.plateau.app.ui.components.TabBarScrim
 import com.plateau.app.ui.components.SplashOverlay
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import com.plateau.app.ui.components.TabBarScrim
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
+import com.plateau.app.ui.exercise.ExerciseDetailScreen
+import com.plateau.app.ui.exercise.ExerciseDetailViewModel
 import com.plateau.app.ui.home.HomeScreen
 import com.plateau.app.ui.home.HomeViewModel
 import com.plateau.app.ui.importreview.ImportReviewRoute
@@ -44,35 +49,67 @@ import com.plateau.app.ui.photo.PhotoScreen
 import com.plateau.app.ui.photo.PhotoViewModel
 import com.plateau.app.ui.photo.capture.PhotoCaptureScreen
 import com.plateau.app.ui.photo.capture.PhotoCaptureViewModel
-import com.plateau.app.ui.exercise.ExerciseDetailScreen
-import com.plateau.app.ui.exercise.ExerciseDetailViewModel
+import com.plateau.app.ui.plans.GeneratorViewModel
+import com.plateau.app.ui.plans.GeneratorWizard
+import com.plateau.app.ui.plans.ImportEntryEvent
+import com.plateau.app.ui.plans.ImportEntrySheet
+import com.plateau.app.ui.plans.ImportEntryViewModel
+import com.plateau.app.ui.plans.ManualPlanEditorScreen
+import com.plateau.app.ui.plans.NewPlanActions
 import com.plateau.app.ui.plans.NewPlanScreen
 import com.plateau.app.ui.plans.NewPlanViewModel
 import com.plateau.app.ui.plans.PlanDetailScreen
 import com.plateau.app.ui.plans.PlanDetailViewModel
+import com.plateau.app.ui.plans.PlanEditViewModel
 import com.plateau.app.ui.plans.PlanEditorScreen
 import com.plateau.app.ui.plans.PlanEditorViewModel
 import com.plateau.app.ui.plans.PlansScreen
 import com.plateau.app.ui.plans.PlansViewModel
+import com.plateau.app.ui.profile.ProfileGateViewModel
+import com.plateau.app.ui.profile.ProfileSetupScreen
+import com.plateau.app.ui.profile.ProfileSetupViewModel
+import com.plateau.app.ui.progress.GoalViewModel
 import com.plateau.app.ui.progress.ProgressScreen
 import com.plateau.app.ui.progress.ProgressViewModel
 import com.plateau.app.ui.session.SessionScreen
 import com.plateau.app.ui.session.SessionViewModel
 import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.PlateauTheme
+import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.work.RotationScheduler
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val shared = mutableStateOf<SharedContent?>(null)
+    private val openPlans = mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        SharedContentExtractor.extract(intent)?.let { shared.value = it }
+        if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS) openPlans.value = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            shared.value = SharedContentExtractor.extract(intent)
+            openPlans.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS
+        }
+        RotationScheduler.ensureScheduled(applicationContext)
         enableEdgeToEdge()
         setContent {
             PlateauTheme {
                 // Splash del brand una sola volta per avvio: il masso sale e si posa, poi dissolve sulla Home
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 Box(Modifier.fillMaxSize()) {
-                    AppNavHost()
+                    AppNavHost(
+                        shared = shared.value,
+                        onSharedHandled = { shared.value = null },
+                        openPlans = openPlans.value,
+                        onOpenPlansHandled = { openPlans.value = false },
+                    )
                     if (showSplash) SplashOverlay(onFinished = { showSplash = false })
                 }
             }
@@ -82,53 +119,106 @@ class MainActivity : ComponentActivity() {
 
 /** Cambio tab: sostituisce la tab corrente tenendo "home" come base, così il tasto indietro torna a Oggi. */
 private fun NavHostController.openTab(dest: Destination) =
-    navigate(dest.route) { popUpTo("home") { inclusive = false; saveState = true }; launchSingleTop = true; restoreState = true }
+    navigate(dest.route) { popUpTo(Destination.Home.route) { inclusive = false; saveState = true }; launchSingleTop = true; restoreState = true }
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(
+    shared: SharedContent? = null,
+    onSharedHandled: () -> Unit = {},
+    openPlans: Boolean = false,
+    onOpenPlansHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val lastTab = remember { mutableStateOf<Destination>(Destination.Home) }
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     // La tab attiva segue la rotta reale (anche col tasto indietro); sulle schermate figlie resta l'ultima tab.
-    val activeTab = TabDestinations.firstOrNull { it.route == route } ?: lastTab.value
-    val showTabs = route == null || TabDestinations.any { it.route == route }
+    val activeTab = Destination.tabFor(route)?.let { tab -> TabDestinations.firstOrNull { it.route == tab.route } } ?: lastTab.value
+    val showTabs = route == null || Destination.tabFor(route) != null
     val goTab: (Destination) -> Unit = { dest -> lastTab.value = dest; navController.openTab(dest) }
+
+    // Import da file, da testo incollato o condiviso da un'altra app: un solo foglio, poi la revisione
+    val importEntry: ImportEntryViewModel = hiltViewModel()
+    val entryState by importEntry.uiState.collectAsState()
+    var showImportSheet by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(shared) {
+        shared?.let {
+            importEntry.onShared(it)
+            onSharedHandled()
+        }
+    }
+    LaunchedEffect(importEntry) {
+        importEntry.events.collect { event ->
+            when (event) {
+                is ImportEntryEvent.NavigateToReview -> {
+                    showImportSheet = false
+                    navController.navigate(Destination.ImportReview(event.importId).route)
+                }
+            }
+        }
+    }
+    val openImport = { importEntry.clearError(); showImportSheet = true }
+
+    // Primo avvio senza profilo: si apre il setup
+    val gate: ProfileGateViewModel = hiltViewModel()
+    val hasProfile by gate.hasProfile.collectAsState()
+    LaunchedEffect(hasProfile) {
+        if (hasProfile == false && navController.currentDestination?.route != Destination.Profile.route) {
+            navController.navigate(Destination.Profile.route) { popUpTo(Destination.Home.route) { inclusive = true } }
+        }
+    }
+
+    val newPlan = NewPlanActions(
+        onEmpty = { navController.navigate(Destination.NewPlan.route) },
+        onCompose = { navController.navigate(Destination.PlanEditor.route) },
+        onGenerate = { navController.navigate(Destination.Generator.route) },
+        onImport = openImport,
+    )
 
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = "home",
+            startDestination = Destination.Home.route,
             enterTransition = Motion.tabEnter,
             exitTransition = Motion.tabExit,
             popEnterTransition = Motion.tabEnter,
             popExitTransition = Motion.tabExit,
         ) {
-            composable("home") {
+            composable(Destination.Home.route) {
                 HomeScreen(
                     viewModel = hiltViewModel<HomeViewModel>(),
-                    onStartSession = { navController.navigate(Destination.Session.route) },
-                    onNewPlan = { navController.navigate(Destination.NewPlan.route) },
+                    onStartSession = { planDayId -> navController.navigate(Destination.sessionRoute(planDayId)) },
+                    onNewPlan = { goTab(Destination.Plans) },
                 )
             }
-            composable("plans") {
+            composable(Destination.Plans.route) {
                 PlansScreen(
                     viewModel = hiltViewModel<PlansViewModel>(),
                     onOpenPlan = { id -> navController.navigate(Destination.PlanDetail(id).route) },
                     onEditPlan = { id -> navController.navigate(Destination.PlanEdit(id).route) },
-                    onNewPlan = { navController.navigate(Destination.NewPlan.route) },
+                    newPlan = newPlan,
                 )
             }
-            composable("discover") {
+            composable(
+                route = Destination.DISCOVER_PATTERN,
+                arguments = listOf(navArgument(DiscoverViewModel.ARG_MUSCLE) { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) {
                 DiscoverScreen(
                     viewModel = hiltViewModel<DiscoverViewModel>(),
                     onOpenExercise = { id -> navController.navigate(Destination.ExerciseDetail(id).route) },
                 )
             }
-            composable("progress") {
-                ProgressScreen(viewModel = hiltViewModel<ProgressViewModel>())
+            composable(Destination.Progress.route) {
+                val goalVm = hiltViewModel<GoalViewModel>()
+                val goal by goalVm.goal.collectAsState()
+                ProgressScreen(
+                    viewModel = hiltViewModel<ProgressViewModel>(),
+                    onOpenProfile = { navController.navigate(Destination.Profile.route) },
+                    goal = goal,
+                    onGoal = goalVm::select,
+                )
             }
-            composable("photo") { entry ->
+            composable(Destination.Photo.route) { entry ->
                 val photoViewModel = hiltViewModel<PhotoViewModel>()
                 // Al ritorno dallo scatto il report mostra la posa appena fotografata.
                 LaunchedEffect(entry) {
@@ -146,16 +236,12 @@ fun AppNavHost() {
             }
             // Schermate figlie: entrano da destra, la tab bar scende.
             composable(
-                route = Destination.Session.route,
-                enterTransition = Motion.pushEnter,
-                exitTransition = Motion.pushExit,
-                popEnterTransition = Motion.popEnter,
-                popExitTransition = Motion.popExit,
+                route = Destination.SESSION_PATTERN,
+                arguments = listOf(navArgument(SessionViewModel.ARG_PLAN_DAY_ID) { type = NavType.StringType }),
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
             ) {
-                SessionScreen(
-                    viewModel = hiltViewModel<SessionViewModel>(),
-                    onBack = { navController.popBackStack() },
-                )
+                SessionScreen(viewModel = hiltViewModel<SessionViewModel>(), onExit = { navController.popBackStack() })
             }
             composable(
                 route = Destination.exerciseDetailPattern,
@@ -188,7 +274,7 @@ fun AppNavHost() {
                 enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
                 popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
             ) {
-                PlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
+                PlanEditorScreen(viewModel = hiltViewModel<PlanEditViewModel>(), onDone = { navController.popBackStack() })
             }
             composable(
                 route = Destination.NewPlan.route,
@@ -202,8 +288,32 @@ fun AppNavHost() {
                     onCreated = { id ->
                         navController.navigate(Destination.PlanEdit(id).route) { popUpTo(Destination.NewPlan.route) { inclusive = true } }
                     },
-                    onImport = { text -> navController.navigate(Destination.ImportReview(text).route) },
+                    // Il testo incollato passa dall'import di main (analisi, abbinamento al catalogo, revisione)
+                    onImport = { text -> importEntry.onPastedText(text) },
                 )
+            }
+            composable(
+                route = Destination.Generator.route,
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) {
+                GeneratorWizard(viewModel = hiltViewModel<GeneratorViewModel>(), onDone = { navController.popBackStack() })
+            }
+            composable(
+                route = Destination.PlanEditor.route,
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) {
+                ManualPlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
+            }
+            composable(
+                route = Destination.Profile.route,
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) {
+                ProfileSetupScreen(viewModel = hiltViewModel<ProfileSetupViewModel>(), onDone = {
+                    if (!navController.popBackStack()) navController.navigate(Destination.Home.route)
+                })
             }
             composable(
                 route = Destination.photoCapturePattern,
@@ -227,17 +337,16 @@ fun AppNavHost() {
             }
             composable(
                 route = Destination.importReviewPattern,
-                arguments = listOf(navArgument("input") { type = NavType.StringType }),
-                enterTransition = Motion.pushEnter,
-                exitTransition = Motion.pushExit,
-                popEnterTransition = Motion.popEnter,
-                popExitTransition = Motion.popExit,
-            ) { backStackEntry ->
+                arguments = listOf(navArgument(Destination.IMPORT_ID) { type = NavType.StringType }),
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) { entry ->
                 ImportReviewRoute(
                     viewModel = hiltViewModel<ImportReviewViewModel>(),
-                    input = backStackEntry.arguments?.getString("input").orEmpty(),
+                    importId = entry.arguments?.getString(Destination.IMPORT_ID).orEmpty(),
                     onCancel = { navController.popBackStack() },
-                    onImported = { navController.popBackStack("plans", inclusive = false) },
+                    onImported = { goTab(Destination.Plans) },
+                    onBackToImport = { navController.popBackStack(); openImport() },
                 )
             }
         }
@@ -256,4 +365,22 @@ fun AppNavHost() {
             }
         }
     }
+
+    LaunchedEffect(openPlans, hasProfile) {
+        if (openPlans && hasProfile == true) {
+            goTab(Destination.Plans)
+            onOpenPlansHandled()
+        }
+    }
+
+    if (showImportSheet) {
+        ImportEntrySheet(
+            state = entryState,
+            onFile = importEntry::onFilePicked,
+            onPaste = importEntry::onPastedText,
+            onDismiss = { showImportSheet = false },
+        )
+    }
+    // Errori di un contenuto condiviso o incollato: mostrati nello stesso foglio.
+    LaunchedEffect(entryState.error) { if (entryState.error != null) showImportSheet = true }
 }

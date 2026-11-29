@@ -12,6 +12,9 @@ interface MuscleGroupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(muscleGroups: List<MuscleGroup>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(muscleGroups: List<MuscleGroup>)
+
     @Query("SELECT * FROM muscle_groups ORDER BY displayOrder")
     fun getAll(): Flow<List<MuscleGroup>>
 

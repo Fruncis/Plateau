@@ -1,10 +1,11 @@
 package com.plateau.app.data.repository
 
+import androidx.room.withTransaction
 import com.plateau.app.data.local.PlateauDatabase
-import com.plateau.app.data.local.dao.ExerciseDao
-import com.plateau.app.data.local.dao.MuscleGroupDao
 import com.plateau.app.data.local.seed.CatalogSeed
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -12,16 +13,24 @@ import javax.inject.Singleton
 class SeedRepository @Inject constructor(
     private val database: PlateauDatabase
 ) {
-    private val exerciseDao: ExerciseDao = database.exerciseDao()
-    private val muscleGroupDao: MuscleGroupDao = database.muscleGroupDao()
+    private val _seeded = MutableStateFlow(false)
 
-    /** Carica muscoli ed esercizi del catalogo se il database è vuoto (anche se un avvio precedente si era fermato a metà). */
+    /** True dopo il primo [seedIfEmpty] (riuscito o fallito): le schermate aperte a freddo possono attendere il catalogo. */
+    val seeded: StateFlow<Boolean> = _seeded.asStateFlow()
+
+    /**
+     * Inserisce in una transazione i gruppi muscolari e gli esercizi del catalogo che mancano
+     * (OnConflictStrategy.IGNORE): idempotente, recupera un primo avvio interrotto a metà e non
+     * sovrascrive mai righe già presenti (esercizi dell'utente o modificati).
+     */
     suspend fun seedIfEmpty() {
-        if (muscleGroupDao.getAllList().isEmpty()) muscleGroupDao.insertAll(CatalogSeed.muscleGroups)
-        if (exerciseDao.count() == 0) {
-            val known = CatalogSeed.muscleGroups.map { it.id }.toSet()
-            // "none" o id sconosciuti come muscolo secondario violano la chiave esterna: diventano null
-            exerciseDao.insertAll(CatalogSeed.exercises.map { e -> if (e.secondaryMuscleId in known) e else e.copy(secondaryMuscleId = null) })
+        try {
+            database.withTransaction {
+                database.muscleGroupDao().insertAllIgnore(CatalogSeed.muscleGroups)
+                database.exerciseDao().insertAllIgnore(CatalogSeed.exercises)
+            }
+        } finally {
+            _seeded.value = true
         }
     }
 }

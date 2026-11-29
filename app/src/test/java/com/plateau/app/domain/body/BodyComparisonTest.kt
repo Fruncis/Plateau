@@ -1,6 +1,7 @@
 package com.plateau.app.domain.body
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,19 @@ class BodyComparisonTest {
         assertTrue(c.warnings.single().contains("orario", ignoreCase = true))
         assertTrue(c.conditionMatch < 1.0)
         assertTrue(c.reliability < same.reliability)
+    }
+
+    @Test fun sviluppoNonMisuratoNienteDifferenza() {
+        val prev = TestSilhouette.result()
+        val s = TestSilhouette.build(joinLegs = true)
+        val cur = BodyAnalysis.analyze(CapturePose.FRONT, s.pose, s.mask, s.luma, 9, null)!!
+        val c = BodyComparison.compare(cur, prev)
+        val legs = c.regions.first { it.region == BodyRegion.LEGS }
+        assertNull(legs.developmentDelta)
+        assertEquals(0.0, legs.definitionDelta, 1e-9)
+        assertEquals(0.0, c.regions.first { it.region == BodyRegion.SHOULDERS }.developmentDelta!!, 1e-9)
+        // anche al contrario (precedente non misurato)
+        assertNull(BodyComparison.compare(prev, cur).regions.first { it.region == BodyRegion.LEGS }.developmentDelta)
     }
 
     @Test fun poseDiverse() {

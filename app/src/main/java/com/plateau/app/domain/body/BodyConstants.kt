@@ -12,6 +12,10 @@ object BodyConstants {
     const val THIGH_ROW = 0.35 // TARABILE (frazione anca→ginocchio)
     const val CALF_ROW = 0.35 // TARABILE (frazione ginocchio→caviglia)
 
+    // Arto "non misurato" se il suo run è più largo di questa frazione (arto attaccato al corpo o all'altro arto)
+    const val ARM_MAX_OF_SHOULDER = 0.40 // TARABILE (larghezza braccio / larghezza spalle)
+    const val THIGH_MAX_OF_HIP = 0.75 // TARABILE (larghezza coscia / larghezza anche)
+
     // Sviluppo: rapporto mappato linearmente in 0..100
     const val SHOULDER_DEV_LOW = 1.20 // TARABILE
     const val SHOULDER_DEV_HIGH = 1.65 // TARABILE

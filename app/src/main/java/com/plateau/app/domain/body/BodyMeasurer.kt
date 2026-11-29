@@ -27,15 +27,17 @@ object BodyMeasurer {
     fun measure(pose: PoseLandmarks, mask: BodyMask): Measurements? {
         val f = frame(pose, mask) ?: return null
         fun torso(row: Int) = MaskGeometry.widthAt(mask, row, f.centerX).toDouble()
+        val shoulder = torso(f.shoulderRow)
+        val hip = torso(f.hipRow)
         return Measurements(
             bodyHeightPx = (f.bottom - f.top + 1).toDouble(),
-            shoulderWidthPx = torso(f.shoulderRow),
+            shoulderWidthPx = shoulder,
             chestWidthPx = torso(f.chestRow),
             waistWidthPx = torso(f.waistRow),
-            hipWidthPx = torso(f.hipRow),
-            armWidthsPx = widths(mask, armPoints(pose)),
-            thighWidthsPx = widths(mask, thighPoints(pose, f)),
-            calfWidthsPx = widths(mask, calfPoints(pose)),
+            hipWidthPx = hip,
+            armWidthsPx = limbWidths(mask, armPoints(pose), f.centerX, C.ARM_MAX_OF_SHOULDER * shoulder),
+            thighWidthsPx = limbWidths(mask, thighPoints(pose, f), f.centerX, C.THIGH_MAX_OF_HIP * hip),
+            calfWidthsPx = limbWidths(mask, calfPoints(pose), f.centerX, null),
         )
     }
 
@@ -130,6 +132,20 @@ object BodyMeasurer {
 
     private fun ratio(a: Double, b: Double): Double? = if (max(a, b) <= 0) null else min(a, b) / max(a, b) * 100
 
-    private fun widths(mask: BodyMask, points: List<Point>): List<Double> =
-        points.map { MaskGeometry.widthAt(mask, it.y.roundToInt(), it.x.roundToInt()).toDouble() }.filter { it > 0 }
+    /**
+     * Larghezze dell'arto per lato (i punti fuori dalla maschera si saltano). Lista vuota = non misurato:
+     * se un run contiene il centro del corpo, se i due lati cadono nello stesso run (arti che si toccano)
+     * o se un run supera [maxWidth] (arto attaccato al busto).
+     */
+    internal fun limbWidths(mask: BodyMask, points: List<Point>, centerX: Int, maxWidth: Double?): List<Double> {
+        val runs = points.mapNotNull { p ->
+            val y = p.y.roundToInt()
+            MaskGeometry.runAt(mask, y, p.x.roundToInt())?.let { y to it }
+        }
+        val shared = runs.size == 2 && runs[0] == runs[1]
+        val touching = shared || runs.any { (_, r) ->
+            centerX in r || (maxWidth != null && maxWidth > 0 && r.last - r.first + 1 > maxWidth)
+        }
+        return if (touching) emptyList() else runs.map { (_, r) -> (r.last - r.first + 1).toDouble() }
+    }
 }

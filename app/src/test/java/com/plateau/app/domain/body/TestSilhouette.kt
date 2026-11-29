@@ -14,9 +14,11 @@ object TestSilhouette {
      * [leftArmExtra]: pixel in più a destra del braccio sinistro (lato destro dell'immagine).
      * [leftShoulderDy]: abbassa il landmark della spalla sinistra. [dy]: sposta tutto in verticale.
      * [darkLeftHalf]: luma 0.1 per x < 100. [background]: luma dello sfondo (default uguale al corpo, 0.5).
+     * [joinLegs]: riempie lo spazio tra le gambe (cosce e polpacci che si toccano).
      */
     fun build(
         leftArmExtra: Int = 0, leftShoulderDy: Int = 0, dy: Int = 0, darkLeftHalf: Boolean = false, background: Float = 0.5f,
+        joinLegs: Boolean = false,
     ): Scene {
         val v = FloatArray(W * H)
         fun fill(x0: Int, x1: Int, y0: Int, y1: Int) {
@@ -30,6 +32,7 @@ object TestSilhouette {
         fill(146, 160 + leftArmExtra, 72, 200) // braccio sinistro
         fill(72, 96, 210, 360)    // gamba destra
         fill(104, 128, 210, 360)  // gamba sinistra
+        if (joinLegs) fill(97, 103, 210, 360)
 
         fun p(x: Int, y: Int) = Point(x.toFloat(), (y + dy).toFloat())
         val points = mapOf(

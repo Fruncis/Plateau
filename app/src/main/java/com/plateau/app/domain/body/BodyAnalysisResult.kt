@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 /** value nell'unità della misura; reliability 5..95; low/high = intervallo se esiste. */
 @Serializable data class Estimate(val value: Double, val reliability: Int, val low: Double? = null, val high: Double? = null)
 
-@Serializable data class RegionEstimate(val region: BodyRegion, val development: Estimate, val definition: Estimate)
+/** development null = non misurato (es. arti attaccati al corpo, larghezze di lato); le analisi salvate prima lo hanno sempre. */
+@Serializable data class RegionEstimate(val region: BodyRegion, val development: Estimate?, val definition: Estimate)
 
 @Serializable data class Proportions(
     val shoulderToWaist: Estimate, val chestToWaist: Estimate, val waistToHip: Estimate, val upperToLower: Estimate,
@@ -28,10 +29,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class CaptureCheck(val id: String, val label: String, val status: CheckStatus, val detail: String)
 
+/**
+ * bodyHeightFraction: altezza della sagoma / altezza immagine (per l'inquadratura).
+ * landmarkSpanFraction: (y media dei talloni − y del naso) / altezza immagine, per la distanza; 0 se manca
+ * (anche nelle analisi salvate prima che esistesse).
+ */
 @Serializable data class CaptureConditions(
     val exposure: Double, val balance: Double, val shadowHardness: Double, val bodyHeightFraction: Double,
     val visibility: Double, val headAndFeetInFrame: Boolean, val poseAngles: List<Double>, val hourOfDay: Int,
-    val quality: Double,
+    val quality: Double, val landmarkSpanFraction: Double = 0.0,
 )
 
 @Serializable data class BodyAnalysisResult(
@@ -44,7 +50,7 @@ import kotlinx.serialization.Serializable
     val measurements: Measurements,
     val conditions: CaptureConditions,
     val checks: List<CaptureCheck>,
-    val overallReliability: Int, // media arrotondata delle affidabilità presenti
+    val overallReliability: Int, // media arrotondata delle affidabilità presenti (sviluppi non misurati esclusi)
     val modelVersion: String = "plateau-body-1",
 )
 

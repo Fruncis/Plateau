@@ -4,7 +4,8 @@ import com.plateau.app.domain.body.BodyConstants as C
 import kotlinx.serialization.Serializable
 import kotlin.math.min
 
-@Serializable data class RegionDelta(val region: BodyRegion, val developmentDelta: Double, val definitionDelta: Double)
+/** developmentDelta null se lo sviluppo non è misurato in uno dei due scatti. */
+@Serializable data class RegionDelta(val region: BodyRegion, val developmentDelta: Double?, val definitionDelta: Double)
 
 @Serializable data class ComparisonResult(
     val regions: List<RegionDelta>, val shoulderToWaistDelta: Double?, val symmetryDelta: Double?,
@@ -34,7 +35,12 @@ object BodyComparison {
         val regions = current.regions.map { cur ->
             val prev = prevRegions[cur.region]
             if (!samePose || prev == null) RegionDelta(cur.region, 0.0, 0.0)
-            else RegionDelta(cur.region, cur.development.value - prev.development.value, cur.definition.value - prev.definition.value)
+            else {
+                val curDev = cur.development
+                val prevDev = prev.development
+                val devDelta = if (curDev == null || prevDev == null) null else curDev.value - prevDev.value
+                RegionDelta(cur.region, devDelta, cur.definition.value - prev.definition.value)
+            }
         }
         fun delta(a: Double?, b: Double?) = if (a == null || b == null) null else if (samePose) a - b else 0.0
 

@@ -34,12 +34,15 @@ object LumaStats {
         return if (hi == 0f) 1f else min(l, r) / hi
     }
 
-    /** Frazione dei pixel corpo (bordi esclusi) con gradiente di Sobel sopra soglia. */
+    /**
+     * Frazione dei pixel corpo con gradiente di Sobel sopra soglia. Conta solo i pixel con tutto
+     * l'intorno 3x3 nel corpo, così il contorno corpo/sfondo non passa per ombra dura.
+     */
     fun shadowHardness(img: LumaImage, mask: BodyMask): Float {
         var body = 0
         var hard = 0
         for (y in 1 until img.height - 1) for (x in 1 until img.width - 1) {
-            if (!mask.isBody(x, y)) continue
+            if (!isInterior3x3(mask, x, y)) continue
             body++
             val gx = ((img[x + 1, y - 1] + 2 * img[x + 1, y] + img[x + 1, y + 1]) -
                 (img[x - 1, y - 1] + 2 * img[x - 1, y] + img[x - 1, y + 1])) / 4f
@@ -71,6 +74,11 @@ object LumaStats {
         if (n < 2) return 0f
         val mean = sum / n
         return max(0.0, sumSq / n - mean * mean).toFloat()
+    }
+
+    private fun isInterior3x3(mask: BodyMask, x: Int, y: Int): Boolean {
+        for (dy in -1..1) for (dx in -1..1) if (!mask.isBody(x + dx, y + dy)) return false
+        return true
     }
 
     private fun isInterior(mask: BodyMask, x: Int, y: Int): Boolean =

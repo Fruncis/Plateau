@@ -18,6 +18,7 @@ object CaptureQuality {
         val balance = LumaStats.leftRightBalance(luma, mask, centerX(pose, mask)).toDouble()
         val hardness = LumaStats.shadowHardness(luma, mask).toDouble()
         val visibility = Landmark.entries.map { (pose.visibility[it] ?: 0f).toDouble() }.average()
+        val span = landmarkSpanFraction(pose, mask.height)
 
         val framingScore = if (inFrame) trapezoid(h, C.FRAMING_ZERO_LOW, C.FRAMING_OK_LOW, C.FRAMING_OK_HIGH, C.FRAMING_ZERO_HIGH) else 0.0
         var quality = C.WEIGHT_BALANCE * clamp01((balance - C.BALANCE_ZERO) / (C.BALANCE_FULL - C.BALANCE_ZERO)) +
@@ -30,7 +31,7 @@ object CaptureQuality {
         return CaptureConditions(
             exposure = exposure, balance = balance, shadowHardness = hardness, bodyHeightFraction = h,
             visibility = visibility, headAndFeetInFrame = inFrame, poseAngles = BodyMeasurer.poseAngles(pose),
-            hourOfDay = hourOfDay, quality = quality,
+            hourOfDay = hourOfDay, quality = quality, landmarkSpanFraction = span,
         )
     }
 
@@ -46,7 +47,7 @@ object CaptureQuality {
             check(
                 "shadows", "Niente ombre dure",
                 grade(c.shadowHardness <= C.SHADOWS_OK, c.shadowHardness <= C.SHADOWS_WARN),
-                "Bordi duri sul ${percent(c.shadowHardness)} del corpo",
+                "Bordi duri ${withArticle("sul", "sull'", c.shadowHardness)} del corpo",
             ),
             check(
                 "exposure", "Esposizione",
@@ -59,7 +60,7 @@ object CaptureQuality {
                     c.headAndFeetInFrame && c.bodyHeightFraction in C.FRAMING_OK_LOW..C.FRAMING_OK_HIGH,
                     c.headAndFeetInFrame && c.bodyHeightFraction in C.FRAMING_WARN_LOW..C.FRAMING_WARN_HIGH,
                 ),
-                if (c.headAndFeetInFrame) "Il corpo occupa il ${percent(c.bodyHeightFraction)} dell'altezza" else "Testa o piedi fuori dall'inquadratura",
+                if (c.headAndFeetInFrame) "Il corpo occupa ${withArticle("il", "l'", c.bodyHeightFraction)} dell'altezza" else "Testa o piedi fuori dall'inquadratura",
             ),
         )
         if (reference != null) {
@@ -98,8 +99,25 @@ object CaptureQuality {
         return if (xs.isEmpty()) mask.width / 2 else xs.average().roundToInt()
     }
 
-    private fun relativeDistance(c: CaptureConditions, ref: CaptureConditions): Double =
-        if (ref.bodyHeightFraction <= 0) 1.0 else abs(c.bodyHeightFraction - ref.bodyHeightFraction) / ref.bodyHeightFraction
+    /**
+     * Differenza relativa di distanza: con l'estensione naso–talloni se ce l'hanno entrambi gli scatti
+     * (stessa misura dal vivo e nella foto), altrimenti con l'altezza della sagoma (analisi salvate prima).
+     */
+    internal fun relativeDistance(c: CaptureConditions, ref: CaptureConditions): Double {
+        val useSpan = c.landmarkSpanFraction > 0 && ref.landmarkSpanFraction > 0
+        val cur = if (useSpan) c.landmarkSpanFraction else c.bodyHeightFraction
+        val old = if (useSpan) ref.landmarkSpanFraction else ref.bodyHeightFraction
+        return if (old <= 0) 1.0 else abs(cur - old) / old
+    }
+
+    /** (y media dei talloni − y del naso) / altezza immagine; 0 se mancano i landmark o l'estensione non è positiva. */
+    internal fun landmarkSpanFraction(pose: PoseLandmarks, imageHeight: Int): Double {
+        val nose = pose[Landmark.NOSE] ?: return 0.0
+        val heels = listOfNotNull(pose[Landmark.LEFT_HEEL], pose[Landmark.RIGHT_HEEL])
+        if (heels.isEmpty() || imageHeight <= 0) return 0.0
+        val span = heels.map { it.y.toDouble() }.average() - nose.y
+        return if (span > 0) span / imageHeight else 0.0
+    }
 
     private fun angleDifference(c: CaptureConditions, ref: CaptureConditions): Double =
         c.poseAngles.zip(ref.poseAngles) { a, b -> abs(a - b) }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
@@ -118,4 +136,10 @@ object CaptureQuality {
     private fun check(id: String, label: String, status: CheckStatus, detail: String) = CaptureCheck(id, label, status, detail)
 
     private fun percent(v: Double) = "${(v * 100).roundToInt()}%"
+
+    /** "il 7%" / "l'8%": l'articolo si elide davanti a 8, 11 e 80–89 (otto, undici, ottanta…). */
+    internal fun withArticle(article: String, elided: String, v: Double): String {
+        val n = (v * 100).roundToInt()
+        return if (n == 8 || n == 11 || n in 80..89) "$elided$n%" else "$article $n%"
+    }
 }

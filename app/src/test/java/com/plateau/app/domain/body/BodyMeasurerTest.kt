@@ -27,6 +27,43 @@ class BodyMeasurerTest {
         assertEquals(listOf(20.0, 15.0), m.armWidthsPx)
     }
 
+    /** Maschera 100x10 con i run [runs] nella riga 5. */
+    private fun rowMask(vararg runs: IntRange): BodyMask {
+        val v = FloatArray(100 * 10)
+        runs.forEach { r -> for (x in r) v[5 * 100 + x] = 1f }
+        return BodyMask(100, 10, v)
+    }
+
+    @Test fun artiSeparatiMisurati() {
+        val mask = rowMask(10..19, 70..79)
+        assertEquals(listOf(10.0, 10.0), BodyMeasurer.limbWidths(mask, listOf(Point(15f, 5f), Point(75f, 5f)), 50, 20.0))
+    }
+
+    @Test fun artiNelloStessoRunNonMisurati() {
+        val mask = rowMask(10..39)
+        assertEquals(emptyList<Double>(), BodyMeasurer.limbWidths(mask, listOf(Point(12f, 5f), Point(35f, 5f)), 50, null))
+    }
+
+    @Test fun runCheContieneIlCentroNonMisurato() {
+        val mask = rowMask(10..19, 40..79)
+        assertEquals(emptyList<Double>(), BodyMeasurer.limbWidths(mask, listOf(Point(15f, 5f), Point(75f, 5f)), 50, null))
+    }
+
+    @Test fun runTroppoLargoNonMisurato() {
+        val mask = rowMask(10..19, 60..80)
+        assertEquals(emptyList<Double>(), BodyMeasurer.limbWidths(mask, listOf(Point(15f, 5f), Point(70f, 5f)), 50, 20.0))
+        assertEquals(listOf(10.0, 21.0), BodyMeasurer.limbWidths(mask, listOf(Point(15f, 5f), Point(70f, 5f)), 50, 21.0))
+    }
+
+    @Test fun gambeCheSiToccanoNessunaMisura() {
+        val s = TestSilhouette.build(joinLegs = true)
+        val m = BodyMeasurer.measure(s.pose, s.mask)!!
+        assertEquals(emptyList<Double>(), m.thighWidthsPx)
+        assertEquals(emptyList<Double>(), m.calfWidthsPx)
+        assertEquals(listOf(15.0, 15.0), m.armWidthsPx)
+        assertNull(BodyAnalysis.development(m).getValue(BodyRegion.LEGS))
+    }
+
     @Test fun senzaSpalleENull() {
         val s = TestSilhouette.build()
         val pose = PoseLandmarks(s.pose.points - Landmark.LEFT_SHOULDER, s.pose.visibility)

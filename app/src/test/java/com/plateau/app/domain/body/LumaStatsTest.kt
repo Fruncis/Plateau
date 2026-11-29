@@ -37,6 +37,21 @@ class LumaStatsTest {
         assertTrue(LumaStats.shadowHardness(i, fullMask(10, 10)) > 0f)
     }
 
+    @Test fun ombreDureIgnoranoIlBordoDelCorpo() {
+        // corpo 0.5 su sfondo 0.1: il contorno corpo/sfondo non è un'ombra dura
+        val body = { x: Int, y: Int -> x in 3..8 && y in 3..8 }
+        val i = img(12, 12) { x, y -> if (body(x, y)) 0.5f else 0.1f }
+        val m = BodyMask(12, 12, FloatArray(144) { if (body(it % 12, it / 12)) 1f else 0f })
+        assertEquals(0f, LumaStats.shadowHardness(i, m), 0f)
+    }
+
+    @Test fun ombraDuraDentroIlCorpoContaAncoraConMaschera() {
+        val body = { x: Int, y: Int -> x in 1..10 && y in 1..10 }
+        val i = img(12, 12) { x, y -> if (!body(x, y)) 0.1f else if (x < 6) 0f else 1f }
+        val m = BodyMask(12, 12, FloatArray(144) { if (body(it % 12, it / 12)) 1f else 0f })
+        assertTrue(LumaStats.shadowHardness(i, m) > 0f)
+    }
+
     @Test fun scacchieraHaLaplacianoPositivo() {
         val i = img(8, 8) { x, y -> if ((x + y) % 2 == 0) 0f else 1f }
         assertTrue(LumaStats.laplacianVariance(i, full(8, 8)) > 0f)

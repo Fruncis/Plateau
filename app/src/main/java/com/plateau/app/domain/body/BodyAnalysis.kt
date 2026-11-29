@@ -19,11 +19,14 @@ object BodyAnalysis {
             if (value == null) Estimate(0.0, C.RELIABILITY_MIN) else Estimate(value, CaptureQuality.reliability(base, q))
 
         val definitions = definitions(landmarks, mask, luma, f)
-        val development = development(m) + (BodyRegion.ABS to definitions.getValue(BodyRegion.ABS))
+        // Di lato le larghezze sono profondità: lo sviluppo in larghezza non ha senso e resta non misurato.
+        val widthDevelopment = if (pose == CapturePose.SIDE) emptyMap() else development(m)
+        val development = widthDevelopment + (BodyRegion.ABS to definitions.getValue(BodyRegion.ABS))
         val regions = BodyRegion.entries.map { r ->
+            val base = if (r == BodyRegion.ABS) C.BASE_DEFINITION else C.BASE_DEVELOPMENT
             RegionEstimate(
                 region = r,
-                development = estimate(development[r], if (r == BodyRegion.ABS) C.BASE_DEFINITION else C.BASE_DEVELOPMENT),
+                development = development[r]?.let { Estimate(it, CaptureQuality.reliability(base, q)) },
                 definition = estimate(definitions[r], C.BASE_DEFINITION),
             )
         }
@@ -44,7 +47,7 @@ object BodyAnalysis {
             Symmetry(estimate(items.values.takeIf { it.isNotEmpty() }?.average(), C.BASE_SYMMETRY), items)
         } else null
 
-        val reliabilities = regions.flatMap { listOf(it.development.reliability, it.definition.reliability) } +
+        val reliabilities = regions.flatMap { listOfNotNull(it.development?.reliability, it.definition.reliability) } +
             separation.reliability +
             listOfNotNull(proportions).flatMap { p -> listOf(p.shoulderToWaist, p.chestToWaist, p.waistToHip, p.upperToLower).map { it.reliability } } +
             listOfNotNull(symmetry?.overall?.reliability)

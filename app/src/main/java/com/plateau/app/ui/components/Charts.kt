@@ -88,15 +88,18 @@ fun VolumeBars(values: List<Float>, highlight: Int, modifier: Modifier = Modifie
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Canvas(Modifier.fillMaxWidth().height(Size.chartHeight)) {
             val gap = Spacing.sm.toPx()
-            val bw = (size.width - gap * (values.size - 1)) / values.size
+            val slot = (size.width - gap * (values.size - 1)) / values.size
+            val bw = slot * 0.62f // barre più snelle dello slot: si leggono come colonne, non come pillole
             values.forEachIndexed { i, raw ->
                 val v = raw.coerceIn(0f, 1f)
-                val h = max(v, 0.08f) * size.height * grow.value
-                val left = i * (bw + gap)
+                val h = max(v, 0.06f) * size.height * grow.value
+                val left = i * (slot + gap) + (slot - bw) / 2
                 val top = size.height - h
                 val brush = if (i == highlight) Brush.verticalGradient(listOf(glow1, primary), startY = top, endY = size.height)
                 else Brush.verticalGradient(listOf(primary.copy(alpha = if (v == 0f) 0.1f else 0.22f), primary.copy(alpha = if (v == 0f) 0.1f else 0.22f)))
-                drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(bw / 2))
+                // raggio fisso (non metà larghezza): i valori bassi restano barre basse invece di diventare macchie tonde
+                val r = minOf(bw / 2, Spacing.sm.toPx(), h / 2)
+                drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(r))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

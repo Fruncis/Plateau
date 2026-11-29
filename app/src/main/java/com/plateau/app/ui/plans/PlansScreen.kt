@@ -82,7 +82,11 @@ private fun PlansContent(
                     item { PlanChips(plan) }
                     item {
                         if (plan.days.isEmpty()) EmptyState("Nessun giorno", "Apri Modifica scheda per aggiungere i giorni.")
-                        else PlanDaysList(plan.days, todayIso, onOpenDay = { onOpenPlan(plan.plan.id) })
+                        else PlanDaysList(
+                            plan.days, todayIso,
+                            onOpenDay = { onOpenPlan(plan.plan.id) },
+                            onAddExercises = { onEditPlan(plan.plan.id) },
+                        )
                     }
                     item { PlateauSecondaryButton("Modifica scheda", icon = PlateauIcons.Plan, onClick = { onEditPlan(plan.plan.id) }) }
                 }

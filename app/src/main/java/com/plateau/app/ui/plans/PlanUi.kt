@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.components.muscleName
 import com.plateau.app.ui.components.orb
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
@@ -50,18 +52,30 @@ fun PlanChips(plan: PlanDetail) {
     }
 }
 
-/** Elenco compatto dei giorni (Schede): orb sul giorno di oggi, freccia per aprire. */
+/**
+ * Elenco compatto dei giorni (Schede): orb sul giorno di oggi, freccia per aprire.
+ * Un giorno senza esercizi invita ad aggiungerli ([onAddExercises]) invece di dire solo "Nessun esercizio".
+ */
 @Composable
-fun PlanDaysList(days: List<PlanDayWithExercises>, todayIso: Int, onOpenDay: (PlanDayWithExercises) -> Unit) {
+fun PlanDaysList(
+    days: List<PlanDayWithExercises>,
+    todayIso: Int,
+    onOpenDay: (PlanDayWithExercises) -> Unit,
+    onAddExercises: ((PlanDayWithExercises) -> Unit)? = null,
+) {
     GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
         days.forEachIndexed { i, day ->
             if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
             val today = day.day.weekday == todayIso
+            val empty = day.exercises.isEmpty() && onAddExercises != null
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = Size.setRowMin)
-                    .clickable(role = Role.Button, onClickLabel = "Apri ${day.day.label}") { onOpenDay(day) }
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (empty) "Aggiungi esercizi a ${day.day.label}" else "Apri ${day.day.label}",
+                    ) { if (empty) onAddExercises?.invoke(day) else onOpenDay(day) }
                     .padding(vertical = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -70,12 +84,17 @@ fun PlanDaysList(days: List<PlanDayWithExercises>, todayIso: Int, onOpenDay: (Pl
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     Text(day.day.label, style = MaterialTheme.typography.titleMedium, color = if (today) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurface)
                     Text(
-                        listOfNotNull(weekdayName(day.day.weekday), day.muscles(), if (today) "oggi" else null).joinToString(" · "),
+                        listOfNotNull(weekdayName(day.day.weekday), if (empty) null else day.muscles(), if (today) "oggi" else null).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Chevron()
+                if (empty) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Icon(PlateauIcons.Plus, contentDescription = null, tint = PlateauTheme.extras.accentText, modifier = Modifier.size(Size.iconSmall))
+                        Text("Aggiungi esercizi", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
+                    }
+                } else Chevron()
             }
         }
     }

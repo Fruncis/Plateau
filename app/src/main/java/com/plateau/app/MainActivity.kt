@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.TabBarScrim
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
@@ -200,7 +205,11 @@ fun AppNavHost() {
             exit = Motion.sinkOut,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+            Box(contentAlignment = Alignment.BottomCenter) {
+                // Velo sotto la tab bar: il contenuto che scorre sfuma invece di passare dietro le icone
+                TabBarScrim(Modifier.fillMaxWidth().height(Size.tabBarHeight + Spacing.xxxl))
+                BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+            }
         }
     }
 }

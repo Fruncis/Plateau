@@ -87,15 +87,20 @@ fun MetricCard(
 fun Chevron(modifier: Modifier = Modifier) =
     Icon(PlateauIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.size(Size.icon))
 
-/** Pillola scura per un confronto breve ("+8% vs media"). */
+/**
+ * Pillola per un confronto breve ("+8% vs media"). positive = true: velo verde e testo `progressText`, così il
+ * confronto accompagna il numero principale invece di pesare più di lui. Altrimenti velo neutro di vetro.
+ */
 @Composable
-fun StatPill(text: String, modifier: Modifier = Modifier) {
+fun StatPill(text: String, modifier: Modifier = Modifier, positive: Boolean = false) {
+    val fg = if (positive) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (positive) PlateauTheme.extras.progressText.copy(alpha = 0.12f) else PlateauTheme.extras.glassChip
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.background,
+        color = fg,
         modifier = modifier
-            .background(MaterialTheme.colorScheme.onBackground, PillShape)
+            .background(bg, PillShape)
             .padding(horizontal = Spacing.md, vertical = Spacing.xs + Spacing.xxs),
     )
 }
@@ -182,15 +187,22 @@ private fun SmallPill(slot: MuscleSlot) {
     ) { OrbIcon(icon, tone = tone, contentDescription = "${slot.name}, ${slot.sets} serie") }
 }
 
-/** Barra orizzontale sottile per confronti brevi (es. regione rispetto al target). */
+/**
+ * Barra orizzontale sottile per confronti brevi (es. regione rispetto al target).
+ * reached = true: il target è raggiunto e la barra è piena di `progressText` (verde leggibile nel tema);
+ * altrimenti è la sfumatura Alba che dice "manca ancora". Il colore non è mai l'unico segnale: accanto c'è sempre il valore.
+ */
 @Composable
-fun MiniBar(fraction: Float, modifier: Modifier = Modifier) {
+fun MiniBar(fraction: Float, modifier: Modifier = Modifier, reached: Boolean = false) {
     val track = PlateauTheme.extras.glassChip
     val g1 = PlateauTheme.extras.glow1
     val p = MaterialTheme.colorScheme.primary
+    val ok = PlateauTheme.extras.progressText
     Canvas(modifier.width(Size.sparkWidth).height(Spacing.xs + Spacing.xxs)) {
         val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+        val fill = size.copy(width = size.width * fraction.coerceIn(0f, 1f))
         drawRoundRect(track, cornerRadius = r)
-        drawRoundRect(Brush.horizontalGradient(listOf(g1, p)), size = size.copy(width = size.width * fraction.coerceIn(0f, 1f)), cornerRadius = r)
+        if (reached) drawRoundRect(ok, size = fill, cornerRadius = r)
+        else drawRoundRect(Brush.horizontalGradient(listOf(g1, p)), size = fill, cornerRadius = r)
     }
 }

@@ -110,7 +110,7 @@ private fun ProgressContent(exercises: List<ExerciseProgressUi>, records: List<R
                                 style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        StatPill("${if (ex.vsAverage >= 0) "+" else ""}${ex.vsAverage}% vs media")
+                        StatPill("${if (ex.vsAverage >= 0) "+" else ""}${ex.vsAverage}% vs media", positive = ex.vsAverage > 0)
                     }
                     VolumeBars(values = ex.dailyVolume, highlight = best)
                 }

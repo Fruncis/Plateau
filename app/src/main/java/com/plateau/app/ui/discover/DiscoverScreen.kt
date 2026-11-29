@@ -23,11 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.data.local.entity.Exercise
 import com.plateau.app.data.local.entity.MuscleGroup
+import com.plateau.app.ui.components.Chevron
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.FilterSheet
@@ -39,6 +40,7 @@ import com.plateau.app.ui.components.SearchPill
 import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.theme.NumberMedium
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
@@ -101,9 +103,13 @@ private fun DiscoverContent(
             }
             if (state.recommendations.isNotEmpty() && !f.hasActiveFilters) {
                 item { SectionLabel("Consigliati per te", Modifier.padding(top = Spacing.xs)) }
-                items(state.recommendations.take(5), key = { "recommend-${it.exercise.id}" }) { r ->
-                    val missing = (r.volumeGap.targetVolume - r.volumeGap.currentVolume).coerceAtLeast(0)
-                    ExerciseCard(r.exercise, note = "${r.volumeGap.muscleGroup.name} · mancano $missing serie", noteColor = accent, onClick = { onOpenExercise(r.exercise.id) })
+                items(state.recommendations.topByMuscle(), key = { "recommend-${it.exercise.id}" }) { r ->
+                    ExerciseCard(
+                        r.exercise,
+                        note = r.volumeGap.muscleGroup.name,
+                        onClick = { onOpenExercise(r.exercise.id) },
+                        trailing = { MissingSets(r.missingSets) },
+                    )
                 }
             }
             item { SectionLabel("Catalogo · ${state.filteredExercises.size} esercizi", Modifier.padding(top = Spacing.xs)) }
@@ -141,8 +147,34 @@ private fun FilterGroup(title: String, options: List<Pair<String, String>>, sele
     }
 }
 
+private val ExerciseRecommendation.missingSets: Int
+    get() = (volumeGap.targetVolume - volumeGap.currentVolume).coerceAtLeast(0)
+
+/**
+ * Un consiglio per muscolo (il primo esercizio del catalogo per quel muscolo), dal deficit più grande al più piccolo:
+ * cinque esercizi dello stesso deficit non dicono niente, cinque muscoli diversi sì.
+ */
+private fun List<ExerciseRecommendation>.topByMuscle(limit: Int = 5) =
+    distinctBy { it.volumeGap.muscleGroup.id }
+        .sortedWith(compareByDescending<ExerciseRecommendation> { it.missingSets }.thenByDescending { it.score })
+        .take(limit)
+
+/** Serie che mancano al muscolo questa settimana: il numero è il dato, l'accento lo fa leggere per primo. */
 @Composable
-private fun ExerciseCard(exercise: Exercise, note: String? = null, noteColor: Color = MaterialTheme.colorScheme.onSurfaceVariant, onClick: () -> Unit) {
+private fun MissingSets(sets: Int) {
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text("−$sets", style = NumberMedium, color = PlateauTheme.extras.accentText)
+        Text("serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ExerciseCard(
+    exercise: Exercise,
+    note: String? = null,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = { Chevron() },
+) {
     val (icon, tone) = muscleIcon(exercise.primaryMuscleId)
     MetricCard(
         icon = icon,
@@ -150,8 +182,8 @@ private fun ExerciseCard(exercise: Exercise, note: String? = null, noteColor: Co
         value = exercise.name,
         valueStyle = MaterialTheme.typography.titleMedium,
         caption = note ?: "${exercise.movementPattern.toMovementLabel()} · ${exercise.difficulty.toDifficultyLabel()} · ${exercise.equipment.toEquipmentLabel()}",
-        captionColor = if (note != null) noteColor else MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = onClick,
+        trailing = trailing,
     )
 }
 

@@ -46,6 +46,7 @@ import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.ScreenHeader
 import com.plateau.app.ui.components.SegmentedPill
+import com.plateau.app.ui.components.TabBarScrim
 import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.Motion
@@ -151,6 +152,13 @@ private fun PhotoContent(regions: List<RegionUi>, kcalByGoal: List<KcalUi>, onTa
                 }
             }
         }
+        // Velo dietro il bottone fisso: la card kcal sfuma sotto il bottone invece di esserne tagliata
+        TabBarScrim(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(Size.tabBarHeight + Size.buttonHeight + Spacing.xxl),
+        )
         PlateauButton(
             text = "Scatta foto guidata",
             icon = PlateauIcons.Camera,
@@ -201,14 +209,14 @@ private fun RegionRow(r: RegionUi, onOpenDiscover: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(r.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                if (weak) "Sotto il target di +${r.targetChange}% · vedi esercizi" else "Confidenza ${r.confidence}",
+                if (weak) "Target +${r.targetChange}%, vedi esercizi" else "Confidenza ${r.confidence}",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (weak) extras.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("${if (r.change > 0) "+" else ""}${r.change}%", style = NumberMedium, color = if (weak) MaterialTheme.colorScheme.onSurface else extras.progressText)
-            MiniBar(fraction = r.change / r.targetChange.toFloat().coerceAtLeast(1f))
+            MiniBar(fraction = r.change / r.targetChange.toFloat().coerceAtLeast(1f), reached = !weak)
         }
         if (weak) Chevron()
     }

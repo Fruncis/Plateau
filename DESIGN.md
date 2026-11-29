@@ -98,13 +98,13 @@ Se `rememberReducedMotion()` è vero (animazioni di sistema disattivate): niente
 ## Componenti
 - `PlateauMark`: logo "Masso in quota" (altopiano + orb sfumata), per header e splash. Da 16 dp in su. `plateauColor` e `orbColors` sovrascrivibili.
 - `GlowBackdrop`: sfondo di ogni schermata principale, con i tre aloni.
-- `BottomNavBar`: pillola di vetro flottante, una voce per cerchio senza etichetta; inattive = cerchio `glassChip`, attiva = l'orb che rotola sotto l'icona `onPrimary`. È una sola, dentro `AppNavHost` sopra il `NavHost` (non nelle schermate), così l'orb sa da dove parte; si nasconde sulle schermate figlie.
+- `BottomNavBar`: pillola di vetro flottante, una voce per cerchio senza etichetta; inattive = cerchio `glassChip`, attiva = l'orb che rotola sotto l'icona `onPrimary`. È una sola, dentro `AppNavHost` sopra il `NavHost` (non nelle schermate), così l'orb sa da dove parte; si nasconde sulle schermate figlie. Sotto c'è `TabBarScrim`: lo sfondo sale da trasparente a pieno, così le liste sfumano prima delle icone (usalo anche dietro un bottone primario fisso).
 - `PlateauProgressBar`: avanzamento con il masso che rotola in punta. Usala per ogni progresso lineare (serie della sessione, settimane del programma, obiettivi).
 - `PlateauButton`: azione principale, pillola piena con bagliore; al massimo una per schermata. `PlateauSecondaryButton`: pillola di vetro con bordo Ember per azioni secondarie.
 - `MuscleChip`: gruppo muscolare, filtro o stato. `emphasized` = accento al 20% + `accentText` (mai Ember pieno); con `onClick` diventa un filtro con area di tocco da 48 dp.
 - `GlassCard`, `CircleIconButton`, `ScreenHeader`, `SectionLabel`, `SearchPill`, `SegmentedPill` (`Glass.kt`): superfici e controlli di vetro.
 - `OrbIcon`, `ProfileAvatar`, `muscleIcon()`/`muscleName()` (`Orb.kt`): icona bianca dentro l'orb, tre toni (`Ember`, `Dusk`, `Fresh`).
-- `MetricCard`, `StatPill`, `RollingNumber`, `MuscleCarousel`, `MiniBar`, `EmptyState` (`Metrics.kt`). `EmptyState` sostituisce ogni emoji negli stati vuoti.
+- `MetricCard`, `StatPill`, `RollingNumber`, `MuscleCarousel`, `MiniBar`, `EmptyState` (`Metrics.kt`). `EmptyState` sostituisce ogni emoji negli stati vuoti. `StatPill(positive = true)` è un velo verde con testo `progressText`, mai una pillola scura che pesa più del numero. `MiniBar(reached = true)` è piena di `progressText` (target raggiunto), altrimenti sfumatura Alba (manca ancora); il valore è sempre scritto accanto.
 - `Sparkline`, `VolumeBars`, `WeekRings`, `RestTimerRing` (`Charts.kt`): grafici su Canvas con le animazioni di "Movimento".
 - `SetRow`, `ValueStepper`, `FilterSheet` (`SetRow.kt`): righe serie con check a pop, correzione kg/reps, pannello dal basso.
 Prima di creare un componente nuovo, controlla se uno esistente basta. I nuovi componenti vanno in `ui/components/` con un `@Preview` scuro e uno chiaro.
@@ -124,7 +124,7 @@ Riferimento visivo: [design/design-review.html](design/design-review.html) (prim
 - Più di un bottone Ember per schermata.
 - Rosso/verde come unica differenza tra due stati: aggiungi sempre icona o testo.
 - Animazioni oltre 500 ms (salvo `Duration.count`), rimbalzi fuori dalle conferme, transizioni che bloccano l'inserimento di una serie.
-- Gradienti fuori da `GlowBackdrop`, dall'orb e dai grafici del brand; ombre grigie pesanti; emoji nell'interfaccia.
+- Gradienti fuori da `GlowBackdrop`, dall'orb, dai grafici del brand e da `TabBarScrim`; ombre grigie pesanti; emoji nell'interfaccia.
 - Bottoni o card Ember pieni dentro altre card Ember; Ember come colore del testo sul chiaro.
 - Fotografie come sfondo o decorazione: solo grafiche.
 

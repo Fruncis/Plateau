@@ -83,6 +83,7 @@ import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.SegmentedPill
 import com.plateau.app.ui.components.glass
 import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.photo.CaptureCheckRow
 import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.NumberDisplay
 import com.plateau.app.ui.theme.PillShape
@@ -292,7 +293,6 @@ private fun Viewfinder(countdown: Int?, showCamera: Boolean, cameraPreview: @Com
 
 @Composable
 private fun LiveChecksCard(checks: List<CaptureCheck>) {
-    val extras = PlateauTheme.extras
     GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         SectionLabel("Controlli dal vivo")
         if (checks.isEmpty()) {
@@ -302,25 +302,7 @@ private fun LiveChecksCard(checks: List<CaptureCheck>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        checks.forEach { c ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                val ok = c.status == CheckStatus.OK
-                Icon(
-                    if (ok) PlateauIcons.Check else PlateauIcons.Info,
-                    contentDescription = when (c.status) {
-                        CheckStatus.OK -> "Va bene"
-                        CheckStatus.WARN -> "Da migliorare"
-                        CheckStatus.FAIL -> "Da correggere"
-                    },
-                    tint = if (ok) extras.progressText else extras.accentText,
-                    modifier = Modifier.size(Size.icon),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                    Text(c.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Text(c.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+        checks.forEach { CaptureCheckRow(it) }
     }
 }
 

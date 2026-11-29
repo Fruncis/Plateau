@@ -54,6 +54,30 @@ fun Double.it(): String = ItFormat.format(this)
 fun Float.it(): String = toDouble().it()
 fun Int.it(): String = toDouble().it()
 
+private val ItFormat2 = DecimalFormat("0.00", DecimalFormatSymbols(Locale.ITALY))
+
+/** Rapporto all'italiana con due decimali: 1,48. */
+fun Double.it2(): String = ItFormat2.format(this)
+
+/**
+ * "Affidabilità NN%": stima della qualità della misura (luce, posa, metodo), non un'accuratezza clinica.
+ * Verde da 70, arancione da 45, altrimenti testo secondario.
+ */
+@Composable
+fun ReliabilityLabel(reliability: Int, modifier: Modifier = Modifier) {
+    val extras = PlateauTheme.extras
+    Text(
+        "Affidabilità $reliability%",
+        style = MaterialTheme.typography.labelMedium,
+        color = when {
+            reliability >= 70 -> extras.progressText
+            reliability >= 45 -> extras.accentText
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = modifier,
+    )
+}
+
 /**
  * Card metrica del brand: orb con icona, valore in Space Grotesk, didascalia, e a destra una sparkline,
  * un chip o una freccia.

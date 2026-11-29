@@ -50,7 +50,10 @@ object LumaStats {
         return if (body == 0) 0f else hard.toFloat() / body
     }
 
-    /** Varianza del laplaciano a 4 vicini sui pixel interni del rettangolo: misura la nitidezza. */
+    /**
+     * Varianza del laplaciano a 4 vicini sui pixel interni del rettangolo: misura la nitidezza.
+     * Con [mask] conta solo i pixel con centro e 4 vicini nel corpo, così il bordo corpo/sfondo non pesa.
+     */
     fun laplacianVariance(img: LumaImage, rect: PixelRect, mask: BodyMask? = null): Float {
         val r = rect.clampTo(img.width, img.height)
         var sum = 0.0
@@ -58,7 +61,7 @@ object LumaStats {
         var n = 0
         for (y in max(r.top, 1)..min(r.bottom, img.height - 2)) {
             for (x in max(r.left, 1)..min(r.right, img.width - 2)) {
-                if (mask != null && !mask.isBody(x, y)) continue
+                if (mask != null && !isInterior(mask, x, y)) continue
                 val l = img[x - 1, y] + img[x + 1, y] + img[x, y - 1] + img[x, y + 1] - 4 * img[x, y]
                 sum += l
                 sumSq += l.toDouble() * l
@@ -69,4 +72,7 @@ object LumaStats {
         val mean = sum / n
         return max(0.0, sumSq / n - mean * mean).toFloat()
     }
+
+    private fun isInterior(mask: BodyMask, x: Int, y: Int): Boolean =
+        mask.isBody(x, y) && mask.isBody(x - 1, y) && mask.isBody(x + 1, y) && mask.isBody(x, y - 1) && mask.isBody(x, y + 1)
 }

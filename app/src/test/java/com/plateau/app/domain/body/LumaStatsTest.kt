@@ -42,6 +42,14 @@ class LumaStatsTest {
         assertTrue(LumaStats.laplacianVariance(i, full(8, 8)) > 0f)
     }
 
+    @Test fun laplacianoConMascheraIgnoraIlBordoDelCorpo() {
+        // corpo 0.5 su sfondo 0.1: il gradino al bordo non deve contare
+        val body = { x: Int, y: Int -> x in 3..8 && y in 3..8 }
+        val i = img(12, 12) { x, y -> if (body(x, y)) 0.5f else 0.1f }
+        val m = BodyMask(12, 12, FloatArray(144) { if (body(it % 12, it / 12)) 1f else 0f })
+        assertEquals(0f, LumaStats.laplacianVariance(i, full(12, 12), m), 0f)
+    }
+
     @Test fun rettangoloFuoriImmagineELimitato() {
         val i = img(4, 4) { _, _ -> 0.25f }
         assertEquals(0.25f, LumaStats.mean(i, PixelRect(-5, -5, 50, 50)), 1e-6f)

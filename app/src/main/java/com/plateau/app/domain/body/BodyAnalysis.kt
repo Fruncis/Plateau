@@ -96,7 +96,7 @@ object BodyAnalysis {
             )
         }
         val rects = mapOf(
-            BodyRegion.SHOULDERS to boxes(shoulders, C.SHOULDER_BOX),
+            BodyRegion.SHOULDERS to boxes(shoulders.map { shoulderBoxCenter(it, f) }, C.SHOULDER_BOX),
             BodyRegion.CHEST to listOf(chest),
             BodyRegion.ARMS to boxes(BodyMeasurer.armPoints(pose), C.ARM_BOX),
             BodyRegion.ABS to listOfNotNull(absRect),
@@ -105,6 +105,12 @@ object BodyAnalysis {
         return BodyRegion.entries.associateWith { r ->
             rects.getValue(r).map { definition(luma, mask, it) }.averageOrNull() ?: 0.0
         }
+    }
+
+    /** Il landmark della spalla sta sul bordo: il riquadro va verso il centro e un po' più in basso. */
+    private fun shoulderBoxCenter(p: Point, f: BodyMeasurer.Frame): Point {
+        val inward = Math.signum(f.centerX - p.x.toDouble()) * C.SHOULDER_BOX_INWARD * f.t
+        return Point((p.x + inward).toFloat(), (p.y + C.SHOULDER_BOX_DOWN * f.t).toFloat())
     }
 
     private fun definition(luma: LumaImage, mask: BodyMask, rect: PixelRect): Double {

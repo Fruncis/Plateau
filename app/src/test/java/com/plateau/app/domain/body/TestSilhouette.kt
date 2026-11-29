@@ -13,9 +13,11 @@ object TestSilhouette {
     /**
      * [leftArmExtra]: pixel in più a destra del braccio sinistro (lato destro dell'immagine).
      * [leftShoulderDy]: abbassa il landmark della spalla sinistra. [dy]: sposta tutto in verticale.
-     * [darkLeftHalf]: luma 0.1 per x < 100.
+     * [darkLeftHalf]: luma 0.1 per x < 100. [background]: luma dello sfondo (default uguale al corpo, 0.5).
      */
-    fun build(leftArmExtra: Int = 0, leftShoulderDy: Int = 0, dy: Int = 0, darkLeftHalf: Boolean = false): Scene {
+    fun build(
+        leftArmExtra: Int = 0, leftShoulderDy: Int = 0, dy: Int = 0, darkLeftHalf: Boolean = false, background: Float = 0.5f,
+    ): Scene {
         val v = FloatArray(W * H)
         fun fill(x0: Int, x1: Int, y0: Int, y1: Int) {
             for (y in (y0 + dy).coerceAtLeast(0)..(y1 + dy).coerceAtMost(H - 1)) for (x in x0..x1) v[y * W + x] = 1f
@@ -40,7 +42,13 @@ object TestSilhouette {
             Landmark.RIGHT_ANKLE to p(84, 350), Landmark.LEFT_ANKLE to p(116, 350),
             Landmark.RIGHT_HEEL to p(84, 358), Landmark.LEFT_HEEL to p(116, 358),
         )
-        val luma = FloatArray(W * H) { i -> if (darkLeftHalf && i % W < 100) 0.1f else 0.5f }
+        val luma = FloatArray(W * H) { i ->
+            when {
+                v[i] < 0.5f -> background
+                darkLeftHalf && i % W < 100 -> 0.1f
+                else -> 0.5f
+            }
+        }
         return Scene(
             PoseLandmarks(points, Landmark.entries.associateWith { 1f }),
             BodyMask(W, H, v),

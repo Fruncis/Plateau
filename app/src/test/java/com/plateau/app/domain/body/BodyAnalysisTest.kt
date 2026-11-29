@@ -46,6 +46,13 @@ class BodyAnalysisTest {
         assertEquals("Molto alta", r.separationGrade)
     }
 
+    @Test fun nessunaDefinizioneDalBordoDelCorpo() {
+        val s = TestSilhouette.build(background = 0.1f)
+        val r = BodyAnalysis.analyze(CapturePose.FRONT, s.pose, s.mask, s.luma, 9, null)!!
+        r.regions.forEach { assertEquals(it.region.name, 0.0, it.definition.value, 0.0) }
+        assertEquals(0.0, r.separation.value, 0.0)
+    }
+
     @Test fun diLatoSenzaProporzioniESimmetria() {
         val r = TestSilhouette.result(CapturePose.SIDE)
         assertNull(r.proportions)

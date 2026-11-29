@@ -29,6 +29,8 @@ object BodyConstants {
 
     // Rettangoli delle regioni, in frazioni del torso
     const val SHOULDER_BOX = 0.25 // TARABILE
+    const val SHOULDER_BOX_INWARD = 0.10 // TARABILE (spostamento verso il centro del corpo)
+    const val SHOULDER_BOX_DOWN = 0.08 // TARABILE (spostamento sotto il landmark)
     const val CHEST_BOX_TOP = 0.10 // TARABILE
     const val CHEST_BOX_BOTTOM = 0.35 // TARABILE
     const val ABS_BOX_WIDTH = 0.60 // TARABILE (frazione centrale del run della vita)

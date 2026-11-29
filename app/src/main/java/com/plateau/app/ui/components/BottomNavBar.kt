@@ -22,13 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -51,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.PillShape
@@ -64,9 +58,10 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
 
+/** Voci della tab bar. La Sessione non c'è: si apre a tutto schermo da "Inizia allenamento". */
 val TabDestinations = listOf(
-    Destination.Home, Destination.Session, Destination.Plans,
-    Destination.Discover, Destination.Progress, Destination.Photo,
+    Destination.Home, Destination.Plans, Destination.Discover,
+    Destination.Progress, Destination.Photo,
 )
 
 /**
@@ -89,18 +84,18 @@ fun BottomNavBar(
 
     BoxWithConstraints(
         modifier = modifier
-            .padding(horizontal = Spacing.xl, vertical = Spacing.md)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md)
             .fillMaxWidth()
             .height(Size.tabBarPill)
             .shadow(
-                elevation = 18.dp,
+                elevation = Size.glowLarge,
                 shape = PillShape,
                 ambientColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
             )
             .clip(PillShape)
             .background(extras.glass)
-            .border(1.dp, extras.glassBorder, PillShape)
+            .border(Size.hairline, extras.glassBorder, PillShape)
             .padding(horizontal = Spacing.sm),
     ) {
         // Centri delle voci con Arrangement.SpaceEvenly
@@ -205,8 +200,8 @@ private fun NavItem(destination: Destination, selected: Boolean, reduced: Boolea
             contentDescription = destination.label,
             tint = fg,
             modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { tabIconMotion(destination, t.value, with(density) { 1.dp.toPx() }) },
+                .size(Size.icon)
+                .graphicsLayer { tabIconMotion(destination, t.value, with(density) { Size.hairline.toPx() }) },
         )
     }
 }
@@ -232,18 +227,18 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.tabIconMotion(d: Des
         Destination.Discover -> { rotationZ = -40f * (1f - t); val s = 1f + 0.18f * sin(PI.toFloat() * t); scaleX = s; scaleY = s }
         Destination.Progress -> { translationX = 4f * dp * wave(t, 1.5f); translationY = -4f * dp * wave(t, 1.5f) }
         Destination.Photo -> { val s = 1f - 0.28f * wave(t, 1f); scaleX = s; scaleY = s }
-        is Destination.ImportReview -> Unit
+        else -> Unit
     }
 }
 
 private fun Destination.icon(): ImageVector = when (this) {
-    Destination.Home -> Icons.Rounded.Home
-    Destination.Session -> Icons.Rounded.FitnessCenter
-    Destination.Plans -> Icons.Rounded.Description
-    Destination.Discover -> Icons.Rounded.Search
-    Destination.Progress -> Icons.Rounded.TrendingUp
-    Destination.Photo -> Icons.Rounded.CameraAlt
-    is Destination.ImportReview -> Icons.Rounded.Description
+    Destination.Home -> PlateauIcons.Home
+    Destination.Session -> PlateauIcons.Lift
+    Destination.Plans -> PlateauIcons.Plan
+    Destination.Discover -> PlateauIcons.Search
+    Destination.Progress -> PlateauIcons.Trend
+    Destination.Photo -> PlateauIcons.Camera
+    else -> PlateauIcons.Plan
 }
 
 @Composable

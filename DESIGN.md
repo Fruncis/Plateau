@@ -32,17 +32,18 @@ Il tema segue il sistema (`isSystemInDarkTheme()`).
 
 ## Materiali
 - **Aloni:** solo tramite `GlowBackdrop` (gradienti radiali già sfumati, niente `Modifier.blur`). Mai sopra il testo, mai sotto i numeri delle serie.
-- **Vetro:** `extras.glass` + bordo 1 dp `extras.glassBorder` + `PillShape` o `shapes.extraLarge`. Niente sfocatura reale dello sfondo per ora.
+- **Vetro:** `Modifier.glass(shape)` (= `extras.glass` + bordo `Size.hairline` `extras.glassBorder`). Card: `GlassCard` (`shapes.medium`, 22 dp). Niente sfocatura reale dello sfondo per ora. Mai `Surface` opache `surface`/`surfaceVariant` nelle schermate.
 - **Ombre:** morbide e colorate, `Modifier.shadow(elevation, shape, ambientColor = onBackground 8%, spotColor = primary 25%)`. Solo su elementi flottanti (tab bar, azione primaria).
 
 ## Tipografia
-Space Grotesk (titoli, numeri, bottoni) e Inter (testo). Usa solo `MaterialTheme.typography.*`, più `NumberLarge` e `NumberDisplay` per carichi e ripetizioni.
-Titolo schermata: `headlineLarge`. Nome esercizio: `titleMedium`. Dati secondari: `bodySmall` in `onSurfaceVariant`.
+Fraunces (serif, `res/font/fraunces_medium*.ttf`) solo per titoli di schermata e frasi del brand: `headlineLarge/Medium/Small`, `displayLarge`. Space Grotesk per bottoni, valori e numeri; Inter per il testo. Usa solo `MaterialTheme.typography.*`, più `NumberLarge`, `NumberMedium` e `NumberDisplay` per carichi e ripetizioni.
+Titolo schermata: `ScreenHeader` (etichetta `labelSmall` maiuscola + titolo `headlineMedium` con l'ultima parola in corsivo `accentText`). Nome esercizio in Sessione: `headlineLarge`. Nome in card: `titleMedium`. Dati secondari: `bodySmall` in `onSurfaceVariant`.
+Testo d'accento su fondo chiaro: sempre `extras.accentText`, mai `colorScheme.primary` (Ember sul chiaro è 2,9:1).
 
 ## Forme e spaziatura
-Card principali `shapes.large` (24), bottoni `shapes.medium` (18), campi e righe serie `shapes.small` (14), chip `PillShape`.
-Spaziatura da `Spacing.*` (4/8 dp), margine laterale `Spacing.xl` (20). Bottone alto `Size.buttonHeight` (56). Le schermate riservano `Size.tabBarHeight` (84) in fondo; la pillola della tab bar è alta `Size.tabBarPill` (64) con voci da `Size.tabBarItem` (48).
-Icone a tratto da 2 dp con estremi arrotondati (Material Symbols "rounded", peso 400 o il più vicino).
+Card di vetro `shapes.medium` (22), card principali `shapes.large` (24), righe serie e cornici `shapes.small` (16), bottom sheet `shapes.extraLarge` (32); bottoni, chip, ricerca e tab bar `PillShape`.
+Spaziatura da `Spacing.*` (4/8 dp), margine laterale `Spacing.lg` (16). Misure solo da `Size.*` (bottone `buttonHeight` 52, bottone tondo `iconButton` 44, orb `orb`/`orbSmall`/`orbLarge`, grafici `chartHeight`, ecc.). Le schermate con tab bar riservano `Size.tabBarHeight` (96) in fondo come `contentPadding` di una `LazyColumn`: ogni schermata scorre.
+Icone: solo `PlateauIcons` (`ui/icons/PlateauIcons.kt`), al tratto da 2 dp con estremi arrotondati come nel brand. Niente icone Material piene e niente emoji.
 
 ## Movimento
 Codice: `ui/theme/Motion.kt`. Usa solo `Motion.Duration.*`, `Motion.Easing.*` e le molle `Motion.press()`, `Motion.pop()`, `Motion.settle()`: mai durate o curve scritte a mano.
@@ -99,20 +100,32 @@ Se `rememberReducedMotion()` è vero (animazioni di sistema disattivate): niente
 - `GlowBackdrop`: sfondo di ogni schermata principale, con i tre aloni.
 - `BottomNavBar`: pillola di vetro flottante, una voce per cerchio senza etichetta; inattive = cerchio `glassChip`, attiva = l'orb che rotola sotto l'icona `onPrimary`. È una sola, dentro `AppNavHost` sopra il `NavHost` (non nelle schermate), così l'orb sa da dove parte; si nasconde sulle schermate figlie.
 - `PlateauProgressBar`: avanzamento con il masso che rotola in punta. Usala per ogni progresso lineare (serie della sessione, settimane del programma, obiettivi).
-- `PlateauButton`: azione principale.
-- `MuscleChip`: gruppo muscolare (`emphasized` per il primario).
+- `PlateauButton`: azione principale, pillola piena con bagliore; al massimo una per schermata. `PlateauSecondaryButton`: pillola di vetro con bordo Ember per azioni secondarie.
+- `MuscleChip`: gruppo muscolare, filtro o stato. `emphasized` = accento al 20% + `accentText` (mai Ember pieno); con `onClick` diventa un filtro con area di tocco da 48 dp.
+- `GlassCard`, `CircleIconButton`, `ScreenHeader`, `SectionLabel`, `SearchPill`, `SegmentedPill` (`Glass.kt`): superfici e controlli di vetro.
+- `OrbIcon`, `ProfileAvatar`, `muscleIcon()`/`muscleName()` (`Orb.kt`): icona bianca dentro l'orb, tre toni (`Ember`, `Dusk`, `Fresh`).
+- `MetricCard`, `StatPill`, `RollingNumber`, `MuscleCarousel`, `MiniBar`, `EmptyState` (`Metrics.kt`). `EmptyState` sostituisce ogni emoji negli stati vuoti.
+- `Sparkline`, `VolumeBars`, `WeekRings`, `RestTimerRing` (`Charts.kt`): grafici su Canvas con le animazioni di "Movimento".
+- `SetRow`, `ValueStepper`, `FilterSheet` (`SetRow.kt`): righe serie con check a pop, correzione kg/reps, pannello dal basso.
 Prima di creare un componente nuovo, controlla se uno esistente basta. I nuovi componenti vanno in `ui/components/` con un `@Preview` scuro e uno chiaro.
 
 ## Schermate di riferimento
-- **Home (Oggi):** intestazione con data e titolo del giorno, striscia della settimana, card dell'allenamento (righe con nome, serie×reps e `MuscleChip`), `PlateauButton` "Inizia allenamento", card dell'ultimo record, tab bar a 6 voci (Oggi, Sessione, Schede, Scopri, Progressi, Foto).
-- **Sessione:** titolo esercizio con chip dei gruppi, riga "Ultima volta", righe serie (#, kg, reps, stato), timer di recupero, e1RM stimato, bottone fisso in basso "Completa serie N". La serie in corso ha bordo `primary` e numeri in `NumberLarge`.
+Riferimento visivo: [design/design-review.html](design/design-review.html) (prima/dopo di ogni schermata).
+- **Tab bar a 5 voci:** Oggi, Schede, Scopri, Progressi, Foto. La Sessione non è una tab: si apre a tutto schermo (transizione push, tab bar nascosta).
+- **Oggi:** avatar, data, "+" · `WeekRings` · frase serif · `MuscleCarousel` · riepilogo in `accentText` · `PlateauButton` "Inizia allenamento" · `MetricCard` dell'ultimo record. Riposo e nessuna scheda: `EmptyState`.
+- **Sessione:** indietro · "Esercizio N di M" · altro; titolo `headlineLarge`; `MuscleChip`; `PlateauProgressBar` della sessione; "Ultima volta" in una riga; `SetRow` (completate, corrente, prossime); `ValueStepper` kg e reps; card con `RestTimerRing` ed e1RM; `PlateauButton` "Completa serie N" in fondo.
+- **Schede:** `ScreenHeader` con "+" (pannello per incollare e importare una scheda), chip di stato, giorni in una `GlassCard` (orb sul giorno di oggi), archivio in `MetricCard`.
+- **Scopri:** `SearchPill` con filtri (`FilterSheet`), riga di `MuscleChip`, consigliati e catalogo in `MetricCard`.
+- **Progressi:** filtro esercizio in `FilterSheet`, card volume con `StatPill` e `VolumeBars`, e1RM con `Sparkline`, record recenti, consiglio con `PlateauSecondaryButton`.
+- **Foto:** `SegmentedPill` dell'obiettivo, cornici al tratto, regioni con `MiniBar`, card kcal che si espande sulle macro, `PlateauButton` "Scatta foto guidata" fisso sopra la tab bar.
 
 ## Da non fare
 - Colori, dimensioni di testo o raggi scritti a mano nelle schermate.
 - Più di un bottone Ember per schermata.
 - Rosso/verde come unica differenza tra due stati: aggiungi sempre icona o testo.
 - Animazioni oltre 500 ms (salvo `Duration.count`), rimbalzi fuori dalle conferme, transizioni che bloccano l'inserimento di una serie.
-- Gradienti fuori da `GlowBackdrop` e dall'orb, ombre grigie pesanti, emoji nell'interfaccia.
+- Gradienti fuori da `GlowBackdrop`, dall'orb e dai grafici del brand; ombre grigie pesanti; emoji nell'interfaccia.
+- Bottoni o card Ember pieni dentro altre card Ember; Ember come colore del testo sul chiaro.
 - Fotografie come sfondo o decorazione: solo grafiche.
 
 ## Icona dell'app

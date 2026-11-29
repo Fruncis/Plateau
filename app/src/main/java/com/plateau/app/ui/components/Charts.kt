@@ -1,0 +1,197 @@
+package com.plateau.app.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import com.plateau.app.ui.theme.PillShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size as GeoSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.PlateauTheme
+import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.max
+
+private val DayLabels = listOf("L", "M", "M", "G", "V", "S", "D")
+
+/** Linea di tendenza piccola con il punto finale evidenziato. */
+@Composable
+fun Sparkline(values: List<Float>, modifier: Modifier = Modifier, contentDescription: String? = null) {
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(
+        modifier
+            .size(Size.sparkWidth, Size.sparkHeight)
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
+    ) {
+        if (values.size < 2) return@Canvas
+        val pad = Size.dot.toPx() / 2.5f
+        val mn = values.min(); val mx = values.max(); val span = (mx - mn).takeIf { it > 0f } ?: 1f
+        val pts = values.mapIndexed { i, v ->
+            Offset(pad + i * (size.width - 2 * pad) / (values.size - 1), size.height - pad - (v - mn) / span * (size.height - 2 * pad))
+        }
+        val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
+        val w = Size.hairline.toPx() * 2
+        drawPath(path, color, style = Stroke(width = w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color, radius = w * 1.5f, center = pts.last())
+    }
+}
+
+/**
+ * Barre a pillola del volume, una per giorno. Il giorno [highlight] ha la sfumatura del brand.
+ * Crescono dal basso alla prima apparizione (500 ms, decelerate).
+ */
+@Composable
+fun VolumeBars(values: List<Float>, highlight: Int, modifier: Modifier = Modifier, labels: List<String> = DayLabels) {
+    val primary = MaterialTheme.colorScheme.primary
+    val glow1 = PlateauTheme.extras.glow1
+    val reduced = rememberReducedMotion()
+    val grow = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) grow.animateTo(1f, tween(Motion.Duration.extraLong, easing = Motion.Easing.decelerate)) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Canvas(Modifier.fillMaxWidth().height(Size.chartHeight)) {
+            val gap = Spacing.sm.toPx()
+            val bw = (size.width - gap * (values.size - 1)) / values.size
+            values.forEachIndexed { i, raw ->
+                val v = raw.coerceIn(0f, 1f)
+                val h = max(v, 0.08f) * size.height * grow.value
+                val left = i * (bw + gap)
+                val top = size.height - h
+                val brush = if (i == highlight) Brush.verticalGradient(listOf(glow1, primary), startY = top, endY = size.height)
+                else Brush.verticalGradient(listOf(primary.copy(alpha = if (v == 0f) 0.1f else 0.22f), primary.copy(alpha = if (v == 0f) 0.1f else 0.22f)))
+                drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(bw / 2))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            labels.forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+/**
+ * Anelli della settimana: uno per giorno, pieno quanto il volume fatto (0..1).
+ * Si disegnano da zero uno dopo l'altro (500 ms, +40 ms) solo la prima volta che la schermata appare.
+ */
+@Composable
+fun WeekRings(
+    values: List<Float>,
+    todayIndex: Int,
+    modifier: Modifier = Modifier,
+    selectedIndex: Int = todayIndex,
+    onSelect: ((Int) -> Unit)? = null,
+) {
+    val extras = PlateauTheme.extras
+    val primary = MaterialTheme.colorScheme.primary
+    val primaryText = extras.accentText
+    val reduced = rememberReducedMotion()
+    var played by rememberSaveable { mutableStateOf(false) }
+    val anims = remember { values.map { Animatable(if (reduced || played) 1f else 0f) } }
+    LaunchedEffect(Unit) {
+        if (reduced || played) return@LaunchedEffect
+        anims.forEachIndexed { i, a -> launch { delay(i * 40L); a.animateTo(1f, tween(Motion.Duration.extraLong, easing = Motion.Easing.decelerate)) } }
+        played = true
+    }
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        values.forEachIndexed { i, v ->
+            val label = DayLabels.getOrElse(i) { "" }
+            val selected = i == selectedIndex
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                modifier = Modifier
+                    .then(if (onSelect != null) Modifier.clip(PillShape).clickable(role = Role.Tab) { onSelect(i) } else Modifier)
+                    .padding(Spacing.xxs)
+                    .semantics {
+                        contentDescription = "$label: ${(v * 100).toInt()}% del volume"
+                        this.selected = selected
+                    },
+            ) {
+                Canvas(Modifier.size(Size.weekRing)) {
+                    val sw = Size.weekRingStroke.toPx()
+                    val inset = sw / 2
+                    val arcSize = GeoSize(size.width - sw, size.height - sw)
+                    drawArc(extras.glassChip, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
+                    val sweep = 360f * v.coerceIn(0f, 1f) * anims[i].value
+                    if (sweep > 0f) drawArc(
+                        Brush.linearGradient(listOf(extras.glow1, primary, extras.glow2)),
+                        -90f, sweep, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round),
+                    )
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (i == todayIndex || selected) FontWeight.Bold else FontWeight.Normal),
+                    color = if (selected) primaryText else if (i == todayIndex) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // pallino sotto il giorno selezionato
+                Canvas(Modifier.size(Spacing.xs)) { if (selected) drawCircle(primary) }
+            }
+        }
+    }
+}
+
+/**
+ * Anello del timer di recupero: si svuota a velocità costante, negli ultimi 3 secondi pulsa una volta al secondo
+ * (scala 1.06), a zero diventa verde.
+ */
+@Composable
+fun RestTimerRing(remainingSec: Int, totalSec: Int, modifier: Modifier = Modifier) {
+    val extras = PlateauTheme.extras
+    val primary = MaterialTheme.colorScheme.primary
+    val reduced = rememberReducedMotion()
+    val fraction by animateFloatAsState(
+        if (totalSec <= 0) 0f else remainingSec / totalSec.toFloat(),
+        tween(if (reduced) 0 else 1000, easing = LinearEasing), label = "timer",
+    )
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(remainingSec) {
+        if (!reduced && remainingSec in 1..3) { pulse.animateTo(1.06f, tween(Motion.Duration.short)); pulse.animateTo(1f, Motion.settle()) }
+    }
+    val finished = totalSec > 0 && remainingSec <= 0
+    Canvas(modifier.size(Size.timerRing).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }) {
+        val sw = Size.timerRingStroke.toPx()
+        val inset = sw / 2
+        val arcSize = GeoSize(size.width - sw, size.height - sw)
+        drawArc(if (finished) extras.progress else extras.glassChip, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
+        if (!finished && totalSec > 0) drawArc(
+            Brush.linearGradient(listOf(extras.glow1, primary, extras.glow2)),
+            -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round),
+        )
+    }
+}

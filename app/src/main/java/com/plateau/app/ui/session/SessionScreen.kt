@@ -1,212 +1,236 @@
 package com.plateau.app.ui.session
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
-import com.plateau.app.ui.components.PlateauProgressBar
-import com.plateau.app.ui.theme.PlateauTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.navigation.Destination
-import com.plateau.app.ui.theme.NumberLarge
+import com.plateau.app.ui.components.PlateauProgressBar
+import com.plateau.app.ui.components.RestTimerRing
+import com.plateau.app.ui.components.RollingNumber
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SetRow
+import com.plateau.app.ui.components.SetState
+import com.plateau.app.ui.components.ValueStepper
+import com.plateau.app.ui.components.it
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.NumberDisplay
+import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Spacing
-import com.plateau.app.ui.theme.Size
+import kotlinx.coroutines.delay
+
+/** Esercizio della sessione come lo mostra la UI. */
+data class SessionExercise(
+    val name: String,
+    val muscles: List<String>, // il primo è il primario
+    val lastTime: String,
+    val sets: List<Pair<Double, Int>>, // kg, reps
+    val restSec: Int,
+)
+
+// TODO: sostituire con lo stato del SessionViewModel (scheda del giorno + SetLog)
+private val SampleSession = listOf(
+    SessionExercise("Panca piana", listOf("Petto", "Tricipiti", "Spalle"), "80 kg × 10, 9, 8", listOf(80.0 to 10, 80.0 to 9, 82.5 to 8, 82.5 to 8), 120),
+    SessionExercise("Military press", listOf("Spalle", "Tricipiti"), "50 kg × 9, 8, 8", listOf(50.0 to 9, 50.0 to 8, 50.0 to 8, 50.0 to 8), 90),
+    SessionExercise("Croci ai cavi", listOf("Petto"), "15 kg × 15, 14, 12", listOf(15.0 to 15, 15.0 to 14, 15.0 to 12, 15.0 to 12), 60),
+)
 
 @Composable
-fun SessionScreen(
-    viewModel: SessionViewModel,
-    currentDestination: Destination = Destination.Session,
-    onNavigate: (Destination) -> Unit
-) {
-    // Serie completate nella sessione (dimostrativo finché il ViewModel non espone lo stato reale)
-    var completedSets by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(3) }
-    val totalSets = 12
+fun SessionScreen(viewModel: SessionViewModel, onBack: () -> Unit) {
+    SessionContent(exercises = SampleSession, onBack = onBack)
+}
+
+@Composable
+private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit, initialDone: Int = 2) {
+    val view = LocalView.current
+    val total = exercises.sumOf { it.sets.size }
+    var done by rememberSaveable { mutableIntStateOf(initialDone) }
+    var weightDelta by rememberSaveable { mutableDoubleStateOf(0.0) }
+    var repsDelta by rememberSaveable { mutableIntStateOf(0) }
+    var remaining by rememberSaveable { mutableIntStateOf(0) }
+    var restTotal by rememberSaveable { mutableIntStateOf(0) }
+    var timerRun by rememberSaveable { mutableIntStateOf(0) }
+
+    // Esercizio corrente e indice della serie al suo interno
+    val (exIndex, setIndex) = run {
+        var left = done.coerceAtMost(total - 1)
+        var i = 0
+        while (i < exercises.lastIndex && left >= exercises[i].sets.size) { left -= exercises[i].sets.size; i++ }
+        i to left
+    }
+    val finished = done >= total
+    val exercise = exercises[exIndex]
+    val planned = exercise.sets[setIndex.coerceAtMost(exercise.sets.lastIndex)]
+    val currentWeight = (planned.first + weightDelta).coerceAtLeast(0.0)
+    val currentReps = (planned.second + repsDelta).coerceAtLeast(1)
+
+    // Timer di recupero: parte dopo ogni serie, a zero vibra
+    LaunchedEffect(timerRun) {
+        if (timerRun == 0) return@LaunchedEffect
+        while (remaining > 0) { delay(1000); remaining-- }
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     GlowBackdrop {
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
-            // Main content
-            androidx.compose.foundation.layout.Box(modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = Size.tabBarHeight + Spacing.xl)
+        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(Spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    // Exercise header with muscle chips
-                    ExerciseHeader()
-
-                    // Avanzamento della sessione: la barra cresce e il masso rotola
-                    WorkoutProgress(completedSets, totalSets)
-
-                    // Last time info
-                    LastTimeInfo()
-
-                    // Sets list
-                    SetsList()
-
-                    // e1RM estimate
-                    E1RMEstimate()
+                CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)
+                SectionLabel("Esercizio ${exIndex + 1} di ${exercises.size}")
+                CircleIconButton(PlateauIcons.More, contentDescription = "Altre azioni", onClick = { /* TODO: salta, sostituisci, note */ })
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                item {
+                    AnimatedContent(exercise.name, transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) }, label = "exercise") { name ->
+                        Text(name, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        exercise.muscles.forEachIndexed { i, m -> MuscleChip(m, emphasized = i == 0) }
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Serie $done di $total della sessione", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${done * 100 / total}%", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
+                        }
+                        PlateauProgressBar(progress = done / total.toFloat())
+                    }
+                }
+                item {
+                    Text(
+                        buildAnnotatedString {
+                            append("Ultima volta: ")
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append(exercise.lastTime) }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val firstOfExercise = exercises.take(exIndex).sumOf { it.sets.size }
+                item(key = "sets-${exercise.name}") {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xxs)) {
+                        exercise.sets.forEachIndexed { i, (kg, reps) ->
+                            val globalIndex = firstOfExercise + i
+                            val state = when {
+                                globalIndex < done -> SetState.Done
+                                globalIndex == done && !finished -> SetState.Current
+                                else -> SetState.Upcoming
+                            }
+                            if (state == SetState.Current) SetRow(i + 1, currentWeight, currentReps, state)
+                            else SetRow(i + 1, kg, reps, state)
+                        }
+                    }
+                }
+                if (!finished) item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        ValueStepper(
+                            value = currentWeight, text = currentWeight.it(), unit = "kg",
+                            onMinus = { weightDelta -= 2.5 }, onPlus = { weightDelta += 2.5 },
+                            minusLabel = "Togli 2,5 kg", plusLabel = "Aggiungi 2,5 kg",
+                            modifier = Modifier.weight(1f),
+                        )
+                        ValueStepper(
+                            value = currentReps.toDouble(), text = "$currentReps", unit = "reps",
+                            onMinus = { if (currentReps > 1) repsDelta-- }, onPlus = { repsDelta++ },
+                            minusLabel = "Una ripetizione in meno", plusLabel = "Una ripetizione in più",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                item {
+                    GlassCard {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            RestTimerRing(remainingSec = remaining, totalSec = restTotal)
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                                RollingNumber(
+                                    value = -remaining.toDouble(),
+                                    text = if (restTotal == 0) "Pronto" else "%d:%02d".format(remaining / 60, remaining % 60),
+                                    style = NumberDisplay,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                val e1rm = currentWeight * (1 + currentReps / 30.0) // formula di Epley
+                                Text(
+                                    buildAnnotatedString {
+                                        append(if (restTotal > 0 && remaining == 0) "Recupero finito · e1RM stimato " else "Recupero · e1RM stimato ")
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append("${Math.round(e1rm)} kg") }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
-
-            // Fixed bottom button
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = Spacing.xl, end = Spacing.xl, bottom = Size.tabBarHeight + Spacing.sm)
-                    .height(Size.buttonHeight)
-                    .align(androidx.compose.ui.Alignment.BottomCenter)
-            ) {
-                PlateauButton(
-                    text = if (completedSets < totalSets) "Completa serie ${completedSets + 1}" else "Allenamento completato",
-                    onClick = { if (completedSets < totalSets) completedSets++ },
-                    enabled = completedSets < totalSets,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            PlateauButton(
+                text = if (finished) "Allenamento completato" else "Completa serie ${setIndex + 1}",
+                onClick = {
+                    if (!finished) {
+                        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+                        done++
+                        weightDelta = 0.0; repsDelta = 0
+                        restTotal = exercise.restSec; remaining = exercise.restSec; timerRun++
+                    }
+                },
+                enabled = !finished,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+            )
         }
     }
 }
 
+@Preview(name = "Sessione · scuro", widthDp = 380, heightDp = 820)
 @Composable
-private fun WorkoutProgress(done: Int, total: Int) {
-    Column(modifier = Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Serie $done di $total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${done * 100 / total}%", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
-        }
-        PlateauProgressBar(progress = done / total.toFloat())
-    }
-}
+private fun SessionDarkPreview() = PlateauTheme(darkTheme = true) { SessionContent(SampleSession, onBack = {}) }
 
+@Preview(name = "Sessione · chiaro", widthDp = 380, heightDp = 820)
 @Composable
-private fun ExerciseHeader() {
-    Column(modifier = Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text("Panca piana", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            MuscleChip("Petto", emphasized = true)
-            MuscleChip("Spalle")
-            MuscleChip("Tricipiti")
-        }
-    }
-}
-
-@Composable
-private fun LastTimeInfo() {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.xl),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.lg).height(56.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Ultima volta", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("3 giorni fa — 80 kg × 10, 80 kg × 9, 80 kg × 8", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SetsList() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        // Current set - highlighted
-        SetRow(setNumber = 1, weight = "80", reps = "10", isCurrent = true, isCompleted = false)
-
-        // Completed sets
-        SetRow(setNumber = 2, weight = "80", reps = "9", isCurrent = false, isCompleted = true)
-        SetRow(setNumber = 3, weight = "80", reps = "8", isCurrent = false, isCompleted = true)
-        SetRow(setNumber = 4, weight = "80", reps = "8", isCurrent = false, isCompleted = true)
-    }
-}
-
-@Composable
-private fun SetRow(setNumber: Int, weight: String, reps: String, isCurrent: Boolean, isCompleted: Boolean) {
-    val borderColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val weightColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    val repsColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .padding(vertical = 4.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.small,
-        border = androidx.compose.ui.graphics.BorderStroke(2.dp, borderColor)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("#$setNumber", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("$weight kg", style = NumberLarge.copy(color = weightColor))
-            Text("×$reps", style = NumberLarge.copy(color = repsColor))
-            if (isCompleted) {
-                androidx.compose.material.icons.filled.Check(
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.progress
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun E1RMEstimate() {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.xl),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("e1RM stimato", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("80 kg × 10", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("107 kg", style = NumberLarge, color = MaterialTheme.colorScheme.progressText)
-            }
-        }
-    }
-}
-
-// Rest timer component
-@Composable
-fun RestTimer(durationSec: Int, onFinish: () -> Unit) {
-    // TODO: Implement rest timer with foreground service
-}
+private fun SessionLightPreview() = PlateauTheme(darkTheme = false) { SessionContent(SampleSession, onBack = {}) }

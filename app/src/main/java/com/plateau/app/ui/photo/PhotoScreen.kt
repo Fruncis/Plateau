@@ -1,296 +1,237 @@
 package com.plateau.app.ui.photo
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import com.plateau.app.ui.components.Chevron
+import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
-import com.plateau.app.ui.components.MuscleChip
+import com.plateau.app.ui.components.MiniBar
+import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.navigation.Destination
-import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.components.ScreenHeader
+import com.plateau.app.ui.components.SegmentedPill
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.NumberLarge
+import com.plateau.app.ui.theme.NumberMedium
+import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
+
+data class RegionUi(val muscleId: String, val name: String, val change: Int, val confidence: String, val targetChange: Int)
+data class KcalUi(val bmr: Int, val tdee: Int, val target: Int, val protein: Int, val carbs: Int, val fat: Int)
+
+private val Goals = listOf("Bulk", "Cut", "Mantenimento")
+
+// TODO: sostituire con lo stato del PhotoViewModel (analisi foto + trend peso)
+private val SampleRegions = listOf(
+    RegionUi("shoulders", "Spalle", 5, "alta", 3),
+    RegionUi("chest", "Petto", 3, "media", 3),
+    RegionUi("quads", "Cosce", 4, "media", 3),
+    RegionUi("biceps", "Braccia", 1, "bassa", 4),
+    RegionUi("calves", "Polpacci", 0, "bassa", 3),
+)
+private val SampleKcal = listOf(
+    KcalUi(1750, 2625, 2900, 144, 280, 72),
+    KcalUi(1750, 2625, 2200, 160, 200, 60),
+    KcalUi(1750, 2625, 2625, 144, 260, 70),
+)
 
 @Composable
-fun PhotoScreen(
-    viewModel: PhotoViewModel,
-    currentDestination: Destination = Destination.Photo,
-    onNavigate: (Destination) -> Unit
-) {
+fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit) {
+    PhotoContent(SampleRegions, SampleKcal, onTakePhoto = { /* TODO: fotocamera con posa guidata */ }, onOpenDiscover = onOpenDiscover)
+}
+
+@Composable
+private fun PhotoContent(regions: List<RegionUi>, kcalByGoal: List<KcalUi>, onTakePhoto: () -> Unit, onOpenDiscover: () -> Unit) {
+    var goal by rememberSaveable { mutableIntStateOf(0) }
+    var showMacros by rememberSaveable { mutableStateOf(false) }
+    val kcal = kcalByGoal[goal]
+    val extras = PlateauTheme.extras
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     GlowBackdrop {
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
-            // Main content
-            androidx.compose.foundation.layout.Box(modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = Size.tabBarHeight + Spacing.xl)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(Spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Foto e report", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-                        PlateauButton("Scatta foto", onClick = {})
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm,
+                bottom = Size.tabBarHeight + Size.buttonHeight + Spacing.xxl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            item { ScreenHeader(eyebrow = "Foto e report", title = "Come stai", accent = "cambiando") }
+            item { SegmentedPill(Goals, goal, onSelect = { goal = it }) }
+            item {
+                GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PhotoFrame("14 nov", Modifier.weight(1f))
+                        PhotoFrame("Oggi", Modifier.weight(1f))
                     }
-
-                    // Current goal toggle
-                    GoalToggle()
-
-                    // Photo comparison
-                    PhotoComparisonCard()
-
-                    // Region metrics
-                    RegionMetricsCard()
-
-                    // Weak areas
-                    WeakAreasCard()
-
-                    // Kcal recommendation
-                    KcalRecommendationCard()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Crescita stimata · confidenza media", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("+2–4%", style = NumberMedium, color = extras.progressText)
+                    }
+                }
+            }
+            item {
+                GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                    regions.forEachIndexed { i, r ->
+                        if (i > 0) HorizontalDivider(thickness = Size.hairline, color = extras.glassChip)
+                        RegionRow(r, onOpenDiscover)
+                    }
+                }
+            }
+            item {
+                GlassCard(
+                    onClick = { showMacros = !showMacros },
+                    onClickLabel = if (showMacros) "Nascondi macro" else "Mostra macro",
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    Row(Modifier.fillMaxWidth()) {
+                        KcalValue("BMR", kcal.bmr, Modifier.weight(1f))
+                        KcalValue("TDEE", kcal.tdee, Modifier.weight(1f))
+                        KcalValue("Target", kcal.target, Modifier.weight(1f), highlight = true)
+                    }
+                    AnimatedVisibility(
+                        visible = showMacros,
+                        enter = expandVertically(Motion.enter()) + fadeIn(Motion.enter()),
+                        exit = shrinkVertically(Motion.exit()) + fadeOut(Motion.exit()),
+                    ) {
+                        Row(Modifier.fillMaxWidth()) {
+                            KcalValue("Proteine", kcal.protein, Modifier.weight(1f), unit = "g")
+                            KcalValue("Carboidrati", kcal.carbs, Modifier.weight(1f), unit = "g")
+                            KcalValue("Grassi", kcal.fat, Modifier.weight(1f), unit = "g")
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+                        Icon(PlateauIcons.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Size.iconSmall))
+                        Text(
+                            "Stima dal trend del peso a 7 giorni, non è un consiglio medico. Tocca per vedere le macro.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GoalToggle() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Obiettivo attuale", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                GoalOption("Bulk", "Surplus +200–300 kcal", true)
-                GoalOption("Cut", "Deficit −300–500 kcal", false)
-                GoalOption("Mantenimento", "TDEE", false)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GoalOption(label: String, detail: String, isSelected: Boolean) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(80.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(
+        PlateauButton(
+            text = "Scatta foto guidata",
+            icon = PlateauIcons.Camera,
+            onClick = onTakePhoto,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(Spacing.lg),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.lg, bottom = Size.tabBarHeight + Spacing.xs),
+        )
     }
 }
 
 @Composable
-private fun PhotoComparisonCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
+private fun PhotoFrame(label: String, modifier: Modifier = Modifier) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier
+            .height(Size.photoFrame)
+            .clip(shape)
+            .border(Size.hairline, MaterialTheme.colorScheme.outline, shape),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Confronto progressi", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-
-            // Photo placeholders
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                PhotoPlaceholder("Precedente", "2 settimane fa", true)
-                PhotoPlaceholder("Attuale", "Oggi", false)
-            }
-
-            // Overall progress
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Crescita stimata", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("+2–4% (confidenza media)", style = MaterialTheme.typography.numberLarge, color = MaterialTheme.colorScheme.progressText)
-            }
-        }
+        Icon(
+            PlateauIcons.BodyOutline,
+            contentDescription = "Foto del $label",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(Size.bodyOutlineWidth, Size.bodyOutlineHeight),
+        )
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
     }
 }
 
 @Composable
-private fun PhotoPlaceholder(label: String, date: String, isPrevious: Boolean) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(160.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("📷", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (isPrevious) {
-                Text("Pose guidata ✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.progressText)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RegionMetricsCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Metriche per regione", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-
-            RegionMetricRow("Spalle", "+5%", "Alta", true)
-            RegionMetricRow("Petto", "+3%", "Media", true)
-            RegionMetricRow("Braccia", "+1%", "Bassa", false)
-            RegionMetricRow("Vita", "−2%", "Media", true)
-            RegionMetricRow("Cosce", "+4%", "Media", true)
-            RegionMetricRow("Polpacci", "0%", "Bassa", false)
-        }
-    }
-}
-
-@Composable
-private fun RegionMetricRow(region: String, change: String, confidence: String, isPositive: Boolean) {
+private fun RegionRow(r: RegionUi, onOpenDiscover: () -> Unit) {
+    val (icon, tone) = muscleIcon(r.muscleId)
+    val weak = r.change < r.targetChange
+    val extras = PlateauTheme.extras
     Row(
-        modifier = Modifier
+        Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = Spacing.md),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = Size.setRowMin)
+            .then(if (weak) Modifier.clickable(role = Role.Button, onClickLabel = "Vedi esercizi per ${r.name}", onClick = onOpenDiscover) else Modifier)
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Text(region, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Text(change, style = MaterialTheme.typography.numberLarge, color = if (isPositive) MaterialTheme.colorScheme.progressText else MaterialTheme.colorScheme.onSurface)
-            Text(confidence, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OrbIcon(icon, tone = tone, size = Size.orbSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(r.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (weak) "Sotto il target di +${r.targetChange}% · vedi esercizi" else "Confidenza ${r.confidence}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (weak) extras.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("${if (r.change > 0) "+" else ""}${r.change}%", style = NumberMedium, color = if (weak) MaterialTheme.colorScheme.onSurface else extras.progressText)
+            MiniBar(fraction = r.change / r.targetChange.toFloat().coerceAtLeast(1f))
+        }
+        if (weak) Chevron()
     }
 }
 
 @Composable
-private fun WeakAreasCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Zone carenti", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Volume < target", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            WeakAreaRow("Braccia", "Crescita +1% vs +4% target", "Volume sett. 8 vs 12 target", "Aggiungi curl e pushdown")
-            WeakAreaRow("Polpacci", "Crescita 0% vs +3% target", "Volume sett. 4 vs 8 target", "Aggiungi calf raise")
-        }
+private fun KcalValue(label: String, value: Int, modifier: Modifier = Modifier, highlight: Boolean = false, unit: String = "kcal") {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "%,d".format(java.util.Locale.ITALY, value),
+            style = if (highlight) NumberLarge else NumberMedium,
+            color = if (highlight) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+@Preview(name = "Foto · scuro", widthDp = 380, heightDp = 900)
 @Composable
-private fun WeakAreaRow(region: String, growthIssue: String, volumeIssue: String, suggestion: String) {
-    Column(modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                MuscleChip(region, emphasized = true)
-                Column(crossAxisSize = androidx.compose.ui.layout.LayoutWeight(fill = true)) {
-                    Text(growthIssue, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(volumeIssue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("💡", style = MaterialTheme.typography.labelLarge)
-            Text(suggestion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            PlateauButton("Vai a Scopri", onClick = {})
-        }
-    }
-}
+private fun PhotoDarkPreview() = PlateauTheme(darkTheme = true) { PhotoContent(SampleRegions, SampleKcal, {}, {}) }
 
+@Preview(name = "Foto · chiaro", widthDp = 380, heightDp = 900)
 @Composable
-private fun KcalRecommendationCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primary,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Target kcal giornaliero", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("BMR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-                    Text("1.750 kcal", style = MaterialTheme.typography.numberLarge, color = MaterialTheme.colorScheme.onPrimary)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("TDEE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-                    Text("2.625 kcal", style = MaterialTheme.typography.numberLarge, color = MaterialTheme.colorScheme.onPrimary)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Target (Bulk)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-                    Text("2.900 kcal", style = MaterialTheme.typography.numberDisplay, color = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
-
-            Text("Proteine: 1,8 g/kg = 144 g  |  Carbo: 3,5 g/kg = 280 g  |  Grassi: 0,9 g/kg = 72 g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-
-            Text("⚠ Basato su trend peso (media 7gg). Non è consiglio medico. Inserisci peso per correzione adattiva.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f))
-        }
-    }
-}
+private fun PhotoLightPreview() = PlateauTheme(darkTheme = false) { PhotoContent(SampleRegions, SampleKcal, {}, {}) }

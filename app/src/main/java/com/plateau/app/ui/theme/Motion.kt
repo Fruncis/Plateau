@@ -21,12 +21,18 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavBackStackEntry
 
 /**
@@ -99,13 +105,22 @@ object Motion {
     fun numberShift(increasing: Boolean): (Int) -> Int = { h -> if (increasing) h / 2 else -h / 2 }
 }
 
-/** true se l'utente ha disattivato le animazioni di sistema: usa solo dissolvenze brevi e niente rimbalzi. */
+/**
+ * true se l'utente ha disattivato le animazioni di sistema: usa solo dissolvenze brevi e niente rimbalzi.
+ * L'impostazione viene riletta ogni volta che l'app torna in primo piano.
+ */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    fun read() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var reduced by remember { mutableStateOf(read()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) reduced = read() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
+    return reduced
 }
 
 /** Rimpicciolisce leggermente l'elemento mentre è premuto (bottoni 0.97, card e righe 0.985). */

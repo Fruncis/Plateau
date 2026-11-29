@@ -1,0 +1,811 @@
+<title>Plateau UI Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: report a colonna sul campo di luce del brand; ogni schermata è una tavola con due telefoni (prima / dopo) e l'elenco numerato delle modifiche. */
+:root{
+  --g1:#FFB36B; --g2:#FF5FA2; --g3:#A98BFF; --accent:#FF6A2B; --on-accent:#1A1210; --progress:#2DBE8C;
+  --bg:#FBF7F3; --surface:rgba(255,255,255,.72); --surface-solid:#FFFFFF; --line:rgba(40,24,16,.08);
+  --ink:#1B1613; --ink-2:#6E6460; --mix:#000; --glass-edge:rgba(255,255,255,.85); --glow-op:.62; --shadow-ink:rgba(40,20,10,.06);
+  --b-surface:#FFFFFF; --b-var:#EFE6DF; --err:#C2362B; --err-wash:rgba(194,54,43,.12);
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--mix));
+  --progress-ink:#17744D;
+  --wash:color-mix(in oklab,var(--g1) 10%,var(--bg));
+  --f-display:"Fraunces","Iowan Old Style",Georgia,serif;
+  --f-text:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"Space Grotesk","Inter",system-ui,sans-serif;
+  --r-pill:999px; --r-xl:32px; --r-lg:24px; --r-md:16px; --r-sm:12px;
+  --soft-shadow:0 1px 2px var(--shadow-ink),0 14px 34px -12px color-mix(in oklab,var(--accent) 28%,transparent);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.34; --shadow-ink:rgba(0,0,0,.4);
+  --b-surface:#1D1D25; --b-var:#2A2A34; --err:#FF8A80; --err-wash:rgba(255,138,128,.14); --progress-ink:#5FD8AD; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.34; --shadow-ink:rgba(0,0,0,.4);
+  --b-surface:#1D1D25; --b-var:#2A2A34; --err:#FF8A80; --err-wash:rgba(255,138,128,.14); --progress-ink:#5FD8AD; color-scheme:dark}
+.force-dark{
+  --bg:#121216; --surface:rgba(30,30,38,.66); --surface-solid:#1D1D25; --line:rgba(255,255,255,.08);
+  --ink:#F6F2EE; --ink-2:#A9A3AE; --mix:#fff; --glass-edge:rgba(255,255,255,.09); --glow-op:.4;
+  --b-surface:#1D1D25; --b-var:#2A2A34; --err:#FF8A80; --err-wash:rgba(255,138,128,.14);
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,#fff); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-text);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
+.wrap{max-width:1120px;margin:0 auto;padding-block:0 96px;position:relative}
+h1,h2,h3{font-family:var(--f-display);font-weight:500;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.04}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.06}
+h1 em,h2 em{font-style:italic;color:var(--accent-ink)}
+h3{font-size:20px;line-height:1.2}
+p{margin:0;max-width:66ch}
+.eyebrow{font:600 11px/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.muted{color:var(--ink-2)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+section{padding-top:80px;display:grid;gap:28px}
+.sec-head{display:grid;gap:12px;max-width:760px}
+.field{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--glow-op)}
+.orb.a{width:46vw;height:46vw;left:-10vw;top:-12vw;background:var(--g1)}
+.orb.b{width:40vw;height:40vw;right:-12vw;top:8vh;background:var(--g2)}
+.orb.c{width:36vw;height:36vw;left:30vw;top:55vh;background:var(--g3)}
+.glass{background:var(--surface);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  border:1px solid var(--glass-edge);border-radius:var(--r-xl);box-shadow:var(--soft-shadow)}
+code{font-family:var(--f-num);font-size:.88em;padding:1px 6px;border-radius:6px;background:var(--line)}
+
+/* HERO + SOMMARIO */
+.hero{padding-top:64px;display:grid;gap:22px}
+.hero p{font-size:17px;color:var(--ink-2)}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{padding:12px 16px;border-radius:var(--r-md);display:grid;gap:2px;min-width:110px}
+.stat b{font:700 26px/1 var(--f-num)}
+.stat span{font-size:12px;color:var(--ink-2)}
+.stat.p0 b{color:var(--err)}
+.ok{padding:24px;display:grid;gap:12px}
+.ok ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14.5px}
+
+/* TABELLE */
+.sev{padding:22px;display:grid;gap:14px}
+.sev-h{display:flex;align-items:center;gap:10px}
+.sev-tag{font:700 12px/1 var(--f-num);padding:6px 9px;border-radius:8px;background:var(--line)}
+.sev-tag.p0{background:var(--err-wash);color:var(--err)}
+.sev-tag.p1{background:color-mix(in oklab,var(--accent) 18%,transparent);color:var(--accent-ink)}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;min-width:720px;font-size:13.5px}
+.tbl th,.tbl td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font:600 10.5px/1.2 var(--f-text);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.tbl td:first-child{font-family:var(--f-num);color:var(--ink-2);white-space:nowrap}
+.tbl td.e{font-family:var(--f-num);text-align:center}
+
+/* TAVOLA SCHERMATA */
+.board{padding:24px;display:grid;gap:22px}
+.board-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end}
+.board-head p{font-size:14px;color:var(--ink-2)}
+.pair{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.side{display:grid;gap:10px;justify-items:center}
+.side-l{font:600 12px/1 var(--f-text);letter-spacing:.12em;text-transform:uppercase;padding:7px 12px;border-radius:var(--r-pill);background:var(--line)}
+.side-l.after{background:var(--ink);color:var(--bg)}
+.changes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.changes h4{margin:0 0 8px;font:600 12px/1 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.changes ol{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:13.5px}
+.changes li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+.t{display:inline-block;font:600 9.5px/1 var(--f-text);letter-spacing:.08em;text-transform:uppercase;padding:4px 6px;border-radius:5px;margin-right:6px;vertical-align:1px}
+.t.bug{background:var(--err-wash);color:var(--err)}
+.t.mod{background:var(--line);color:var(--ink)}
+.t.add{background:color-mix(in oklab,var(--progress) 18%,transparent);color:var(--progress-ink)}
+.t.del{background:color-mix(in oklab,var(--g2) 18%,transparent);color:color-mix(in oklab,var(--g2) 55%,var(--mix))}
+.t.mov{background:color-mix(in oklab,var(--g3) 22%,transparent);color:color-mix(in oklab,var(--g3) 45%,var(--mix))}
+.pin{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:700 10.5px/1 var(--f-num);background:var(--err);color:#fff;flex:none}
+.pin.g{background:var(--accent);color:var(--on-accent)}
+.screen .pin{position:absolute;z-index:5;box-shadow:0 0 0 2px var(--bg)}
+@media (max-width:760px){.changes{grid-template-columns:1fr}}
+
+/* TELEFONO (dal brand book) */
+.phone{width:300px;max-width:100%;height:640px;border-radius:46px;padding:10px;background:color-mix(in oklab,var(--ink) 10%,transparent);box-shadow:0 30px 60px -30px var(--shadow-ink),0 0 0 1px var(--line)}
+.screen{height:100%;border-radius:38px;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.screen .sorb{position:absolute;border-radius:50%;filter:blur(40px);opacity:var(--glow-op)}
+.sbar{display:flex;justify-content:space-between;padding:14px 24px 6px;font:600 12px/1 var(--f-num);position:relative}
+.sc{padding:8px 16px 84px;display:grid;gap:12px;position:relative;align-content:start;flex:1;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 var(--f-num);color:var(--on-accent);background:radial-gradient(circle at 35% 30%,#fff8 0,var(--g1) 35%,var(--accent) 100%)}
+.iconbtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--glass-edge);flex:none}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.week{display:flex;justify-content:space-between}
+.week div{display:grid;gap:3px;justify-items:center;font:500 10px/1 var(--f-text);color:var(--ink-2)}
+.week svg{width:30px;height:30px}
+.s-title{font:500 23px/1.12 var(--f-display);text-align:center;letter-spacing:-.01em}
+.s-title em{color:var(--accent-ink)}
+.carousel{display:flex;justify-content:center;align-items:center;gap:8px;margin-inline:-30px}
+.pillc{border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--glass-edge);display:grid;justify-items:center;align-content:center;gap:6px;box-shadow:var(--soft-shadow)}
+.pillc.sm{width:56px;height:84px;opacity:.85}
+.pillc.lg{width:96px;height:140px}
+.mi{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.pillc.lg .mi{width:52px;height:52px}
+.pillc b{font-size:12px}
+.pillc small{font:500 10px/1 var(--f-num);color:var(--ink-2)}
+.hint{text-align:center;font-size:11.5px;color:var(--accent-ink);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--glass-edge);border-radius:22px;padding:12px 14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.metric{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center}
+.metric .mi{width:36px;height:36px}
+.metric b{font:700 15px/1.1 var(--f-num);display:block}
+.metric span{font-size:11px;color:var(--ink-2)}
+svg.spark{width:72px;height:26px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:700 14px/1 var(--f-num);box-shadow:0 12px 24px -10px var(--accent);flex:none}
+.cta2{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--accent);color:var(--accent-ink);font:700 12px/1 var(--f-num)}
+.cta-fixed{position:absolute;left:16px;right:16px;bottom:84px}
+.tabbar{position:absolute;left:14px;right:14px;bottom:14px;height:58px;padding:0 7px;border-radius:var(--r-pill);display:flex;justify-content:space-between;align-items:center;
+  background:var(--surface);border:1px solid var(--glass-edge);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:0 1px 2px var(--shadow-ink),0 16px 30px -14px color-mix(in oklab,var(--accent) 40%,transparent);z-index:3}
+.tabbar span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2);background:color-mix(in oklab,var(--ink) 6%,transparent)}
+.tabbar.six span{width:38px;height:38px}
+.tabbar span.on{background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.9) 0,var(--g1) 25%,var(--accent) 70%,var(--g2) 100%);color:var(--on-accent);box-shadow:0 6px 14px -6px var(--accent)}
+.tabbar svg{width:18px;height:18px}
+.tabbar svg.fill{fill:currentColor;stroke:none}
+.mchip{font:500 10.5px/1 var(--f-text);padding:6px 9px;border-radius:var(--r-pill);background:var(--line);white-space:nowrap}
+.mchip.on{background:color-mix(in oklab,var(--accent) 20%,transparent);color:var(--accent-ink)}
+.sets{display:grid;gap:6px}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 26px;align-items:center;gap:6px;padding:9px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--glass-edge);font-size:12px}
+.set .num{font-size:15px;font-weight:700}
+.set.done{opacity:.6}
+.set.now{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 18%,transparent),0 10px 24px -12px var(--accent)}
+.set.now .num{font-size:20px}
+.check{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--progress);color:#fff}
+.check svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ring-timer{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.ring-timer svg{width:58px;height:58px}
+.bars{display:flex;align-items:end;gap:6px;height:80px}
+.bars i{flex:1;border-radius:var(--r-pill);background:color-mix(in oklab,var(--accent) 22%,transparent)}
+.bars i.on{background:linear-gradient(180deg,var(--g1),var(--accent))}
+.blabels{display:flex;gap:6px;font:500 9.5px/1 var(--f-text);color:var(--ink-2)}
+.blabels span{flex:1;text-align:center}
+.pill-dark{font:600 10.5px/1 var(--f-text);padding:7px 10px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);white-space:nowrap}
+.pbar-top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2)}
+.pbar-top b{color:var(--accent-ink);font-family:var(--f-num)}
+.ptrack{position:relative;height:26px}
+.ptrack .rail{position:absolute;left:0;right:0;top:8px;height:10px;border-radius:99px;background:color-mix(in oklab,var(--ink) 7%,transparent)}
+.ptrack .fill{position:absolute;left:0;top:8px;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--g1),var(--accent),var(--g2))}
+.ptrack .ball{position:absolute;top:2px;width:22px;height:22px;margin-left:-11px;border-radius:50%;box-shadow:0 3px 6px -2px rgba(0,0,0,.25);background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.9) 0,var(--g1) 25%,var(--accent) 70%,var(--g2) 100%)}
+.list{display:grid;gap:0}
+.li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.li:first-child{border-top:0}
+.li b{display:block;font-size:13px;font-weight:600}
+.li small{font-size:10.5px;color:var(--ink-2)}
+.li.today b{color:var(--accent-ink)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.on{background:radial-gradient(circle at 36% 32%,#fff 0,var(--g1) 30%,var(--accent) 80%)}
+.seg{display:flex;padding:4px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--glass-edge)}
+.seg span{flex:1;text-align:center;padding:8px 4px;border-radius:var(--r-pill);font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.seg span.on{background:var(--ink);color:var(--bg)}
+.search{display:flex;align-items:center;gap:8px;height:42px;padding:0 6px 0 14px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--glass-edge);font-size:12.5px;color:var(--ink-2)}
+.search .iconbtn{width:32px;height:32px;margin-left:auto}
+.chips{display:flex;gap:6px;overflow:hidden}
+.frames{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.frame{height:118px;border-radius:16px;background:var(--wash);border:1px dashed color-mix(in oklab,var(--ink) 18%,transparent);display:grid;place-items:center;position:relative}
+.frame svg{width:54px;height:80px;stroke:var(--ink-2);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.frame small{position:absolute;left:8px;bottom:7px;font-size:9.5px;color:var(--ink-2)}
+.mbar{height:6px;border-radius:99px;background:var(--line);position:relative;width:70px}
+.mbar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,var(--g1),var(--accent))}
+.kcal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.kcal small{display:block;font-size:9.5px;color:var(--ink-2)}
+.kcal b{font:700 14px/1.2 var(--f-num)}
+.kcal b.big{font-size:18px;color:var(--accent-ink)}
+.note{display:flex;gap:6px;align-items:start;font-size:10px;color:var(--ink-2)}
+.note svg.i{width:13px;height:13px}
+
+/* stato "prima": superfici opache del codice attuale */
+.b-card{background:var(--b-surface);border-radius:24px;padding:13px}
+.b-var{background:var(--b-var)}
+.b-sm{border-radius:14px}.b-md{border-radius:18px}
+.b-h{font:700 24px/1.1 var(--f-num)}
+.b-t{font:700 16px/1.2 var(--f-num)}
+.b-btn{display:flex;align-items:center;justify-content:center;height:46px;padding:0 14px;border-radius:18px;background:var(--accent);color:var(--on-accent);font:700 13px/1 var(--f-num);white-space:nowrap;flex:none}
+.b-chip{font:500 10.5px/1 var(--f-text);padding:4px 8px;border-radius:999px;background:var(--b-var);white-space:nowrap}
+.b-chip.on{background:var(--accent);color:var(--on-accent)}
+.b-sub{font-size:10.5px;color:var(--ink-2)}
+.b-acc{font-size:10.5px;color:var(--accent)}
+.b-ph{height:96px;border-radius:18px;background:var(--b-var);display:grid;place-items:center;font-size:11.5px;color:var(--ink-2)}
+.b-field{height:46px;border-radius:4px;border:1px solid color-mix(in oklab,var(--ink) 35%,transparent);display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:var(--ink-2);position:relative}
+.b-fchip{font-size:10.5px;padding:6px 9px;border-radius:8px;border:1px solid color-mix(in oklab,var(--ink) 25%,transparent);white-space:nowrap}
+.b-set{display:flex;justify-content:space-between;align-items:center;height:48px;padding:0 14px;border-radius:14px;background:var(--b-surface);border:2px solid color-mix(in oklab,var(--ink) 20%,transparent);font:700 15px/1 var(--f-num)}
+.b-set.now{border-color:var(--accent);color:var(--accent)}
+.cut{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(transparent,var(--bg) 62%);display:flex;align-items:end;justify-content:center;padding-bottom:82px;z-index:2}
+.cut span{font:600 10.5px/1 var(--f-text);padding:6px 10px;border-radius:var(--r-pill);background:var(--err-wash);color:var(--err)}
+.ghost{outline:2px dashed var(--err);outline-offset:2px}
+
+/* ICONE */
+.icons{padding:24px;display:grid;gap:18px}
+.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.icon-grid figure{margin:0;display:grid;gap:8px;justify-items:center;padding:14px 6px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--glass-edge);font-size:11.5px;color:var(--ink-2);text-align:center}
+.icon-grid svg.i{width:26px;height:26px;color:var(--ink)}
+.icon-grid .mi{width:44px;height:44px}
+.icon-grid .mi svg.i{width:22px;height:22px;color:#fff}
+.comp{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.comp div{padding:14px 16px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--glass-edge);font-size:13px}
+.comp b{display:block;font-family:var(--f-num);font-size:14px;margin-bottom:3px}
+.next{padding:26px;display:grid;gap:12px}
+.next ol{margin:0;padding-left:20px;display:grid;gap:8px}
+</style>
+
+<!-- icone al tratto Plateau: griglia 24, tratto 2, estremità tonde -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="orb" cx="34%" cy="30%" r="75%">
+      <stop offset="0" style="stop-color:#fff;stop-opacity:.95"/><stop offset=".22" style="stop-color:var(--g1)"/>
+      <stop offset=".68" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--g2)"/>
+    </radialGradient>
+    <symbol id="mark" viewBox="0 0 120 120"><path d="M16 100 L42 64 H82 L106 100 Z" fill="currentColor" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/><circle cx="68" cy="42" r="18" fill="url(#orb)"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-lift" viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M10 3h4"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 1-5 1-7z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0L12 12"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-chest" viewBox="0 0 24 24"><path d="M4 7c3-2 5-1 8 1 3-2 5-3 8-1v5c0 3-3 5-8 5s-8-2-8-5zM12 8v9"/></symbol>
+    <symbol id="i-arm" viewBox="0 0 24 24"><path d="M5 19c0-5 2-8 5-9l1-4 3 1-1 4c3 0 6 2 6 6v2z"/></symbol>
+    <symbol id="i-leg" viewBox="0 0 24 24"><path d="M9 3v8l-2 9h4l2-7 1 7h4l-2-9V3"/></symbol>
+    <symbol id="i-back-m" viewBox="0 0 24 24"><path d="M12 3v18M6 6c2 1 4 1 6 0 2 1 4 1 6 0l-1 8c-1 3-3 5-5 6-2-1-4-3-5-6z"/></symbol>
+    <symbol id="i-body" viewBox="0 0 60 90"><circle cx="30" cy="12" r="8"/><path d="M14 30c4-6 28-6 32 0l4 22M14 30l-4 22M20 28l2 30-3 28M40 28l-2 30 3 28M22 58h16"/></symbol>
+    <!-- icone Material piene (stato attuale) -->
+    <symbol id="m-home" viewBox="0 0 24 24"><path d="M10 19v-5h4v5c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-7h1.7c.46 0 .68-.57.33-.87L12.67 3.6c-.38-.34-.96-.34-1.34 0l-8.36 7.53c-.34.3-.13.87.33.87H5v7c0 .55.45 1 1 1h3c.55 0 1-.45 1-1z"/></symbol>
+    <symbol id="m-fit" viewBox="0 0 24 24"><path d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></symbol>
+    <symbol id="m-desc" viewBox="0 0 24 24"><path d="M14.59 2.59c-.38-.38-.89-.59-1.42-.59H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8.83c0-.53-.21-1.04-.59-1.41zM15 18H9c-.55 0-1-.45-1-1s.45-1 1-1h6c.55 0 1 .45 1 1s-.45 1-1 1m0-4H9c-.55 0-1-.45-1-1s.45-1 1-1h6c.55 0 1 .45 1 1s-.45 1-1 1m-2-6V3.5L18.5 9H14c-.55 0-1-.45-1-1"/></symbol>
+    <symbol id="m-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 0 0 1.48-5.34c-.47-2.78-2.79-5-5.59-5.34a6.505 6.505 0 0 0-7.27 7.27c.34 2.8 2.56 5.12 5.34 5.59a6.5 6.5 0 0 0 5.34-1.48l.27.28v.79l4.25 4.25c.41.41 1.08.41 1.49 0s.41-1.08 0-1.49zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></symbol>
+    <symbol id="m-trend" viewBox="0 0 24 24"><path d="m16.85 6.85 1.44 1.44-4.88 4.88-3.29-3.29a.996.996 0 0 0-1.41 0l-6 6.01c-.39.39-.39 1.02 0 1.41s1.02.39 1.41 0L9.41 12l3.29 3.29c.39.39 1.02.39 1.41 0l5.59-5.58 1.44 1.44c.31.31.85.09.85-.35V6.5c.01-.28-.21-.5-.49-.5h-4.29c-.45 0-.67.54-.36.85"/></symbol>
+    <symbol id="m-cam" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M20 4h-3.17l-1.24-1.35c-.37-.41-.91-.65-1.47-.65H9.88c-.56 0-1.1.24-1.48.65L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5"/></symbol>
+  </defs>
+</svg>
+
+<div class="field" aria-hidden="true"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="wrap">
+
+<header class="hero">
+  <span class="eyebrow">Design review · livello L2 (DESIGN.md, token e componenti) · 28 novembre 2026</span>
+  <h1>Sette schermate contro <em>la brand identity</em></h1>
+  <p>Ho letto il codice di ogni schermata e l'ho confrontato con i mockup "Come si vede in palestra". Per ognuna trovi a sinistra com'è oggi (resa fedele del codice) e a destra come la vorrei. I numeri rossi sui telefoni rimandano ai problemi, le etichette dicono se è una correzione, una modifica, un'aggiunta, un'eliminazione o uno spostamento. Nulla è ancora stato cambiato nel codice.</p>
+  <div class="stats">
+    <div class="stat glass p0"><b>5</b><span>P0 · bloccanti</span></div>
+    <div class="stat glass"><b>9</b><span>P1 · importanti</span></div>
+    <div class="stat glass"><b>8</b><span>P2 · minori</span></div>
+    <div class="stat glass"><b>3</b><span>P3 · cosmetici</span></div>
+  </div>
+</header>
+
+<section id="problemi">
+  <div class="sec-head"><span class="eyebrow">Problemi trovati</span><h2>Prima il codice, <em>poi lo stile</em></h2>
+    <p class="muted">Controlli eseguiti: qualità visiva, euristiche UX, accessibilità WCAG 2.1 AA, conformità a DESIGN.md e token, movimento. Dove un difetto si ripete l'ho raccolto in una sola correzione di sistema.</p></div>
+
+  <div class="glass ok"><h3>Cosa funziona già</h3><ul>
+    <li><b>Tab bar unica in AppNavHost</b>: l'orb rotola tra le voci e il movimento ridotto è gestito. Va tenuta così.</li>
+    <li><b>PlateauProgressBar</b> usa solo token <code>Motion</code> ed espone <code>progressBarRangeInfo</code> ai lettori di schermo.</li>
+    <li><b>I token risolvono già il contrasto</b>: <code>extras.accentText</code> e <code>extras.progressText</code> esistono, vanno solo usati al posto di <code>primary</code>.</li>
+    <li><b>GlowBackdrop</b> disegna gli aloni su Canvas senza <code>Modifier.blur</code>, quindi costa poco su ogni versione di Android.</li>
+  </ul></div>
+
+  <div class="glass sev"><div class="sev-h"><span class="sev-tag p0">P0</span><h3>Bloccanti</h3></div><div class="tbl"><table>
+    <thead><tr><th>#</th><th>Dove</th><th>Problema</th><th>Sforzo</th><th>Correzione</th></tr></thead><tbody>
+    <tr><td>1</td><td>5 schermate</td><td>Il codice non compila: <code>Column(crossAxisSize = LayoutWeight…)</code> ×5, icone chiamate come funzioni (<code>Icons.filled.Check(…)</code>), <code>colorScheme.progress/progressText</code> ×14 (stanno in <code>PlateauTheme.extras</code>), <code>typography.numberLarge</code> ×6, import mancanti.</td><td class="e">M</td><td>Riscrittura delle schermate con API corrette.</td></tr>
+    <tr><td>2</td><td>Sessione, Schede, Progressi, Foto</td><td>La colonna non scorre: tutto quello che supera lo schermo è invisibile (archivio, record, zone carenti, kcal).</td><td class="e">S</td><td><code>LazyColumn</code> con <code>contentPadding</code> per la tab bar.</td></tr>
+    <tr><td>3</td><td>Oggi, Foto</td><td><code>fillMaxWidth()</code> su ogni figlio di una Row: il primo giorno (o obiettivo) prende tutta la larghezza, gli altri spariscono.</td><td class="e">S</td><td><code>Modifier.weight(1f)</code>.</td></tr>
+    <tr><td>4</td><td>6 punti</td><td>Testo Ember #FF6A2B su fondo chiaro: 2,9:1, serve 4,5:1 (ultima serie, "OGGI", suggerimenti, "Azzera filtri", target).</td><td class="e">S</td><td><code>extras.accentText</code>.</td></tr>
+    <tr><td>5</td><td>Progressi</td><td>Bottone Ember dentro una card Ember: "Applica +2,5 kg" non si distingue dal fondo.</td><td class="e">S</td><td>Card di vetro, azione secondaria a contorno.</td></tr>
+  </tbody></table></div></div>
+
+  <div class="glass sev"><div class="sev-h"><span class="sev-tag p1">P1</span><h3>Importanti</h3></div><div class="tbl"><table>
+    <thead><tr><th>#</th><th>Dove</th><th>Problema</th><th>Sforzo</th><th>Correzione</th></tr></thead><tbody>
+    <tr><td>6</td><td>Schede, Foto, Progressi</td><td>Più azioni primarie piene per schermata (fino a 4 in Foto). DESIGN.md ne vuole una.</td><td class="e">S</td><td>Una <code>PlateauButton</code>, le altre diventano icone o righe.</td></tr>
+    <tr><td>7</td><td>Sessione</td><td>Il bottone fisso copre la card e1RM; padding laterale doppio (20 + 20 dp) su tutto il contenuto.</td><td class="e">S</td><td>Layout nuovo, padding una volta sola.</td></tr>
+    <tr><td>8</td><td>~25 card, 7 schermate</td><td>Card opache <code>surface</code>/<code>surfaceVariant</code> invece del vetro con bordo chiaro da 1 dp.</td><td class="e">M</td><td>Componente <code>GlassCard</code>: 1 correzione al posto di ~25.</td></tr>
+    <tr><td>9</td><td>9 punti</td><td>Emoji usate come icone (😴 📋 📈 📊 📷 💡 ⚠): fuori stile, rese diverse su ogni telefono.</td><td class="e">S</td><td>Icone al tratto Plateau e grafiche per gli stati vuoti.</td></tr>
+    <tr><td>10</td><td>Progressi</td><td>Grafici e1RM e volume sono riquadri con una scritta.</td><td class="e">M</td><td>Componenti <code>VolumeBars</code> e <code>Sparkline</code>.</td></tr>
+    <tr><td>11</td><td>Oggi</td><td>Manca l'azione principale: dalla home non si avvia l'allenamento.</td><td class="e">S</td><td>"Inizia allenamento" a pillola.</td></tr>
+    <tr><td>12</td><td>Sessione</td><td>Serie in ordine sbagliato (la corrente sta sopra le completate); "#1" e "Serie 3 di 12" non sono collegati; il timer di recupero è un TODO vuoto.</td><td class="e">M</td><td>Righe serie ordinate e timer ad anello.</td></tr>
+    <tr><td>13</td><td>Tutte</td><td><code>MuscleChip</code> evidenziato è Ember pieno: troppe macchie d'accento. In Oggi il chip mostra il nome dell'esercizio, non il muscolo.</td><td class="e">S</td><td>Accento al 20% con testo <code>accentText</code>, come nel brand.</td></tr>
+    <tr><td>14</td><td>Scopri</td><td>Titolo attaccato alla status bar e al campo; campo e chip Material di serie; quattro righe di filtri sempre aperte.</td><td class="e">M</td><td>Ricerca a pillola, una riga di chip, il resto in un pannello.</td></tr>
+  </tbody></table></div></div>
+
+  <div class="glass sev"><div class="sev-h"><span class="sev-tag">P2</span><h3>Minori</h3></div><div class="tbl"><table>
+    <thead><tr><th>#</th><th>Dove</th><th>Problema</th><th>Sforzo</th><th>Correzione</th></tr></thead><tbody>
+    <tr><td>15</td><td>Tab bar, schermate</td><td>Icone Material piene accanto alle icone al tratto da 2 dp del brand: due stili.</td><td class="e">M</td><td>Set <code>PlateauIcons</code> (sotto).</td></tr>
+    <tr><td>16</td><td>~20 punti</td><td>Misure scritte a mano (60, 64, 56, 80, 160, 100 dp…), vietate da CLAUDE.md.</td><td class="e">S</td><td>Nuovi valori in <code>Size</code>.</td></tr>
+    <tr><td>17</td><td>PlateauButton</td><td>Raggio 18 dp e nessun bagliore; il brand vuole la pillola con ombra accent.</td><td class="e">S</td><td><code>PillShape</code> + <code>shadow(spotColor)</code>.</td></tr>
+    <tr><td>18</td><td>Righe con altezza fissa</td><td>Con caratteri grandi il testo viene tagliato (Ultima volta, archivio, record).</td><td class="e">S</td><td><code>heightIn(min)</code>.</td></tr>
+    <tr><td>19</td><td>Titoli</td><td>Fraunces, il serif dei titoli del brand, non è nell'app.</td><td class="e">S</td><td>Da decidere (domanda in fondo).</td></tr>
+    <tr><td>20</td><td>5 schermate</td><td>Mancano le <code>@Preview</code> scura e chiara richieste da CLAUDE.md.</td><td class="e">S</td><td>Aggiunte con dati d'esempio.</td></tr>
+    <tr><td>21</td><td>Scopri</td><td>"Azzera filtri" è testo cliccabile: area sotto i 44 dp, nessun ruolo di bottone.</td><td class="e">S</td><td>Chip "Azzera" a 44 dp.</td></tr>
+    <tr><td>22</td><td>Sessione, Progressi</td><td>Movimento descritto in DESIGN.md ma non collegato: pop del check, numeri che rotolano, timer, liste in sequenza.</td><td class="e">M</td><td>Collegati nei componenti nuovi.</td></tr>
+  </tbody></table></div></div>
+
+  <div class="glass sev"><div class="sev-h"><span class="sev-tag">P3</span><h3>Cosmetici</h3></div><div class="tbl"><table>
+    <thead><tr><th>#</th><th>Dove</th><th>Problema</th><th>Sforzo</th><th>Correzione</th></tr></thead><tbody>
+    <tr><td>23</td><td>Motion.kt</td><td><code>rememberReducedMotion()</code> legge l'impostazione una volta sola.</td><td class="e">S</td><td>Rileggerla quando l'app torna in primo piano.</td></tr>
+    <tr><td>24</td><td>Schermate</td><td>Import inutilizzati, parametri <code>currentDestination</code> e <code>onNavigate</code> mai usati.</td><td class="e">S</td><td>Pulizia.</td></tr>
+    <tr><td>25</td><td>Schede, Progressi</td><td>"OGGI" e "NUOVO" in maiuscolo scritto a mano.</td><td class="e">S</td><td>Stile etichetta unico.</td></tr>
+  </tbody></table></div></div>
+</section>
+
+<!-- ========== OGGI ========== -->
+<section id="oggi">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 1 · tema chiaro</span><h2>Oggi</h2></div><p>Obiettivo: capire in tre secondi cosa allenare e partire.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:220px;left:-40px;top:150px;background:var(--g1)"></span><span class="sorb" style="width:200px;height:200px;right:-50px;top:200px;background:var(--g2)"></span>
+          <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="sc" style="padding-inline:20px">
+            <div style="display:flex;gap:12px;align-items:center"><svg viewBox="0 0 120 120" width="42" height="42" style="color:var(--ink)"><use href="#mark"/></svg><div><div class="b-h">Oggi</div><div class="b-sub" style="font-size:12px">Sabato 28 Novembre</div></div></div>
+            <div style="position:relative"><span class="pin" style="right:-6px;top:-8px">3</span><div class="b-card b-md ghost" style="height:60px;display:grid;place-items:center;font-size:11px;padding:6px">Lun<br><b>1</b></div></div>
+            <div class="b-card" style="display:grid;gap:9px;position:relative"><span class="pin" style="right:8px;top:-8px">13</span>
+              <div class="row"><span class="b-t">Push A</span><span class="b-chip on">Panca piana</span></div>
+              <div><div style="font-size:13px;font-weight:500">Panca piana</div><div class="b-sub">4 × 8–10</div><div class="b-acc">80 kg × 10</div></div>
+              <div><div style="font-size:13px;font-weight:500">Military press</div><div class="b-sub">3 × 8–10</div><div class="b-acc">50 kg × 9</div></div>
+              <div style="position:relative"><span class="pin" style="right:0;top:0">4</span><div style="font-size:13px;font-weight:500">Croci ai cavi</div><div class="b-sub">3 × 12–15</div><div class="b-acc">Nessun log</div></div>
+            </div>
+            <div class="b-card b-var b-md" style="display:grid;gap:4px"><span class="b-sub">Ultimo record</span><div class="row"><div><div style="font-size:13px;font-weight:500">Panca piana</div><div class="b-sub">100 kg × 8 (e1RM 127 kg)</div></div><b class="num" style="font-size:20px;color:var(--accent)">+2,5 kg</b></div></div>
+            <div style="position:relative;text-align:center;font-size:11px;color:var(--err)"><span class="pin" style="position:static;display:inline-grid;margin-right:6px">11</span>Nessuna azione per iniziare</div>
+          </div>
+          <div class="tabbar six"><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:220px;left:-40px;top:150px;background:var(--g1)"></span><span class="sorb" style="width:200px;height:200px;right:-50px;top:200px;background:var(--g2)"></span><span class="sorb" style="width:160px;height:160px;left:60px;top:300px;background:var(--g3)"></span>
+          <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="sc">
+            <span class="pin g" style="left:8px;top:2px">A</span>
+            <div class="row"><span class="avatar">M</span><b style="font-size:14px">Sabato 28 nov</b><span class="iconbtn" aria-label="Nuova scheda"><svg class="i" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></div>
+            <div class="week" data-rings=".9,1,.6,1,.3,0,0" data-today="5"></div>
+            <div class="s-title">Tre settimane di fila.<br>Il masso <em>sale.</em></div>
+            <div class="carousel">
+              <div class="pillc sm"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24"><use href="#i-arm"/></svg></span></div>
+              <div class="pillc lg"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff9,var(--g1) 35%,var(--accent) 80%,var(--g2))"><svg class="i" viewBox="0 0 24 24" style="width:24px;height:24px"><use href="#i-chest"/></svg></span><b>Petto</b><small>12 SERIE</small></div>
+              <div class="pillc sm"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 50%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-back-m"/></svg></span></div>
+            </div>
+            <div class="hint">Push A · 5 esercizi · circa 55 min</div>
+            <div class="cta">Inizia allenamento</div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg class="i" viewBox="0 0 24 24"><use href="#i-flame"/></svg></span><div><b class="num">100 kg × 8</b><span>Record panca · +2,5 kg</span></div><svg class="spark" data-spark="60,62,61,66,70,72,78" viewBox="0 0 72 26"></svg></div>
+          </div>
+          <div class="tabbar"><span class="on"><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg></span></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">3</span><span><span class="t bug">Bug</span>La riga dei giorni mostra solo "Lun". Diventa sette <b>anelli settimana</b> che si riempiono con il volume fatto, come nel brand.</span></li>
+        <li><span class="pin">11</span><span><span class="t add">Aggiunta</span>Bottone <b>Inizia allenamento</b>: apre la Sessione del giorno. È l'unica azione piena della schermata.</span></li>
+        <li><span class="pin">13</span><span><span class="t mod">Modifica</span>La card con l'elenco esercizi diventa un <b>carosello di muscoli</b> (pillole con orb e icona) più una riga di riepilogo. L'elenco completo resta nella Sessione.</span></li>
+        <li><span class="pin">4</span><span><span class="t bug">Bug</span>Il carico dell'ultima serie in Ember non si legge sul chiaro: i numeri passano in <code>accentText</code>.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t del">Eliminazione</span>Il logo in testa e il titolo "Oggi" (lo dice già la tab). <span class="t add">Aggiunta</span>Avatar orb con l'iniziale del profilo, data e bottone "+" per una nuova scheda.</span></li>
+        <li><span class="pin g">B</span><span><span class="t add">Aggiunta</span>Frase motivazionale in serif calcolata dai dati (settimane consecutive, record vicino, giorno di riposo).</span></li>
+        <li><span class="pin g">C</span><span><span class="t mod">Modifica</span>"Ultimo record" diventa una <b>card metrica</b> di vetro con icona fiamma e sparkline.</span></li>
+        <li><span class="pin g">D</span><span><span class="t mod">Modifica</span>Giorno di riposo e nessuna scheda: al posto di 😴 e 📋 una grafica al tratto (il masso fermo sull'altopiano) con un testo breve.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== SESSIONE ========== -->
+<section id="sessione">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 2 · tema scuro · ridisegno completo</span><h2>Sessione</h2></div><p>Obiettivo: registrare una serie con un tocco, senza cercare nulla.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone force-dark"><div class="screen">
+          <span class="sorb" style="width:240px;height:240px;right:-80px;top:-60px;background:var(--accent)"></span><span class="sorb" style="width:180px;height:180px;left:-70px;top:380px;background:var(--g3)"></span>
+          <div class="sbar"><span>9:58</span><span>●●● 92%</span></div>
+          <div class="sc" style="padding-inline:36px;gap:10px">
+            <span class="pin" style="left:6px;top:40px">7</span>
+            <div class="b-h">Panca piana</div>
+            <div style="display:flex;gap:6px"><span class="b-chip on">Petto</span><span class="b-chip">Spalle</span><span class="b-chip">Tricipiti</span></div>
+            <div style="display:grid;gap:3px"><div class="pbar-top"><span>Serie 3 di 12</span><b>25%</b></div><div class="ptrack"><span class="rail"></span><span class="fill" style="width:25%"></span><span class="ball" style="left:25%"></span></div></div>
+            <div class="b-card b-var b-sm" style="padding:10px;height:62px;overflow:hidden;position:relative"><span class="pin" style="right:4px;top:4px">18</span><div class="b-sub" style="font-size:9.5px">Ultima volta</div><div style="font-size:12px">3 giorni fa — 80 kg × 10, 80 kg × 9, 80 kg ×</div></div>
+            <div style="position:relative;display:grid;gap:6px"><span class="pin" style="left:-28px;top:12px">12</span>
+              <div class="b-set now"><span style="font:500 10px var(--f-text);color:var(--ink-2)">#1</span><span>80 kg</span><span>×10</span></div>
+              <div class="b-set"><span style="font:500 10px var(--f-text);color:var(--ink-2)">#2</span><span>80 kg</span><span>×9</span><span style="color:var(--err);font-size:10px">✕</span></div>
+              <div class="b-set"><span style="font:500 10px var(--f-text);color:var(--ink-2)">#3</span><span>80 kg</span><span>×8</span><span style="color:var(--err);font-size:10px">✕</span></div>
+            </div>
+            <div class="b-card b-md" style="padding:10px"><div class="b-sub">e1RM stimato</div><div class="row"><span style="font-size:12px">80 kg × 10</span><b class="num" style="font-size:18px;color:var(--progress)">107 kg</b></div></div>
+          </div>
+          <div style="position:absolute;left:20px;right:20px;bottom:76px;z-index:4"><span class="pin" style="right:-6px;top:-8px">7</span><div class="b-btn">Completa serie 4</div></div>
+          <div class="tabbar six"><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone force-dark"><div class="screen">
+          <span class="sorb" style="width:240px;height:240px;right:-80px;top:-60px;background:var(--accent)"></span><span class="sorb" style="width:180px;height:180px;left:-70px;top:380px;background:var(--g3)"></span>
+          <div class="sbar"><span>9:58</span><span>●●● 92%</span></div>
+          <div class="sc" style="padding-bottom:24px">
+            <span class="pin g" style="left:8px;top:2px">A</span>
+            <div class="row"><span class="iconbtn" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></span><span class="eyebrow">Esercizio 1 di 5</span><span class="iconbtn" aria-label="Altro"><svg class="i" viewBox="0 0 24 24"><use href="#i-more"/></svg></span></div>
+            <div style="font:500 28px/1.05 var(--f-display)">Panca piana</div>
+            <div style="display:flex;gap:6px"><span class="mchip on">Petto</span><span class="mchip">Tricipiti</span><span class="mchip">Spalle</span></div>
+            <div style="display:grid;gap:3px"><div class="pbar-top"><span>Serie 3 di 12 della sessione</span><b>25%</b></div><div class="ptrack"><span class="rail"></span><span class="fill" style="width:25%"></span><span class="ball" style="left:25%"></span></div></div>
+            <div class="muted" style="font-size:12px">Ultima volta: <span class="num" style="color:var(--ink)">80 kg × 10, 9, 8</span></div>
+            <div class="sets">
+              <div class="set done"><span class="muted">1</span><span><span class="num">80</span> kg</span><span><span class="num">10</span> reps</span><span class="check"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></span></div>
+              <div class="set done"><span class="muted">2</span><span><span class="num">80</span> kg</span><span><span class="num">9</span> reps</span><span class="check"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></span></div>
+              <div class="set now"><span style="color:var(--accent-ink);font-weight:700">3</span><span><span class="num">82,5</span> kg</span><span><span class="num">8</span> reps</span><span></span></div>
+              <div class="set"><span class="muted">4</span><span class="muted"><span class="num">82,5</span> kg</span><span class="muted"><span class="num">8</span> reps</span><span></span></div>
+            </div>
+            <div class="card ring-timer">
+              <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" style="stroke:var(--line)" stroke-width="6"/><circle cx="30" cy="30" r="25" fill="none" stroke="url(#orb)" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="52" transform="rotate(-90 30 30)"/></svg>
+              <div><b class="num" style="font-size:22px">1:24</b><div class="muted" style="font-size:11.5px">Recupero · e1RM stimato <span class="num" style="color:var(--ink)">107 kg</span></div></div>
+            </div>
+            <div class="cta">Completa serie 3</div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">7</span><span><span class="t bug">Bug</span>Il bottone fisso copriva la card e1RM e il contenuto aveva il margine laterale doppio. Ora il bottone chiude la colonna e il margine è 16 dp come nel brand.</span></li>
+        <li><span class="pin">12</span><span><span class="t mod">Modifica</span>Righe serie come nel brand: completate in alto e attenuate con il check verde, quella corrente evidenziata con il bagliore, le prossime in grigio. Numero, kg e reps in colonne allineate.</span></li>
+        <li><span class="pin">18</span><span><span class="t mod">Modifica</span>"Ultima volta" passa da card ad altezza fissa (testo tagliato) a una riga di testo.</span></li>
+        <li><span class="pin">13</span><span><span class="t mod">Modifica</span>Chip muscoli tenui; il primario ha l'accento al 20%.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t mov">Spostamento</span>La Sessione esce dalla tab bar e diventa una <b>schermata a tutto schermo</b> aperta da "Inizia allenamento" (entra da destra, la tab bar scende). <span class="t add">Aggiunta</span>Riga in alto con indietro, "Esercizio 1 di 5" e menu.</span></li>
+        <li><span class="pin g">B</span><span><span class="t add">Aggiunta</span><b>Timer di recupero ad anello</b> (oggi è un TODO): si svuota lineare, pulsa negli ultimi 3 s, a zero diventa verde e vibra.</span></li>
+        <li><span class="pin g">C</span><span><span class="t mov">Spostamento</span>La card "e1RM stimato" viene assorbita nella card del timer, come nel brand.</span></li>
+        <li><span class="pin g">D</span><span><span class="t add">Aggiunta</span>Il check della serie fa il pop con vibrazione di conferma; kg e reps si cambiano con il numero che rotola.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== SCHEDE ========== -->
+<section id="schede">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 3 · tema chiaro</span><h2>Schede</h2></div><p>Obiettivo: vedere la settimana della scheda attiva e cambiarla.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:240px;height:200px;left:-40px;top:80px;background:var(--g2)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:340px;background:var(--g1)"></span>
+          <div class="sbar"><span>18:02</span><span>●●● 80%</span></div>
+          <div class="sc" style="padding-inline:20px">
+            <div class="row" style="position:relative"><span class="b-h" style="font-size:21px">Le mie schede</span><div class="b-btn" style="height:40px;font-size:12px">Nuova scheda</div><span class="pin" style="right:-8px;top:-10px">6</span></div>
+            <div class="b-card" style="display:grid;gap:8px">
+              <div class="row"><div><div class="b-sub">Scheda attiva</div><div class="b-t">PPL 6 giorni</div></div><span class="b-chip on">Attiva</span></div>
+              <div class="row" style="position:relative"><div><div style="font-size:13px;font-weight:500;color:var(--accent)">Push A</div><div class="b-sub">Petto, Spalle, Tricipiti</div></div><span style="font:600 10px var(--f-text);color:var(--accent)">OGGI</span><span class="pin" style="right:-8px;top:-8px">4</span></div>
+              <div><div style="font-size:13px;font-weight:500">Pull A</div><div class="b-sub">Dorso, Bicipiti, Rear delts</div></div>
+              <div><div style="font-size:13px;font-weight:500">Legs A</div><div class="b-sub">Quad, Femorali, Glutei, Polpacci</div></div>
+              <div><div style="font-size:13px;font-weight:500">Push B</div><div class="b-sub">Petto, Spalle, Tricipiti</div></div>
+              <div><div style="font-size:13px;font-weight:500">Pull B</div><div class="b-sub">Dorso, Bicipiti, Rear delts</div></div>
+              <div><div style="font-size:13px;font-weight:500">Legs B</div><div class="b-sub">Quad, Femorali, Glutei, Polpacci</div></div>
+            </div>
+          </div>
+          <div class="cut"><span><span class="pin" style="position:static;display:inline-grid;margin-right:6px;width:16px;height:16px;font-size:9px">2</span>Bottone e archivio fuori schermo: non scorre</span></div>
+          <div class="tabbar six"><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:240px;height:200px;left:-40px;top:80px;background:var(--g2)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:340px;background:var(--g1)"></span>
+          <div class="sbar"><span>18:02</span><span>●●● 80%</span></div>
+          <div class="sc">
+            <div class="row"><div><div class="eyebrow">Schede</div><div style="font:500 26px/1.1 var(--f-display);margin-top:6px">PPL <em style="color:var(--accent-ink)">6 giorni</em></div></div><span class="iconbtn" aria-label="Nuova scheda" style="position:relative"><svg class="i" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="pin g" style="right:-8px;top:-8px">A</span></span></div>
+            <div style="display:flex;gap:6px"><span class="mchip on">Attiva</span><span class="mchip">Settimana 3</span><span class="mchip">6 giorni</span></div>
+            <div class="card list">
+              <div class="li today"><span class="dot on"></span><div><b>Push A</b><small>Petto, Spalle, Tricipiti · oggi</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+              <div class="li"><span class="dot"></span><div><b>Pull A</b><small>Dorso, Bicipiti, Deltoidi post.</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+              <div class="li"><span class="dot"></span><div><b>Legs A</b><small>Quadricipiti, Femorali, Glutei</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+              <div class="li"><span class="dot"></span><div><b>Push B</b><small>Petto, Spalle, Tricipiti</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+              <div class="li"><span class="dot"></span><div><b>Pull B</b><small>Dorso, Bicipiti, Deltoidi post.</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+              <div class="li"><span class="dot"></span><div><b>Legs B</b><small>Quadricipiti, Femorali, Polpacci</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="eyebrow" style="margin-top:4px">Archivio</div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 45%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-check"/></svg></span><div><b>Upper/Lower 4 giorni</b><span>Gen–Mar 2026 · completata</span></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+          </div>
+          <div class="tabbar"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg></span></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">2</span><span><span class="t bug">Bug</span>La lista scorre: archivio e giorni restano raggiungibili sopra la tab bar.</span></li>
+        <li><span class="pin">4</span><span><span class="t bug">Bug</span>"Push A" e "OGGI" in Ember sul chiaro non si leggono: il giorno attuale ha l'orb a sinistra e il testo in <code>accentText</code>.</span></li>
+        <li><span class="pin">8</span><span><span class="t mod">Modifica</span>Giorni in una card di vetro con righe separate da una linea sottile e freccia per aprire il giorno; archivio come card metriche.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t mov">Spostamento</span>"Nuova scheda" da bottone pieno nell'intestazione a bottone tondo "+" (come in Oggi).</span></li>
+        <li><span class="pin">6</span><span><span class="t del">Eliminazione</span>Il bottone "Vai all'allenamento di oggi": c'è già "Inizia allenamento" in Oggi e il tocco sul giorno apre la Sessione.</span></li>
+        <li><span class="pin g">B</span><span><span class="t add">Aggiunta</span>Titolo in serif con il nome della scheda e chip di stato (attiva, settimana, giorni).</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== SCOPRI ========== -->
+<section id="scopri">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 4 · tema chiaro</span><h2>Scopri</h2></div><p>Obiettivo: trovare un esercizio per il muscolo che manca.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:200px;left:-40px;top:160px;background:var(--g3)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:60px;background:var(--g1)"></span>
+          <div class="sbar"><span>12:15</span><span>●●● 71%</span></div>
+          <div class="sc" style="padding-inline:20px;padding-top:0;gap:8px">
+            <div style="position:relative"><span class="pin" style="right:-6px;top:0">14</span><div class="b-h" style="font-size:22px">Scopri esercizi</div><div class="b-field"><span style="position:absolute;top:-7px;left:8px;background:var(--bg);font-size:9.5px;padding:0 3px">Cerca esercizio</span></div></div>
+            <div><div class="b-sub" style="font-weight:600;font-size:11px">Muscoli</div><div style="display:flex;gap:4px;overflow:hidden"><span class="b-fchip">Petto</span><span class="b-fchip">Dorso</span><span class="b-fchip">Spalle</span><span class="b-fchip">Bicipiti</span></div></div>
+            <div><div class="b-sub" style="font-weight:600;font-size:11px">Attrezzi</div><div style="display:flex;gap:4px;overflow:hidden"><span class="b-fchip">Bilanciere</span><span class="b-fchip">Manubri</span><span class="b-fchip">Cavi</span></div></div>
+            <div><div class="b-sub" style="font-weight:600;font-size:11px">Difficoltà massima</div><div style="display:flex;gap:4px;overflow:hidden"><span class="b-fchip">Principiante</span><span class="b-fchip">Intermedio</span><span class="b-fchip">Avanzato</span></div></div>
+            <div><div class="b-sub" style="font-weight:600;font-size:11px">Schema motorio</div><div style="display:flex;gap:4px;overflow:hidden"><span class="b-fchip">Push</span><span class="b-fchip">Pull</span><span class="b-fchip">Hinge</span><span class="b-fchip">Squat</span></div><div style="font-size:11px;color:var(--accent);font-weight:700;margin-top:4px;position:relative;display:inline-block">Azzera filtri<span class="pin" style="right:-24px;top:-3px;width:16px;height:16px;font-size:9px">21</span></div></div>
+            <div class="b-t">Consigliati per te</div>
+            <div class="b-card b-var b-md row"><div><div style="font-size:13px;font-weight:500">Curl con manubri</div><div class="b-sub">Bicipiti · 40% del volume settimanale mancante</div></div><span class="b-chip on">Manubri</span></div>
+            <div class="b-card b-var b-md row"><div><div style="font-size:13px;font-weight:500">Calf raise</div><div class="b-sub">Polpacci · 50% del volume…</div></div><span class="b-chip">Macchina</span></div>
+          </div>
+          <div class="tabbar six"><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:200px;left:-40px;top:160px;background:var(--g3)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:60px;background:var(--g1)"></span>
+          <div class="sbar"><span>12:15</span><span>●●● 71%</span></div>
+          <div class="sc">
+            <div><div class="eyebrow">Scopri</div><div style="font:500 26px/1.1 var(--f-display);margin-top:6px">Cosa ti <em style="color:var(--accent-ink)">manca</em></div></div>
+            <div class="search" style="position:relative"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg>Cerca esercizio<span class="iconbtn" aria-label="Filtri"><svg class="i" viewBox="0 0 24 24"><use href="#i-filter"/></svg></span><span class="pin g" style="right:-8px;top:-8px">A</span></div>
+            <div class="chips"><span class="mchip on">Tutti</span><span class="mchip">Petto</span><span class="mchip">Dorso</span><span class="mchip">Spalle</span><span class="mchip">Braccia</span><span class="mchip">Gambe</span></div>
+            <div class="eyebrow" style="margin-top:2px">Consigliati per te</div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24"><use href="#i-arm"/></svg></span><div><b style="font-family:var(--f-text);font-size:13px">Curl con manubri</b><span style="color:var(--accent-ink)">Bicipiti · mancano 4 serie</span></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 50%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-leg"/></svg></span><div><b style="font-family:var(--f-text);font-size:13px">Calf raise</b><span style="color:var(--accent-ink)">Polpacci · mancano 4 serie</span></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+            <div class="eyebrow" style="margin-top:2px">Catalogo · 148 esercizi</div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff9,var(--g1) 35%,var(--accent) 80%)"><svg class="i" viewBox="0 0 24 24"><use href="#i-chest"/></svg></span><div><b style="font-family:var(--f-text);font-size:13px">Panca piana</b><span>Push · Intermedio · Bilanciere</span></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+          </div>
+          <div class="tabbar"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg></span></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">14</span><span><span class="t bug">Bug</span>Titolo senza margine sopra e attaccato al campo. <span class="t mod">Modifica</span>Ricerca a pillola di vetro con icona; chip del brand al posto dei FilterChip Material.</span></li>
+        <li><span class="pin">13</span><span><span class="t mod">Modifica</span>Card esercizio di vetro con orb del muscolo, schema · livello · attrezzo in una riga, freccia. Il chip Ember dell'attrezzo sparisce.</span></li>
+        <li><span class="pin">21</span><span><span class="t bug">Bug</span>"Azzera filtri" troppo piccolo da toccare: diventa un'azione da 44 dp nel pannello filtri.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t mov">Spostamento</span>Attrezzi, difficoltà e schema motorio vanno in un <b>pannello filtri</b> che sale dal basso (bottone filtro nella ricerca, con il numero di filtri attivi). In pagina resta solo la riga dei muscoli.</span></li>
+        <li><span class="pin g">B</span><span><span class="t mod">Modifica</span>"40% del volume settimanale mancante" diventa "mancano 4 serie": stessa informazione, più concreta.</span></li>
+        <li><span class="pin g">C</span><span><span class="t add">Aggiunta</span>Titolo in serif e conteggio del catalogo nell'etichetta.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== PROGRESSI ========== -->
+<section id="progressi">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 5 · tema chiaro</span><h2>Progressi</h2></div><p>Obiettivo: vedere se il carico sale e cosa fare la prossima volta.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:260px;height:200px;left:-30px;top:60px;background:var(--g2)"></span><span class="sorb" style="width:200px;height:200px;right:-60px;top:20px;background:var(--g1)"></span>
+          <div class="sbar"><span>19:27</span><span>●●● 64%</span></div>
+          <div class="sc" style="padding-inline:20px">
+            <div class="b-h">Progressi</div>
+            <div class="b-card b-md row" style="height:56px;overflow:hidden"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:13px;font-weight:500">Panca piana</span><span class="b-chip on">Petto</span></div><span style="color:var(--ink-2)">⌄</span></div>
+            <div class="b-card" style="display:grid;gap:8px"><div class="row"><span style="font-size:13px;font-weight:500">e1RM trend</span><span class="b-sub">30 giorni</span></div><div class="b-ph" style="position:relative">📈 Grafico e1RM<span class="pin" style="right:6px;top:6px">10</span></div>
+              <div class="row"><div><div class="b-sub">Attuale</div><b class="num" style="font-size:24px">127 kg</b></div><div><div class="b-sub">Best</div><b class="num" style="font-size:16px;color:var(--progress)">130 kg</b></div><div><div class="b-sub">Δ 30g</div><b class="num" style="font-size:16px;color:var(--progress)">+5 kg</b></div></div></div>
+            <div class="b-card" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:500">Volume load settimanale (Petto)</span><div class="b-ph" style="height:70px;position:relative">📊 Bar chart volume<span class="pin" style="right:6px;top:6px">9</span></div></div>
+          </div>
+          <div class="cut"><span><span class="pin" style="position:static;display:inline-grid;margin-right:6px;width:16px;height:16px;font-size:9px">2</span>Record e consiglio fuori schermo</span></div>
+          <div class="tabbar six"><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+        <div class="phone" style="height:auto"><div class="screen" style="padding:14px 16px;display:grid;gap:8px"><span class="eyebrow">Più sotto, oggi invisibile</span>
+          <div class="b-card" style="background:var(--accent);color:var(--on-accent);display:grid;gap:8px;position:relative"><span class="pin" style="right:6px;top:-8px">5</span><div class="row"><b style="font-size:13px">Doppia progressione</b><span>💡</span></div><span style="font-size:11px">Hai chiuso 4×10 su Panca piana per 2 settimane. Aumenta di 2,5 kg.</span><div class="b-btn" style="box-shadow:none">Applica +2,5 kg</div></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:260px;height:200px;left:-30px;top:60px;background:var(--g2)"></span><span class="sorb" style="width:200px;height:200px;right:-60px;top:20px;background:var(--g1)"></span>
+          <div class="sbar"><span>19:27</span><span>●●● 64%</span></div>
+          <div class="sc">
+            <div class="row"><div><div class="eyebrow">Progressi</div><div style="font:500 26px/1.1 var(--f-display);margin-top:6px">Il tuo <em style="color:var(--accent-ink)">altopiano</em></div></div><span class="iconbtn" aria-label="Scegli esercizio" style="position:relative"><svg class="i" viewBox="0 0 24 24"><use href="#i-filter"/></svg><span class="pin g" style="right:-8px;top:-8px">A</span></span></div>
+            <div class="card" style="display:grid;gap:9px">
+              <div class="row"><div><div class="muted" style="font-size:11px">Volume settimanale · Petto</div><b class="num" style="font-size:24px">8.400<span class="muted" style="font-size:13px"> kg</span></b></div><span class="pill-dark">+8% vs media</span></div>
+              <div class="bars"><i style="height:55%"></i><i style="height:80%"></i><i style="height:35%"></i><i class="on" style="height:90%"></i><i style="height:62%"></i><i style="height:8%;opacity:.4"></i><i style="height:8%;opacity:.4"></i></div>
+              <div class="blabels"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+            </div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 45%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><div><b class="num">Panca 127 kg</b><span>e1RM · +5 kg in 30 giorni</span></div><svg class="spark" data-spark="118,119,121,122,124,125,127" viewBox="0 0 72 26"></svg></div>
+            <div class="card metric"><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg class="i" viewBox="0 0 24 24"><use href="#i-flame"/></svg></span><div><b class="num">Military 60 kg × 8</b><span>Nuovo record · 5 giorni fa</span></div><span class="mchip on">Nuovo</span></div>
+            <div class="card" style="display:grid;gap:8px"><div class="row" style="justify-content:start;gap:8px"><span class="mi" style="width:28px;height:28px;background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-bulb"/></svg></span><b style="font-size:12.5px">Doppia progressione</b></div><span style="font-size:11.5px" class="muted">4 × 10 chiuso per 2 settimane su Panca piana.</span><span class="cta2" style="justify-self:start">Applica +2,5 kg</span></div>
+          </div>
+          <div class="tabbar"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg></span></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">10</span><span><span class="t mod">Modifica</span>Il riquadro "📈 Grafico e1RM" diventa una card metrica con <b>sparkline</b>; il volume diventa un grafico a <b>barre a pillola</b> con il giorno migliore in sfumatura.</span></li>
+        <li><span class="pin">5</span><span><span class="t bug">Bug</span>La card Ember piena con il bottone Ember sparisce: "Doppia progressione" è una card di vetro con un'azione a contorno.</span></li>
+        <li><span class="pin">2</span><span><span class="t bug">Bug</span>La pagina scorre, record e consiglio si vedono.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t mov">Spostamento</span>Il selettore esercizio con la freccia ⌄ va nel bottone filtro in alto (pannello dal basso con ricerca).</span></li>
+        <li><span class="pin g">B</span><span><span class="t del">Eliminazione</span>Le quattro card "Personal Record recenti" e i tre numeri sotto il grafico. <span class="t add">Aggiunta</span>Al loro posto card metriche: e1RM con trend, ultimo record con chip "Nuovo".</span></li>
+        <li><span class="pin g">C</span><span><span class="t add">Aggiunta</span>Titolo "Il tuo altopiano" e pillola "+8% vs media" sul volume, come nel brand.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== FOTO ========== -->
+<section id="foto">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 6 · tema chiaro · non presente nei mockup</span><h2>Foto e report</h2></div><p>Obiettivo: scattare la foto guidata e leggere cosa è cambiato. Le foto sono dell'utente: la regola "niente foto" vale per la grafica del brand, qui uso cornici al tratto come segnaposto.</p></div>
+    <div class="pair">
+      <div class="side"><span class="side-l">Prima</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:200px;left:-40px;top:120px;background:var(--g1)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:300px;background:var(--g3)"></span>
+          <div class="sbar"><span>08:10</span><span>●●● 98%</span></div>
+          <div class="sc" style="padding-inline:20px">
+            <div class="row" style="position:relative"><span class="b-h" style="font-size:20px">Foto e report</span><div class="b-btn" style="height:40px;font-size:12px">Scatta foto</div><span class="pin" style="right:-8px;top:-10px">6</span></div>
+            <div class="b-card b-md" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:500">Obiettivo attuale</span><div style="position:relative"><span class="pin" style="right:-6px;top:-8px">3</span><div class="b-card b-md ghost" style="background:var(--accent);color:var(--on-accent);height:70px;display:grid;place-items:center;text-align:center;font-size:12px;padding:6px"><b>Bulk</b><span style="font-size:10px">Surplus +200–300 kcal</span></div></div></div>
+            <div class="b-card" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:500">Confronto progressi</span>
+              <div style="display:grid;grid-template-columns:1fr;gap:8px;position:relative"><span class="pin" style="right:4px;top:4px">9</span><div class="b-ph" style="height:120px;text-align:center;line-height:1.4"><span><span style="font-size:30px;opacity:.5">📷</span><br>Precedente<br><span style="font-size:9.5px">2 settimane fa</span></span></div></div>
+            </div>
+          </div>
+          <div class="cut"><span><span class="pin" style="position:static;display:inline-grid;margin-right:6px;width:16px;height:16px;font-size:9px">2</span>Metriche, zone e kcal fuori schermo</span></div>
+          <div class="tabbar six"><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-home"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-fit"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-desc"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-search"/></svg></span><span><svg class="fill" viewBox="0 0 24 24"><use href="#m-trend"/></svg></span><span class="on"><svg class="fill" viewBox="0 0 24 24"><use href="#m-cam"/></svg></span></div>
+        </div></div>
+        <div class="phone" style="height:auto"><div class="screen" style="padding:14px 16px;display:grid;gap:8px"><span class="eyebrow">Più sotto, oggi invisibile</span>
+          <div class="b-card b-var" style="display:grid;gap:6px;position:relative"><span class="pin" style="right:6px;top:-8px">6</span><b style="font-size:12.5px">Zone carenti</b><div class="row" style="font-size:10.5px"><span>💡</span><span style="color:var(--accent)">Aggiungi curl e pushdown</span><div class="b-btn" style="height:34px;font-size:10.5px">Vai a Scopri</div></div><div class="row" style="font-size:10.5px"><span>💡</span><span style="color:var(--accent)">Aggiungi calf raise</span><div class="b-btn" style="height:34px;font-size:10.5px">Vai a Scopri</div></div></div>
+          <div class="b-card" style="background:var(--accent);color:var(--on-accent);display:grid;gap:4px;font-size:10.5px"><b style="font-size:12.5px">Target kcal giornaliero</b><span>BMR 1.750 · TDEE 2.625 · Target 2.900</span><span style="opacity:.75">⚠ Basato su trend peso (media 7gg). Non è consiglio medico.</span></div>
+        </div></div>
+      </div>
+      <div class="side"><span class="side-l after">Dopo</span>
+        <div class="phone"><div class="screen">
+          <span class="sorb" style="width:220px;height:200px;left:-40px;top:120px;background:var(--g1)"></span><span class="sorb" style="width:180px;height:180px;right:-50px;top:300px;background:var(--g3)"></span>
+          <div class="sbar"><span>08:10</span><span>●●● 98%</span></div>
+          <div class="sc" style="padding-bottom:140px;gap:10px">
+            <div><div class="eyebrow">Foto e report</div><div style="font:500 26px/1.1 var(--f-display);margin-top:6px">Come stai <em style="color:var(--accent-ink)">cambiando</em></div></div>
+            <div class="seg" style="position:relative"><span class="on">Bulk</span><span>Cut</span><span>Mantenimento</span><span class="pin g" style="right:-8px;top:-8px;position:absolute;padding:0;width:20px;height:20px">A</span></div>
+            <div class="card" style="display:grid;gap:8px">
+              <div class="frames"><div class="frame"><svg viewBox="0 0 60 90"><use href="#i-body"/></svg><small>14 nov</small></div><div class="frame"><svg viewBox="0 0 60 90"><use href="#i-body"/></svg><small>Oggi</small></div></div>
+              <div class="row"><span style="font-size:11.5px">Crescita stimata</span><b class="num" style="color:var(--progress-ink);font-size:15px">+2–4%</b></div>
+            </div>
+            <div class="card list">
+              <div class="li"><span class="mi" style="width:26px;height:26px;background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><use href="#i-chest"/></svg></span><div><b>Spalle</b><small>Confidenza alta</small></div><b class="num" style="color:var(--progress-ink)">+5%</b></div>
+              <div class="li"><span class="mi" style="width:26px;height:26px;background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><use href="#i-arm"/></svg></span><div><b>Braccia</b><small style="color:var(--accent-ink)">Sotto il target · vedi esercizi</small></div><svg class="i" viewBox="0 0 24 24" style="color:var(--ink-2)"><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="card" style="display:grid;gap:6px"><div class="kcal"><div><small>BMR</small><b>1.750</b></div><div><small>TDEE</small><b>2.625</b></div><div><small>Target</small><b class="big">2.900</b></div></div><div class="note"><svg class="i" viewBox="0 0 24 24"><use href="#i-info"/></svg>Stima dal trend del peso a 7 giorni, non è un consiglio medico.</div></div>
+          </div>
+          <div class="cta cta-fixed" style="position:absolute"><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg>Scatta foto guidata<span class="pin g" style="right:-8px;top:-8px">B</span></div>
+          <div class="tabbar"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg></span></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">3</span><span><span class="t bug">Bug</span>Si vedeva solo "Bulk". L'obiettivo diventa un <b>selettore a pillola</b> con tre voci; il dettaglio kcal sta nella card in basso.</span></li>
+        <li><span class="pin">9</span><span><span class="t mod">Modifica</span>Le cornici foto usano una sagoma al tratto invece di 📷; ⚠ e 💡 diventano icone.</span></li>
+        <li><span class="pin">8</span><span><span class="t mod">Modifica</span>Metriche per regione e zone carenti in una sola lista: le zone positive mostrano la crescita, quelle sotto il target hanno la freccia verso Scopri.</span></li>
+        <li><span class="pin">5</span><span><span class="t mod">Modifica</span>Il target kcal non è più una card Ember piena: è vetro con il numero target in <code>accentText</code>.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">B</span><span><span class="t mov">Spostamento</span>"Scatta foto" dall'intestazione a bottone pieno fisso in basso, sopra la tab bar (resta l'unica azione piena).</span></li>
+        <li><span class="pin">6</span><span><span class="t del">Eliminazione</span>I bottoni "Vai a Scopri" ripetuti per ogni zona: basta il tocco sulla riga.</span></li>
+        <li><span class="pin g">A</span><span><span class="t del">Eliminazione</span>La riga macro "Proteine · Carbo · Grassi" (troppo lunga per lo schermo). <span class="t mov">Spostamento</span>Va nel dettaglio che si apre toccando la card kcal.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== IMPORTA ========== -->
+<section id="importa">
+  <div class="glass board">
+    <div class="board-head"><div><span class="eyebrow">Schermata 7 · figlia di Schede</span><h2>Rivedi importazione</h2></div><p>Struttura già buona (lista che scorre, un'azione piena). Servono solo i materiali del brand, quindi niente telefono doppio.</p></div>
+    <div class="changes">
+      <div><h4>Cosa cambia</h4><ol>
+        <li><span class="pin">8</span><span><span class="t mod">Modifica</span>Sfondo <code>Surface</code> pieno → <code>GlowBackdrop</code>; card esercizio e righe non riconosciute in vetro.</span></li>
+        <li><span class="pin">13</span><span><span class="t mod">Modifica</span>Serie scritte come "1. 80.0 kg × 10" → righe allineate come in Sessione, con kg alla virgola italiana (80 kg).</span></li>
+        <li><span class="pin">17</span><span><span class="t mod">Modifica</span>"Importa 3 esercizi" a pillola con bagliore; "Annulla" come testo secondario a 44 dp.</span></li>
+      </ol></div>
+      <div><h4>Aggiunte, eliminazioni, spostamenti</h4><ol>
+        <li><span class="pin g">A</span><span><span class="t add">Aggiunta</span>Bottone indietro tondo in alto, come nella Sessione.</span></li>
+        <li><span class="pin g">B</span><span><span class="t mod">Modifica</span>"Rimuovi" da TextButton a bottone tondo con icona cestino; le corrispondenze suggerite diventano chip toccabili per sostituire la riga.</span></li>
+      </ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== ICONE E COMPONENTI ========== -->
+<section id="icone">
+  <div class="sec-head"><span class="eyebrow">Da creare</span><h2>Icone al tratto e <em>componenti nuovi</em></h2>
+    <p class="muted">Le icone seguono quelle già nel brand: griglia 24 dp, tratto 2 dp, estremità tonde. Diventerebbero <code>ImageVector</code> in <code>ui/icons/PlateauIcons.kt</code> al posto delle Material Rounded.</p></div>
+  <div class="glass icons">
+    <span class="eyebrow">Navigazione e azioni</span>
+    <div class="icon-grid">
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg>Oggi</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-lift"/></svg>Sessione</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-plan"/></svg>Schede</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg>Scopri</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-trend"/></svg>Progressi</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg>Foto</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Aggiungi</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg>Indietro</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-chev"/></svg>Apri</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-more"/></svg>Altro</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-filter"/></svg>Filtri</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-timer"/></svg>Recupero</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-check"/></svg>Fatto</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-trash"/></svg>Rimuovi</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-info"/></svg>Info</figure>
+      <figure><svg class="i" viewBox="0 0 24 24"><use href="#i-bulb"/></svg>Consiglio</figure>
+    </div>
+    <span class="eyebrow">Metriche e muscoli, dentro l'orb</span>
+    <div class="icon-grid">
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g1) 40%,var(--accent))"><svg class="i" viewBox="0 0 24 24"><use href="#i-flame"/></svg></span>Record</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24"><use href="#i-bolt"/></svg></span>Energia</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24"><use href="#i-scale"/></svg></span>Peso</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g2) 40%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-moon"/></svg></span>Riposo</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff9,var(--g1) 35%,var(--accent) 80%)"><svg class="i" viewBox="0 0 24 24"><use href="#i-chest"/></svg></span>Petto</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 50%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-back-m"/></svg></span>Dorso</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--g3) 40%,var(--g2))"><svg class="i" viewBox="0 0 24 24"><use href="#i-arm"/></svg></span>Braccia</figure>
+      <figure><span class="mi" style="background:radial-gradient(circle at 35% 30%,#fff8,var(--progress) 50%,var(--g3))"><svg class="i" viewBox="0 0 24 24"><use href="#i-leg"/></svg></span>Gambe</figure>
+    </div>
+  </div>
+  <div class="comp">
+    <div><b>GlassCard</b>Vetro con bordo 1 dp e raggio 22 dp; versione premibile che scende a 0.985.</div>
+    <div><b>CircleIconButton</b>Bottone tondo 44 dp di vetro (indietro, +, filtri, altro).</div>
+    <div><b>OrbIcon</b>Icona bianca dentro un'orb sfumata, tre combinazioni di colore.</div>
+    <div><b>WeekRings</b>Sette anelli che si disegnano uno dopo l'altro la prima volta.</div>
+    <div><b>MuscleCarousel</b>Pillola centrale grande con muscolo e serie, laterali piccole.</div>
+    <div><b>MetricCard</b>Orb, valore, didascalia e sparkline o chip a destra.</div>
+    <div><b>Sparkline · VolumeBars</b>Grafici su Canvas con i colori del brand.</div>
+    <div><b>SetRow</b>Stati completata, corrente, prossima; check con pop e aptica.</div>
+    <div><b>RestTimerRing</b>Anello lineare, pulsazione negli ultimi 3 s, verde a zero.</div>
+    <div><b>SegmentedPill · SearchPill</b>Selettore a pillola e campo di ricerca di vetro.</div>
+    <div><b>FilterSheet</b>Pannello dal basso con i filtri di Scopri e Progressi.</div>
+    <div><b>EmptyState</b>Grafica al tratto del masso sull'altopiano con titolo e testo.</div>
+  </div>
+  <div class="glass next">
+    <span class="eyebrow">Esito · 28 novembre 2026</span>
+    <p><b>Approvato tutto e applicato nel codice:</b> le sette schermate, la tab bar a 5 voci con la Sessione a tutto schermo, Fraunces per i titoli e il set di icone al tratto. Non è ancora compilato: la build si ferma prima, sul plugin Hilt 2.55 con AGP 9.</p>
+    <span class="eyebrow">Cosa ti chiedevo</span>
+    <p>Le correzioni dei bug (P0 e i "Bug" in rosso) le faccio in ogni caso, perché senza di esse l'app non compila o nasconde contenuti. Per tutto il resto aspetto il tuo via:</p>
+    <ol>
+      <li>quali schermate ridisegnare come nei "Dopo";</li>
+      <li>se la Sessione esce dalla tab bar (6 → 5 voci);</li>
+      <li>se aggiungere Fraunces per i titoli (download dei TTF da Google Fonts, licenza OFL);</li>
+      <li>se sostituire le icone Material con il set al tratto qui sopra.</li>
+    </ol>
+  </div>
+</section>
+</div>
+
+<script>
+(function(){
+  document.querySelectorAll("[data-rings]").forEach(function(el){
+    var vals=el.dataset.rings.split(",").map(Number), today=+el.dataset.today, days=["L","M","M","G","V","S","D"], C=2*Math.PI*12;
+    el.innerHTML=days.map(function(d,i){var v=vals[i];
+      return '<div><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="none" style="stroke:var(--line)" stroke-width="4"/>'+
+        (v?'<circle cx="15" cy="15" r="12" fill="none" stroke="url(#orb)" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-v))+'" transform="rotate(-90 15 15)"/>':'')+
+        '</svg><span style="'+(i===today?'color:var(--ink);font-weight:700':'')+'">'+d+'</span></div>';}).join("");
+  });
+  document.querySelectorAll("svg[data-spark]").forEach(function(s){
+    var d=s.getAttribute("data-spark").split(",").map(Number),mn=Math.min.apply(0,d),mx=Math.max.apply(0,d),W=72,H=26,p=4;
+    var pts=d.map(function(v,i){return [p+i*(W-2*p)/(d.length-1), H-p-(mx===mn?.5:(v-mn)/(mx-mn))*(H-2*p)]});
+    var line=pts.map(function(q,i){return (i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)}).join(" ");
+    var last=pts[pts.length-1];
+    s.innerHTML='<path d="'+line+'" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="3" style="fill:var(--accent)"/>';
+  });
+})();
+</script>

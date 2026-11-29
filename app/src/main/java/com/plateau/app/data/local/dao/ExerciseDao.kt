@@ -30,6 +30,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getById(id: String): Exercise?
 
+    @Query("SELECT COUNT(*) FROM exercises")
+    suspend fun count(): Int
+
     @Query("SELECT * FROM exercises WHERE name LIKE :query OR aliases LIKE :query ORDER BY CASE WHEN name LIKE :query THEN 0 ELSE 1 END, name LIMIT 20")
     fun search(query: String): Flow<List<Exercise>>
 

@@ -1,8 +1,9 @@
 plugins {
     id("com.android.application")
     id("com.android.legacy-kapt")
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
-    id("com.google.dagger.hilt.android") version "2.55"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -60,9 +61,6 @@ android {
 
     kapt {
         correctErrorTypes = true
-        arguments {
-            arg("hilt.disableInstallInCheck", "true")
-        }
         includeCompileClasspath = true
     }
 }
@@ -71,7 +69,7 @@ dependencies {
     // Core Android
     val core_ktx_version = "1.15.0"
     val lifecycle_version = "2.8.7"
-    val room_version = "2.6.1"
+    val room_version = "2.8.4"
     val datastore_version = "1.1.5"
     val workmanager_version = "2.9.1"
     val camerax_version = "1.4.1"
@@ -106,16 +104,16 @@ dependencies {
     implementation("androidx.room:room-paging:$room_version")
 
     // Hilt DI
-    val hilt_version = "2.55"
+    val hilt_version = "2.60.1"
     implementation("com.google.dagger:hilt-android:$hilt_version")
-    // Hilt Gradle plugin adds hilt-compiler automatically
+    kapt("com.google.dagger:hilt-android-compiler:$hilt_version")
+    kapt("androidx.hilt:hilt-compiler:1.2.0")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     implementation("androidx.hilt:hilt-work:1.1.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:$datastore_version")
     implementation("androidx.datastore:datastore-preferences-rxjava3:$datastore_version")
-    kapt("androidx.datastore:datastore-preferences:$datastore_version")
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:$workmanager_version")

@@ -6,8 +6,6 @@ import kotlin.math.sqrt
 
 /** Statistiche di luminanza usate per valutare la qualità della foto. */
 object LumaStats {
-    private const val SHADOW_EDGE_THRESHOLD = 0.35f
-
     fun mean(img: LumaImage, rect: PixelRect, mask: BodyMask? = null): Float {
         val r = rect.clampTo(img.width, img.height)
         if (r.isEmpty) return 0f
@@ -47,7 +45,7 @@ object LumaStats {
                 (img[x - 1, y - 1] + 2 * img[x - 1, y] + img[x - 1, y + 1])) / 4f
             val gy = ((img[x - 1, y + 1] + 2 * img[x, y + 1] + img[x + 1, y + 1]) -
                 (img[x - 1, y - 1] + 2 * img[x, y - 1] + img[x + 1, y - 1])) / 4f
-            if (sqrt(gx * gx + gy * gy) > SHADOW_EDGE_THRESHOLD) hard++
+            if (sqrt(gx * gx + gy * gy) > BodyConstants.SHADOW_EDGE_THRESHOLD) hard++
         }
         return if (body == 0) 0f else hard.toFloat() / body
     }

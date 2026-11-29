@@ -1,6 +1,7 @@
 package com.plateau.app.ui.navigation
 
 import android.net.Uri
+import com.plateau.app.domain.body.CapturePose
 
 sealed class Destination(val route: String, val label: String) {
     data object Home : Destination("home", "Oggi")
@@ -16,12 +17,17 @@ sealed class Destination(val route: String, val label: String) {
     data class PlanDetail(val planId: String) : Destination("plan/${Uri.encode(planId)}", "Scheda")
     data class PlanEdit(val planId: String) : Destination("plan/${Uri.encode(planId)}/edit", "Modifica scheda")
     data object NewPlan : Destination("plan-new", "Nuova scheda")
-    data object PhotoCapture : Destination("photo-capture", "Scatta foto")
+    /** Si apre sulla posa scelta nel report. */
+    data class PhotoCapture(val pose: CapturePose) : Destination("photo-capture?pose=${pose.name}", "Scatta foto")
 
     companion object {
         const val importReviewPattern = "import-review/{input}"
         const val exerciseDetailPattern = "exercise/{exerciseId}"
         const val planDetailPattern = "plan/{planId}"
         const val planEditPattern = "plan/{planId}/edit"
+        const val photoCapturePattern = "photo-capture?pose={pose}"
+
+        /** Chiave del savedStateHandle del report: la posa dell'ultimo scatto salvato. */
+        const val capturedPoseKey = "capturedPose"
     }
 }

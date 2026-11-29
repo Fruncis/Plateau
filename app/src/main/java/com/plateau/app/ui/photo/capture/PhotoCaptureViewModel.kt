@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.body.LiveBodyChecker
@@ -42,9 +43,14 @@ class PhotoCaptureViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: PhotoRepository,
     val liveChecker: LiveBodyChecker,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _pose = MutableStateFlow(CapturePose.FRONT)
+    /** Posa iniziale: quella scelta nel report (argomento di navigazione "pose"). */
+    private val initialPose = savedStateHandle.get<String>(ARG_POSE)
+        ?.let { name -> CapturePose.entries.firstOrNull { it.name == name } } ?: CapturePose.FRONT
+
+    private val _pose = MutableStateFlow(initialPose)
     val pose: StateFlow<CapturePose> = _pose.asStateFlow()
 
     val checks: StateFlow<List<CaptureCheck>> = liveChecker.checks
@@ -69,7 +75,7 @@ class PhotoCaptureViewModel @Inject constructor(
     private var countdownJob: Job? = null
 
     init {
-        loadReference(CapturePose.FRONT)
+        loadReference(initialPose)
     }
 
     fun selectPose(pose: CapturePose) {
@@ -196,6 +202,7 @@ class PhotoCaptureViewModel @Inject constructor(
     }
 
     companion object {
+        const val ARG_POSE = "pose"
         const val DEFAULT_GOAL = "BULK"
         const val TIMER_SECONDS = 5
         const val MAX_SIDE = 2560

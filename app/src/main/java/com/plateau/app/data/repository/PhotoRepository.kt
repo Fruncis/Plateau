@@ -2,6 +2,7 @@ package com.plateau.app.data.repository
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.room.withTransaction
 import com.plateau.app.data.body.BodyImageAnalyzer
 import com.plateau.app.data.local.PlateauDatabase
 import com.plateau.app.data.local.entity.BodyMetric
@@ -15,6 +16,7 @@ import com.plateau.app.domain.body.CapturePose
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -34,17 +36,19 @@ data class PhotoReport(val photo: BodyPhoto, val result: BodyAnalysisResult?)
 @Singleton
 class PhotoRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    database: PlateauDatabase,
+    private val database: PlateauDatabase,
     private val analyzer: BodyImageAnalyzer,
 ) {
     private val photoDao = database.bodyPhotoDao()
     private val analysisDao = database.photoAnalysisDao()
     private val profileDao = database.userProfileDao()
     private val bodyMetricDao = database.bodyMetricDao()
-    private val json = Json { ignoreUnknownKeys = true }
+    // encodeDefaults: salva anche modelVersion e gli altri campi con default.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private companion object {
         const val ANALYSIS_FAILED = "Analisi non riuscita: riprova con più luce e il corpo intero nell'inquadratura."
+        const val SAVE_FAILED = "Salvataggio non riuscito: riprova."
     }
 
     fun observeReports(): Flow<List<PhotoReport>> =
@@ -76,52 +80,53 @@ class PhotoRepository @Inject constructor(
         } catch (e: OutOfMemoryError) {
             return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
         } ?: return Result.failure(IllegalStateException("Non vedo il corpo intero: inquadra dalla testa ai piedi."))
-        return try {
-            val previous = photoDao.getLatestByPoseOnce(pose.name.lowercase())
+        // Da qui l'analisi è fatta: file e righe si scrivono fino in fondo anche se l'utente esce dalla schermata.
+        return withContext(NonCancellable) {
             val id = UUID.randomUUID().toString()
-            val file = withContext(Dispatchers.IO) {
-                val dir = File(context.filesDir, "body_photos").apply { mkdirs() }
-                File(dir, "$id.jpg").also { f ->
-                    FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                }
-            }
-            val photo = BodyPhoto(
-                id = id,
-                date = now,
-                pose = pose.name.lowercase(),
-                filePath = file.absolutePath,
-                qualityScore = result.conditions.quality,
-                goalAtCapture = goal,
-            )
+            var file: File? = null
             try {
-                photoDao.insert(photo)
-                analysisDao.insert(
-                    PhotoAnalysis(
-                        id = UUID.randomUUID().toString(),
-                        photoId = id,
-                        comparedToPhotoId = previous?.id,
-                        regionMetrics = json.encodeToString(result),
-                        confidence = result.overallReliability / 100.0,
-                        modelVersion = result.modelVersion,
-                    )
+                file = withContext(Dispatchers.IO) {
+                    val dir = File(context.filesDir, "body_photos").apply { mkdirs() }
+                    File(dir, "$id.jpg").also { f ->
+                        FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                    }
+                }
+                val photo = BodyPhoto(
+                    id = id,
+                    date = now,
+                    pose = pose.name.lowercase(),
+                    filePath = file.absolutePath,
+                    qualityScore = result.conditions.quality,
+                    goalAtCapture = goal,
                 )
+                database.withTransaction {
+                    val previous = photoDao.getLatestByPoseOnce(pose.name.lowercase())
+                    photoDao.insert(photo)
+                    analysisDao.insert(
+                        PhotoAnalysis(
+                            id = UUID.randomUUID().toString(),
+                            photoId = id,
+                            comparedToPhotoId = previous?.id,
+                            regionMetrics = json.encodeToString(result),
+                            confidence = result.overallReliability / 100.0,
+                            modelVersion = result.modelVersion,
+                        )
+                    )
+                }
+                Result.success(PhotoReport(photo, result))
             } catch (e: Exception) {
-                photoDao.deleteById(id)
-                file.delete()
-                throw e
+                // la transazione non ha scritto nulla: resta solo da togliere il file
+                file?.let { f -> runCatching { withContext(Dispatchers.IO) { f.delete() } } }
+                Result.failure(IllegalStateException(SAVE_FAILED, e))
             }
-            Result.success(PhotoReport(photo, result))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     suspend fun deletePhoto(photoId: String) {
         val photo = photoDao.getById(photoId) ?: return
-        withContext(Dispatchers.IO) { File(photo.filePath).delete() }
+        // prima la riga (l'analisi va via in cascata), poi il file: mai una riga che punta a un file sparito
         photoDao.deleteById(photoId)
+        withContext(Dispatchers.IO) { File(photo.filePath).delete() }
     }
 
     fun observeProfile(): Flow<BodyProfile?> =

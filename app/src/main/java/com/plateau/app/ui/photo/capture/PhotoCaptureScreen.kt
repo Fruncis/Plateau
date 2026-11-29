@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Size as AndroidSize
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -112,8 +113,9 @@ private const val OutlineAlpha = 0.5f
 private const val OutlineAspect = 60f / 90f // viewport di PlateauIcons.BodyOutline
 private const val MaxSide = 2560
 
+/** [onCaptured]: scatto analizzato e salvato, con la posa usata; la schermata va chiusa. */
 @Composable
-fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit) {
+fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onCaptured: (CapturePose) -> Unit) {
     val context = LocalContext.current
     val pose by viewModel.pose.collectAsState()
     val checks by viewModel.checks.collectAsState()
@@ -146,10 +148,12 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit) {
             takePhoto(imageCapture, mirror = currentLens == CameraSelector.LENS_FACING_FRONT, viewModel)
         }
     }
-    val back by rememberUpdatedState(onBack)
+    val captured by rememberUpdatedState(onCaptured)
     LaunchedEffect(state) {
-        if (state is CaptureState.Done) back()
+        if (state is CaptureState.Done) captured(viewModel.pose.value)
     }
+    // Durante l'analisi il tasto indietro non fa nulla: si esce a salvataggio finito.
+    BackHandler(enabled = state is CaptureState.Analyzing) {}
 
     PhotoCaptureContent(
         pose = pose,

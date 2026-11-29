@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
@@ -111,11 +113,20 @@ fun AppNavHost() {
             composable("progress") {
                 ProgressScreen(viewModel = hiltViewModel<ProgressViewModel>())
             }
-            composable("photo") {
+            composable("photo") { entry ->
+                val photoViewModel = hiltViewModel<PhotoViewModel>()
+                // Al ritorno dallo scatto il report mostra la posa appena fotografata.
+                LaunchedEffect(entry) {
+                    entry.savedStateHandle.getStateFlow<String?>(Destination.capturedPoseKey, null).collect { name ->
+                        val pose = CapturePose.entries.firstOrNull { it.name == name } ?: return@collect
+                        photoViewModel.selectPose(pose)
+                        entry.savedStateHandle.remove<String>(Destination.capturedPoseKey)
+                    }
+                }
                 PhotoScreen(
-                    viewModel = hiltViewModel<PhotoViewModel>(),
+                    viewModel = photoViewModel,
                     onOpenDiscover = { goTab(Destination.Discover) },
-                    onTakePhoto = { navController.navigate(Destination.PhotoCapture.route) },
+                    onTakePhoto = { pose -> navController.navigate(Destination.PhotoCapture(pose).route) },
                 )
             }
             // Schermate figlie: entrano da destra, la tab bar scende.
@@ -180,11 +191,24 @@ fun AppNavHost() {
                 )
             }
             composable(
-                route = Destination.PhotoCapture.route,
+                route = Destination.photoCapturePattern,
+                arguments = listOf(
+                    navArgument(PhotoCaptureViewModel.ARG_POSE) { type = NavType.StringType; defaultValue = CapturePose.FRONT.name },
+                ),
                 enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
                 popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
-            ) {
-                PhotoCaptureScreen(viewModel = hiltViewModel<PhotoCaptureViewModel>(), onBack = { navController.popBackStack() })
+            ) { entry ->
+                PhotoCaptureScreen(
+                    viewModel = hiltViewModel<PhotoCaptureViewModel>(),
+                    onBack = { navController.popBackStack() },
+                    onCaptured = { pose ->
+                        // solo se lo scatto è ancora in cima: un secondo Done non chiude anche il report
+                        if (navController.currentBackStackEntry == entry) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(Destination.capturedPoseKey, pose.name)
+                            navController.popBackStack()
+                        }
+                    },
+                )
             }
             composable(
                 route = Destination.importReviewPattern,

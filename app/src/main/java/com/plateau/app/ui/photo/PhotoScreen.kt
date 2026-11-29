@@ -95,12 +95,12 @@ private val Goals = listOf("Bulk", "Cut", "Mantenimento")
 private val Poses = listOf(CapturePose.FRONT, CapturePose.SIDE, CapturePose.BACK)
 private val PoseLabels = listOf("Fronte", "Lato", "Schiena")
 
-/** Nome e muscolo rappresentativo (per l'icona) di ogni regione del report. */
-private fun BodyRegion.label(): Pair<String, String> = when (this) {
+/** Nome e muscolo rappresentativo (per l'icona) di ogni regione del report; di schiena petto e addome sono dorsali e zona lombare. */
+private fun BodyRegion.label(pose: CapturePose): Pair<String, String> = when (this) {
     BodyRegion.SHOULDERS -> "Spalle" to "shoulders"
-    BodyRegion.CHEST -> "Petto" to "chest"
+    BodyRegion.CHEST -> if (pose == CapturePose.BACK) "Dorsali" to "back" else "Petto" to "chest"
     BodyRegion.ARMS -> "Braccia" to "biceps"
-    BodyRegion.ABS -> "Addome" to "abs"
+    BodyRegion.ABS -> if (pose == CapturePose.BACK) "Zona lombare" to "lower_back" else "Addome" to "abs"
     BodyRegion.LEGS -> "Gambe" to "quads"
 }
 
@@ -113,7 +113,7 @@ private val SampleKcal = listOf(
 
 @Suppress("UNUSED_PARAMETER") // onOpenDiscover: resta collegato in MainActivity per i suggerimenti di esercizi
 @Composable
-fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit, onTakePhoto: () -> Unit) {
+fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit, onTakePhoto: (CapturePose) -> Unit) {
     val state by viewModel.state.collectAsState()
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
@@ -135,7 +135,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit, onTakePho
         state = state,
         kcalByGoal = SampleKcal,
         onSelectPose = viewModel::selectPose,
-        onTakePhoto = onTakePhoto,
+        onTakePhoto = { onTakePhoto(state.selectedPose) },
         onEditProfile = { saveError = null; showProfile = true },
         onDeletePhoto = viewModel::deletePhoto,
     )
@@ -350,7 +350,7 @@ private fun RegionsSection(result: BodyAnalysisResult, comparison: ComparisonRes
             result.regions.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(thickness = Size.hairline, color = extras.glassChip)
                 val d = deltas?.get(r.region)
-                RegionRow(r, d?.developmentDelta, d?.definitionDelta)
+                RegionRow(r, result.pose, d?.developmentDelta, d?.definitionDelta)
             }
             HorizontalDivider(thickness = Size.hairline, color = extras.glassChip)
             Row(
@@ -371,8 +371,8 @@ private fun RegionsSection(result: BodyAnalysisResult, comparison: ComparisonRes
 }
 
 @Composable
-private fun RegionRow(r: RegionEstimate, developmentDelta: Double?, definitionDelta: Double?) {
-    val (name, muscleId) = r.region.label()
+private fun RegionRow(r: RegionEstimate, pose: CapturePose, developmentDelta: Double?, definitionDelta: Double?) {
+    val (name, muscleId) = r.region.label(pose)
     val (icon, tone) = muscleIcon(muscleId)
     Row(
         Modifier.fillMaxWidth().padding(vertical = Spacing.md),
@@ -383,20 +383,25 @@ private fun RegionRow(r: RegionEstimate, developmentDelta: Double?, definitionDe
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                // una sola affidabilità per regione: la più bassa tra sviluppo e definizione
-                ReliabilityLabel(minOf(r.development.reliability, r.definition.reliability))
+                // una sola affidabilità per regione: la più bassa tra sviluppo (se misurato) e definizione
+                ReliabilityLabel(minOf(r.development?.reliability ?: r.definition.reliability, r.definition.reliability))
             }
-            ScoreLine("Sviluppo", r.development.value, developmentDelta)
+            ScoreLine("Sviluppo", r.development?.value, developmentDelta)
             ScoreLine("Definizione", r.definition.value, definitionDelta)
         }
     }
 }
 
+/** [value] null = non misurato: niente numero né barra, solo la scritta. */
 @Composable
-private fun ScoreLine(label: String, value: Double, delta: Double?) {
+private fun ScoreLine(label: String, value: Double?, delta: Double?) {
     val extras = PlateauTheme.extras
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        if (value == null) {
+            Text("non misurato", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Row
+        }
         if (delta != null) {
             val d = delta.roundToInt()
             Text(
@@ -421,6 +426,13 @@ private fun SymmetrySection(result: BodyAnalysisResult) {
             result.symmetry?.let { s ->
                 ValueRow("Simmetria complessiva", "${s.overall.value.roundToInt()}%", s.overall.reliability, large = true)
                 s.items.forEach { (name, v) -> ValueRow(name, "${v.roundToInt()}%") }
+                if (s.items.isNotEmpty()) {
+                    Text(
+                        "Affidabilità ${s.overall.reliability}% per tutte le voci",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (result.symmetry != null && result.proportions != null) HorizontalDivider(thickness = Size.hairline, color = extras.glassChip)
             result.proportions?.let { p ->
@@ -583,16 +595,16 @@ private fun longDate(epochMs: Long): String = SimpleDateFormat("d MMMM yyyy", Lo
 
 // --- Preview: stato costruito a mano, nessun file reale (le cornici mostrano la sagoma) ---
 
-private fun sampleResult(shift: Double, hour: Int): BodyAnalysisResult {
+private fun sampleResult(shift: Double, hour: Int, pose: CapturePose = CapturePose.FRONT, legsMeasured: Boolean = true): BodyAnalysisResult {
     fun e(v: Double, r: Int) = Estimate(v + shift, r)
     return BodyAnalysisResult(
-        pose = CapturePose.FRONT,
+        pose = pose,
         regions = listOf(
             RegionEstimate(BodyRegion.SHOULDERS, e(68.0, 78), e(55.0, 64)),
             RegionEstimate(BodyRegion.CHEST, e(61.0, 74), e(48.0, 58)),
             RegionEstimate(BodyRegion.ARMS, e(57.0, 66), e(52.0, 52)),
             RegionEstimate(BodyRegion.ABS, e(42.0, 61), e(38.0, 41)),
-            RegionEstimate(BodyRegion.LEGS, e(64.0, 72), e(45.0, 55)),
+            RegionEstimate(BodyRegion.LEGS, e(64.0, 72).takeIf { legsMeasured }, e(45.0, 55)),
         ),
         separation = Estimate(52.0, 49),
         separationGrade = "Media",
@@ -602,7 +614,11 @@ private fun sampleResult(shift: Double, hour: Int): BodyAnalysisResult {
             waistToHip = Estimate(0.86, 68),
             upperToLower = Estimate(1.04, 44),
         ),
-        symmetry = Symmetry(Estimate(93.0, 72), mapOf("Spalle" to 96.0, "Braccia" to 91.0, "Cosce" to 94.0, "Altezza spalle" to 97.0)),
+        symmetry = Symmetry(
+            Estimate(93.0, 72),
+            // cosce non misurate: la voce non c'è, come nell'analisi vera
+            listOfNotNull("Spalle" to 96.0, "Braccia" to 91.0, ("Cosce" to 94.0).takeIf { legsMeasured }, "Altezza spalle" to 97.0).toMap(),
+        ),
         measurements = Measurements(1800.0, 460.0, 400.0, 310.0, 340.0, listOf(95.0, 93.0), listOf(170.0, 168.0), listOf(110.0, 108.0)),
         conditions = CaptureConditions(0.52, 0.91, 0.14, 0.82, 0.95, true, listOf(2.0, 1.0), hour, 0.78),
         checks = listOf(
@@ -618,17 +634,20 @@ private fun sampleResult(shift: Double, hour: Int): BodyAnalysisResult {
 private const val SampleNow = 1_795_000_000_000L // novembre 2026
 private const val Day = 24L * 60 * 60 * 1000
 
-private fun samplePhoto(id: String, date: Long) = BodyPhoto(id, date, "front", "/anteprima/$id.jpg", 0.78, "BULK")
+private fun samplePhoto(id: String, date: Long, pose: CapturePose = CapturePose.FRONT) =
+    BodyPhoto(id, date, pose.name.lowercase(), "/anteprima/$id.jpg", 0.78, "BULK")
 
-private fun sampleState(withProfile: Boolean): PhotoUiState {
-    val current = sampleResult(3.0, 12)
-    val previous = sampleResult(0.0, 9)
-    val latest = PhotoReport(samplePhoto("b", SampleNow), current)
-    val prev = PhotoReport(samplePhoto("a", SampleNow - 14 * Day), previous)
-    val failed = PhotoReport(samplePhoto("c", SampleNow - 30 * Day), null)
+/** [pose] BACK mostra le etichette di schiena; di fronte l'ultima foto ha le cosce non misurate. */
+private fun sampleState(withProfile: Boolean, pose: CapturePose = CapturePose.FRONT): PhotoUiState {
+    val current = sampleResult(3.0, 12, pose, legsMeasured = pose != CapturePose.FRONT)
+    val previous = sampleResult(0.0, 9, pose)
+    val latest = PhotoReport(samplePhoto("b", SampleNow, pose), current)
+    val prev = PhotoReport(samplePhoto("a", SampleNow - 14 * Day, pose), previous)
+    val failed = PhotoReport(samplePhoto("c", SampleNow - 30 * Day, pose), null)
     val profile = BodyProfile(180.0, 80.0, 1995, true).takeIf { withProfile }
     return PhotoUiState(
         loading = false,
+        selectedPose = pose,
         latest = latest,
         previous = prev,
         comparison = BodyComparison.compare(current, previous),
@@ -645,6 +664,10 @@ private fun PhotoDarkPreview() = PlateauTheme(darkTheme = true) { PhotoContent(s
 @Preview(name = "Foto · chiaro", widthDp = 380, heightDp = 3000)
 @Composable
 private fun PhotoLightPreview() = PlateauTheme(darkTheme = false) { PhotoContent(sampleState(false), SampleKcal, {}, {}, {}, {}) }
+
+@Preview(name = "Foto schiena · scuro", widthDp = 380, heightDp = 3000)
+@Composable
+private fun PhotoBackDarkPreview() = PlateauTheme(darkTheme = true) { PhotoContent(sampleState(true, CapturePose.BACK), SampleKcal, {}, {}, {}, {}) }
 
 @Preview(name = "Foto vuota · scuro", widthDp = 380, heightDp = 1100)
 @Composable

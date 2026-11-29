@@ -1,6 +1,8 @@
 package com.plateau.app.data.body
 
 import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.mlkit.vision.common.InputImage
@@ -30,6 +32,8 @@ import javax.inject.Inject
  *
  * Al massimo ogni [MIN_INTERVAL_MS] usa il pose detector veloce (STREAM_MODE) e la luminanza del piano Y.
  * Non c'è segmentazione: la maschera è il rettangolo che contiene i landmark, allargato del 15%.
+ * Per questo il controllo delle ombre conta anche il contorno del corpo dentro il rettangolo: è una stima
+ * per eccesso e il dettaglio lo dice ([LIVE_SHADOW_NOTE]); la foto salvata usa la segmentazione e lo esclude.
  *
  * Spazio delle coordinate: landmark, maschera e luminanza stanno tutti nell'immagine **dritta**
  * (ruotata di rotationDegrees, come la vede ML Kit), ridotta di [SUBSAMPLE] e, con la fotocamera
@@ -68,6 +72,7 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
         _checks.value = emptyList()
     }
 
+    @OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
         val now = SystemClock.elapsedRealtime()
         val media = image.image
@@ -95,7 +100,9 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
                     return@addOnSuccessListener
                 }
                 val conditions = CaptureQuality.conditions(landmarks, landmarkRectMask(landmarks, luma.width, luma.height), luma, hourNow())
-                _checks.value = CaptureQuality.checks(conditions, reference)
+                _checks.value = CaptureQuality.checks(conditions, reference).map {
+                    if (it.id == "shadows") it.copy(detail = it.detail + LIVE_SHADOW_NOTE) else it
+                }
             }
             .addOnCompleteListener(listenerExecutor) {
                 image.close()
@@ -115,6 +122,7 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
         const val MIN_INTERVAL_MS = 500L
         const val SUBSAMPLE = 2
         const val MASK_GROW = 0.15 // TARABILE: allargamento totale del rettangolo dei landmark (metà per lato)
+        const val LIVE_SHADOW_NOTE = " (stima dal vivo: conta anche il contorno)"
 
         /**
          * Piano Y -> luminanza 0..1 nell'immagine dritta, un pixel ogni [SUBSAMPLE].

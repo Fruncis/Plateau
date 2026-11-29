@@ -67,6 +67,12 @@ object Size {
     val chartPoint = 4.dp           // raggio dei punti
     val chartGrid = 1.dp            // linee della griglia
     val chartDash = 6.dp            // trattino della linea target
+    val choiceBorder = 1.5.dp     // bordo delle scelte (continuo se scelto, tratteggiato se no)
+    val levelBars = 20.dp         // barrette del livello
+    val levelBarsHeight = 14.dp
+    val reliabilityDot = 6.dp     // pallino dell'affidabilità
+    val compareCompact = 160.dp   // confronto prima/dopo nel report compatto
+    val regionTile = 76.dp        // riquadro di una regione nella griglia Muscoli
     val countdown = 96.dp    // cerchio del conto alla rovescia sulla fotocamera
 }
 

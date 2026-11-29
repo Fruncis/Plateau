@@ -50,5 +50,7 @@ val PlateauTypography = Typography(
 
 /** Carichi e ripetizioni: sempre grandi, a cifre tabulari. */
 val NumberLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp, fontFeatureSettings = "tnum")
+/** Cifre in una riga di lista ("4 × 6–10"): stessa larghezza per ogni cifra, così le colonne restano allineate. */
+val NumberSmall = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum")
 val NumberMedium = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum")
 val NumberDisplay = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp, fontFeatureSettings = "tnum")

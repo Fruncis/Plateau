@@ -223,12 +223,15 @@ fun GlassTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+    singleLine: Boolean = true,
 ) {
+    // Più righe (testo incollato): testo più piccolo e in alto
+    val style = if (singleLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        singleLine = singleLine,
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = keyboardOptions,
         modifier = modifier
@@ -236,8 +239,8 @@ fun GlassTextField(
             .heightIn(min = Size.minTouch)
             .glass(MaterialTheme.shapes.small),
         decorationBox = { inner ->
-            Box(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                if (value.isEmpty()) Text(placeholder, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 inner()
             }
         },

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sfondo "Alba": Ember con tre aloni (Peach, Rose, Lilac). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:pathData="M0,0h108v108h-108z" android:fillColor="#FF6A2B"/>
+  <path android:pathData="M0,0h108v108h-108z">
+    <aapt:attr name="android:fillColor">
+      <gradient android:type="radial" android:centerX="22" android:centerY="16" android:gradientRadius="70">
+        <item android:offset="0" android:color="#FFFFB36B"/><item android:offset="1" android:color="#00FFB36B"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <path android:pathData="M0,0h108v108h-108z">
+    <aapt:attr name="android:fillColor">
+      <gradient android:type="radial" android:centerX="96" android:centerY="34" android:gradientRadius="62">
+        <item android:offset="0" android:color="#FFFF5FA2"/><item android:offset="1" android:color="#00FF5FA2"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <path android:pathData="M0,0h108v108h-108z">
+    <aapt:attr name="android:fillColor">
+      <gradient android:type="radial" android:centerX="54" android:centerY="112" android:gradientRadius="60">
+        <item android:offset="0" android:color="#E6A98BFF"/><item android:offset="1" android:color="#00A98BFF"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+</vector>

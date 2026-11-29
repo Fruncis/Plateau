@@ -16,7 +16,7 @@ class ImportParserTest {
     )
 
     @Test
-    fun `parses standard Strong format: Exercise 3x10 80kg`() {
+    fun `parses standard Strong format - Exercise 3x10 80kg`() {
         val input = "Panca piana 3x10 80kg"
         val result = ImportParser.parse(input, catalog)
 
@@ -34,7 +34,7 @@ class ImportParserTest {
     }
 
     @Test
-    fun `parses multiple set formats: 3x10, 3×10, 3x 10, 3 x 10`() {
+    fun `parses multiple set formats - 3x10, 3×10, 3x 10, 3 x 10`() {
         val inputs = listOf(
             "Panca piana 3x10 80kg",
             "Panca piana 3×10 80kg",
@@ -54,7 +54,7 @@ class ImportParserTest {
     }
 
     @Test
-    fun `fuzzy matches exercise aliases: "Bench press" -> "Panca piana"`() {
+    fun `fuzzy matches exercise aliases - Bench press to Panca piana`() {
         val input = "Bench press 3x10 80kg"
         val result = ImportParser.parse(input, catalog)
 
@@ -80,7 +80,7 @@ class ImportParserTest {
     }
 
     @Test
-    fun `handles RPE notation: 3x10 80kg @8`() {
+    fun `handles RPE notation - 3x10 80kg @8`() {
         val input = "Panca piana 3x10 80kg @8"
         val result = ImportParser.parse(input, catalog)
 
@@ -93,7 +93,7 @@ class ImportParserTest {
     }
 
     @Test
-    fun `handles drop sets: 80kgx10, 70kgx10, 60kgx10`() {
+    fun `handles drop sets - 80kgx10, 70kgx10, 60kgx10`() {
         val input = "Panca piana 80kgx10, 70kgx10, 60kgx10"
         val result = ImportParser.parse(input, catalog)
 

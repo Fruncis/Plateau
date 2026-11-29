@@ -2,281 +2,230 @@ package com.plateau.app.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.remember
+import com.plateau.app.ui.components.RollingNumber
+import com.plateau.app.ui.components.TrendChart
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.theme.NumberMedium
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.plateau.app.ui.components.BottomNavBar
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.FilterSheet
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
+import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.MuscleChip
-import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.navigation.Destination
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.ui.components.OrbTone
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.ScreenHeader
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.Sparkline
+import com.plateau.app.ui.components.StatPill
+import com.plateau.app.ui.components.VolumeBars
+import com.plateau.app.ui.components.it
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.NumberDisplay
-import com.plateau.app.ui.theme.NumberLarge
-import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
+
+data class ExerciseProgressUi(
+    val name: String,
+    val muscle: String,
+    val e1rm: Double,
+    val delta30: Double,
+    val trend: List<Float>,
+    val weeklyVolume: Double,
+    val vsAverage: Int,
+    val dailyVolume: List<Float>, // 0..1, lunedì → domenica
+)
+data class RecordUi(val exercise: String, val muscleId: String, val set: String, val whenText: String, val isNew: Boolean)
+
+// TODO: sostituire con lo stato del ProgressViewModel
+private val SampleExercises = listOf(
+    ExerciseProgressUi("Panca piana", "Petto", 127.0, 5.0, listOf(118f, 119f, 121f, 122f, 124f, 125f, 127f), 8400.0, 8, listOf(0.55f, 0.8f, 0.35f, 0.9f, 0.62f, 0f, 0f)),
+    ExerciseProgressUi("Squat", "Gambe", 168.0, 7.5, listOf(156f, 158f, 159f, 161f, 164f, 166f, 168f), 11200.0, 4, listOf(0f, 0.7f, 0f, 0.5f, 0f, 0.9f, 0f)),
+    ExerciseProgressUi("Stacco", "Dorso", 187.0, 2.5, listOf(182f, 183f, 183f, 184f, 185f, 186f, 187f), 9600.0, -3, listOf(0.6f, 0f, 0f, 0.8f, 0f, 0f, 0.4f)),
+)
+private val SampleRecords = listOf(
+    RecordUi("Military press", "shoulders", "60 kg × 8", "5 giorni fa", true),
+    RecordUi("Panca piana", "chest", "100 kg × 8", "3 giorni fa", true),
+    RecordUi("Squat", "quads", "140 kg × 6", "1 settimana fa", false),
+)
 
 @Composable
-fun ProgressScreen(
-    viewModel: ProgressViewModel,
-    currentDestination: Destination = Destination.Progress,
-    onNavigate: (Destination) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+fun ProgressScreen(viewModel: ProgressViewModel) {
+    ProgressContent(SampleExercises, SampleRecords)
+}
+
+@Composable
+private fun ProgressContent(exercises: List<ExerciseProgressUi>, records: List<RecordUi>) {
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var applied by rememberSaveable { mutableStateOf(false) }
+    var scrub by remember { mutableStateOf<Int?>(null) }
+    val ex = exercises[selected]
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val todayIndex = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK).let { (it + 5) % 7 }
+    val best = ex.dailyVolume.withIndex().maxByOrNull { it.value }?.index ?: todayIndex
+
+    GlowBackdrop(mood = GlowMood.Evening) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            // Main content
-            androidx.compose.foundation.layout.Box(modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = Size.tabBarHeight + Spacing.xl)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(Spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    // Header
-                    Text("Progressi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-
-                    // Exercise selector (placeholder)
-                    ExerciseSelector()
-
-                    // e1RM trend card
-                    E1RMTrendCard()
-
-                    // Volume load card
-                    VolumeLoadCard()
-
-                    // PRs list
-                    PRsList()
-
-                    // Double progression suggestion
-                    DoubleProgressionCard()
+            item {
+                ScreenHeader(title = "Il tuo altopiano") {
+                    CircleIconButton(PlateauIcons.Filter, contentDescription = "Scegli esercizio", onClick = { showPicker = true })
                 }
             }
-
-            // Bottom navigation
-            BottomNavBar(currentDestination, onNavigate)
-        }
-    }
-}
-
-@Composable
-private fun ExerciseSelector() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg)
-                .height(56.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                Text("Panca piana", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                MuscleChip("Petto", emphasized = true)
-            }
-            androidx.compose.material.icons.filled.ExpandMore(
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun E1RMTrendCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("e1RM trend", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("30 giorni", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            // Chart placeholder
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("📈 Grafico e1RM", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                // Protagonista di Progressi: la curva dell'e1RM, grande, da esplorare col dito
+                val shown = scrub?.let { ex.trend[it].toDouble() } ?: ex.e1rm
+                GlassCard(contentPadding = PaddingValues(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text("e1RM · ${ex.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RollingNumber(
+                        value = shown,
+                        text = "${shown.it()} kg",
+                        style = NumberDisplay,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        scrub?.let { trendPointLabel(it, ex.trend.size) } ?: "+${ex.delta30.it()} kg in 30 giorni",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (scrub == null) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TrendChart(
+                        values = ex.trend,
+                        selected = scrub,
+                        onSelect = { scrub = it },
+                        modifier = Modifier.padding(top = Spacing.sm),
+                        contentDescription = "e1RM di ${ex.name} negli ultimi 30 giorni, da ${ex.trend.first().it()} a ${ex.trend.last().it()} kg",
+                    )
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Attuale", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("127 kg", style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Best", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("130 kg", style = NumberLarge, color = MaterialTheme.colorScheme.progressText)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Δ 30g", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("+5 kg", style = NumberLarge, color = MaterialTheme.colorScheme.progressText)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VolumeLoadCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Volume load settimanale (Petto)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-
-            // Mini chart placeholder
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("📊 Bar chart volume", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                            Text("Volume settimanale · ${ex.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                buildAnnotatedString {
+                                    append(ex.weeklyVolume.it())
+                                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)) { append(" kg") }
+                                },
+                                style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        StatPill("${if (ex.vsAverage >= 0) "+" else ""}${ex.vsAverage}% vs media", positive = ex.vsAverage > 0)
+                    }
+                    VolumeBars(values = ex.dailyVolume, highlight = best)
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                VolumeStat("Questa settimana", "8.400 kg", false)
-                VolumeStat("Media 4 sett.", "7.800 kg", false)
-                VolumeStat("Target", "9.000 kg", true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun VolumeStat(label: String, value: String, isTarget: Boolean) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = NumberLarge, color = if (isTarget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-@Composable
-private fun PRsList() {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Personal Record recenti", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
-
-        PRCard("Panca piana", "100 kg × 8", "127 kg e1RM", "3 giorni fa", true)
-        PRCard("Squat", "140 kg × 6", "168 kg e1RM", "1 settimana fa", false)
-        PRCard("Stacco", "160 kg × 5", "187 kg e1RM", "2 settimane fa", false)
-        PRCard("Military press", "60 kg × 8", "76 kg e1RM", "5 giorni fa", true)
-    }
-}
-
-@Composable
-private fun PRCard(exercise: String, bestSet: String, e1rm: String, `when`: String, isNew: Boolean) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = if (isNew) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg)
-                .height(64.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(crossAxisSize = androidx.compose.ui.layout.LayoutWeight(fill = true)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(exercise, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    if (isNew) {
-                        Text("NUOVO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.progressText)
+            item { SectionLabel("Record recenti", Modifier.padding(top = Spacing.xs)) }
+            item {
+                GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                    records.forEachIndexed { i, r ->
+                        if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                        RecordRow(r)
                     }
                 }
-                Text(bestSet, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(e1rm, style = NumberLarge, color = MaterialTheme.colorScheme.progressText)
-                Text(`when`, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        OrbIcon(PlateauIcons.Bulb, tone = OrbTone.Dusk, size = Size.orbSmall)
+                        Text("Doppia progressione", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Text(
+                        if (applied) "Fatto: la prossima Panca piana parte da 82,5 kg."
+                        else "Hai chiuso 4 × 10 su Panca piana per 2 settimane. Alza il carico di 2,5 kg.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!applied) PlateauSecondaryButton("Applica +2,5 kg", onClick = { applied = true }) // TODO: aggiornare targetWeight
+                }
+            }
+        }
+    }
+    if (showPicker) {
+        FilterSheet(title = "Esercizio", onDismiss = { showPicker = false }) {
+            exercises.forEachIndexed { i, e ->
+                MetricCard(
+                    icon = null,
+                    orbLabel = e.name.take(1),
+                    tone = if (i == selected) OrbTone.Ember else OrbTone.Dusk,
+                    value = e.name,
+                    valueStyle = MaterialTheme.typography.titleMedium,
+                    caption = "${e.muscle} · e1RM ${e.e1rm.it()} kg",
+                    onClick = { selected = i; showPicker = false },
+                    trailing = if (i == selected) { { MuscleChip("Attivo", emphasized = true) } } else null,
+                )
             }
         }
     }
 }
 
+/** Punto i di n distribuiti sugli ultimi 30 giorni: "oggi", "15 giorni fa". */
+private fun trendPointLabel(i: Int, n: Int): String {
+    val daysAgo = if (n < 2) 0 else ((n - 1 - i) * 30f / (n - 1)).roundToInt()
+    return if (daysAgo == 0) "oggi" else "$daysAgo giorni fa"
+}
+
+/** Riga di un record: orb del muscolo, esercizio e quando; a destra la serie in Space Grotesk, "Nuovo" se è recente. */
 @Composable
-private fun DoubleProgressionCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primary,
-        shape = MaterialTheme.shapes.large
+private fun RecordRow(r: RecordUi) {
+    val (icon, tone) = muscleIcon(r.muscleId)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Size.setRowMin).padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Doppia progressione", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
-                Text("💡", style = MaterialTheme.typography.labelLarge)
-            }
-
-            Text("Hai chiuso 4×10 su Panca piana per 2 settimane. Aumenta di 2,5 kg la prossima seduta.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary)
-
-            PlateauButton("Applica +2,5 kg", onClick = {}, modifier = Modifier.fillMaxWidth())
+        OrbIcon(icon, tone = tone, size = Size.orbSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(r.exercise, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (r.isNew) "Nuovo record, ${r.whenText}" else r.whenText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (r.isNew) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Text(r.set, style = NumberMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
+
+@Preview(name = "Progressi · scuro", widthDp = 380, heightDp = 900)
+@Composable
+private fun ProgressDarkPreview() = PlateauTheme(darkTheme = true) { ProgressContent(SampleExercises, SampleRecords) }
+
+@Preview(name = "Progressi · chiaro", widthDp = 380, heightDp = 900)
+@Composable
+private fun ProgressLightPreview() = PlateauTheme(darkTheme = false) { ProgressContent(SampleExercises, SampleRecords) }

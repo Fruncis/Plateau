@@ -22,9 +22,6 @@ object ImportParser {
     /** Regex for drop set format: 80kgx10, 70kgx10, 60kgx10 */
     private val dropSetRegex = """(\d+(?:\.\d+)?)kgx(\d+)""".toRegex()
 
-    /** Regex for drop set line: Exercise 80kgx10, 70kgx10, 60kgx10 */
-    private val dropSetLineRegex = """^(.+?)\s+(.+)$""".toRegex()
-
     /**
      * Parses workout import text into structured data.
      *
@@ -52,10 +49,9 @@ object ImportParser {
             }
         }
 
+        // Anche senza nessuna riga riconosciuta restituisce Partial: la revisione mostra le righe con i suggerimenti
         return if (unmatchedLines.isEmpty()) {
             ImportResult.Success(workouts)
-        } else if (workouts.isEmpty()) {
-            ImportResult.Failure("No valid exercises found in input")
         } else {
             ImportResult.Partial(workouts, unmatchedLines)
         }
@@ -93,13 +89,12 @@ object ImportParser {
         }
 
         // Try drop set format: Exercise 80kgx10, 70kgx10, 60kgx10
-        val dropSetLineMatch = dropSetLineRegex.matchEntire(line)
-        if (dropSetLineMatch != null) {
-            val exerciseName = dropSetLineMatch.groupValues[1].trim()
-            val setsPart = dropSetLineMatch.groupValues[2].trim()
-
-            val dropSetMatches = dropSetRegex.findAll(setsPart).toList()
-            if (dropSetMatches.isNotEmpty()) {
+        // Il nome dell'esercizio è tutto ciò che precede la prima serie "80kgx10"
+        val firstDropSet = dropSetRegex.find(line)
+        if (firstDropSet != null && firstDropSet.range.first > 0) {
+            val exerciseName = line.substring(0, firstDropSet.range.first).trim().trimEnd(',', ':', '-').trim()
+            val dropSetMatches = dropSetRegex.findAll(line, firstDropSet.range.first).toList()
+            if (exerciseName.isNotEmpty() && dropSetMatches.isNotEmpty()) {
                 val matchedExercise = findExercise(exerciseName, catalog)
                 if (matchedExercise != null) {
                     val sets = dropSetMatches.mapNotNull { match ->
@@ -133,7 +128,7 @@ object ImportParser {
     }
 
     /**
-     * Finds an exercise in the catalog by exact name, aliases, or fuzzy match.
+     * Finds an exercise in the catalog by exact name or alias (case-insensitive).
      */
     private fun findExercise(inputName: String, catalog: List<Exercise>): Exercise? {
         val normalizedInput = inputName.lowercase().trim()
@@ -154,33 +149,9 @@ object ImportParser {
             }
         }
 
-        // 3. Fuzzy match with Levenshtein distance ≤ 2
-        var bestMatch: Exercise? = null
-        var bestDistance = Int.MAX_VALUE
-
-        for (exercise in catalog) {
-            val nameDistance = levenshteinDistance(normalizedInput, exercise.name.lowercase())
-            if (nameDistance <= 2 && nameDistance < bestDistance) {
-                bestDistance = nameDistance
-                bestMatch = exercise
-            }
-
-            // Also check aliases for fuzzy match
-            try {
-                val aliases = json.decodeFromString<List<String>>(exercise.aliases)
-                for (alias in aliases) {
-                    val aliasDistance = levenshteinDistance(normalizedInput, alias.lowercase())
-                    if (aliasDistance <= 2 && aliasDistance < bestDistance) {
-                        bestDistance = aliasDistance
-                        bestMatch = exercise
-                    }
-                }
-            } catch (e: Exception) {
-                // Ignore malformed JSON
-            }
-        }
-
-        return bestMatch
+        // I nomi solo simili (refusi) non vengono abbinati in automatico:
+        // finiscono tra le righe da rivedere con i suggerimenti di findSuggestions().
+        return null
     }
 
     /**

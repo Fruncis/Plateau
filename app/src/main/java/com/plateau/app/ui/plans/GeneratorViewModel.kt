@@ -37,6 +37,8 @@ data class GeneratorUiState(
     val insufficientMuscles: List<String> = emptyList(),
     val error: String? = null,
     val exerciseNames: Map<String, String> = emptyMap(),
+    /** Esercizi dell'anteprima: muscolo, attrezzo e multiarticolare per riconoscerli nella lista. */
+    val exercises: Map<String, com.plateau.app.data.local.entity.Exercise> = emptyMap(),
     val muscleNames: Map<String, String> = emptyMap(),
     val savedPlanId: String? = null,
     val isWorking: Boolean = false,
@@ -125,10 +127,11 @@ class GeneratorViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true) }
             val request = GeneratorRequest(s.daysPerWeek, s.minutesPerSession, s.muscleIds, s.level, s.goal, s.equipment)
-            val names = exerciseRepository.getAllOnce().associate { it.id to it.name }
+            val catalog = exerciseRepository.getAllOnce().associateBy { it.id }
+            val names = catalog.mapValues { it.value.name }
             when (val r = generator.generate(request)) {
                 is GeneratorResult.Success -> _uiState.update {
-                    it.copy(preview = r.plan, warnings = r.warnings, insufficientMuscles = emptyList(), exerciseNames = names, isWorking = false)
+                    it.copy(preview = r.plan, warnings = r.warnings, insufficientMuscles = emptyList(), exerciseNames = names, exercises = catalog, isWorking = false)
                 }
                 is GeneratorResult.Insufficient -> _uiState.update {
                     it.copy(preview = null, insufficientMuscles = r.muscleIds.map { id -> it.muscleNames[id] ?: id }.sorted(), isWorking = false)

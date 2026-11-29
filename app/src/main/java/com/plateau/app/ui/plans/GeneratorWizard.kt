@@ -1,39 +1,77 @@
 package com.plateau.app.ui.plans
 
-import com.plateau.app.ui.components.GlowBackdrop
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.plateau.app.data.local.entity.Exercise
+import com.plateau.app.domain.model.GeneratedDay
+import com.plateau.app.domain.model.GeneratedItem
+import com.plateau.app.domain.model.GeneratedPlan
 import com.plateau.app.domain.model.GeneratorWarning
+import com.plateau.app.domain.model.GoalType
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.GoalToggle
+import com.plateau.app.ui.components.LevelTiles
+import com.plateau.app.ui.components.MultiChoiceChips
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.components.StepErrorCard
-import com.plateau.app.ui.components.StepIndicator
-import androidx.compose.material3.TextButton
+import com.plateau.app.ui.components.PlateauProgressBar
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.ScreenHeader
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SkeletonList
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.components.orb
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.profile.EQUIPMENT_OPTIONS
+import com.plateau.app.ui.theme.NumberDisplay
+import com.plateau.app.ui.theme.NumberMedium
+import com.plateau.app.ui.theme.NumberSmall
+import com.plateau.app.ui.theme.PillShape
+import com.plateau.app.ui.theme.PlateauTheme
+import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 
 private val WIZARD_MUSCLES = listOf(
@@ -50,119 +88,329 @@ private fun stepLabel(step: WizardStep) = when (step) {
     WizardStep.PREVIEW -> "Anteprima"
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
-    val s by viewModel.uiState.collectAsStateWithLifecycle()
+    val s by viewModel.uiState.collectAsState()
     LaunchedEffect(s.savedPlanId) { if (s.savedPlanId != null) onDone() }
-    GlowBackdrop {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (s.step == WizardStep.DAYS) onDone() else viewModel.back() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+    GeneratorContent(
+        s,
+        GeneratorActions(
+            onBack = { if (s.step == WizardStep.DAYS) onDone() else viewModel.back() },
+            onGoTo = viewModel::goTo,
+            onNext = viewModel::next,
+            onDays = viewModel::setDays,
+            onMinutes = viewModel::setMinutes,
+            onToggleMuscle = viewModel::toggleMuscle,
+            onLevel = viewModel::setLevel,
+            onToggleEquipment = viewModel::toggleEquipment,
+            onGoal = viewModel::setGoal,
+            onSave = viewModel::save,
+        ),
+    )
+}
+
+internal data class GeneratorActions(
+    val onBack: () -> Unit = {},
+    val onGoTo: (WizardStep) -> Unit = {},
+    val onNext: () -> Unit = {},
+    val onDays: (Int) -> Unit = {},
+    val onMinutes: (Int) -> Unit = {},
+    val onToggleMuscle: (String) -> Unit = {},
+    val onLevel: (Int) -> Unit = {},
+    val onToggleEquipment: (String) -> Unit = {},
+    val onGoal: (GoalType) -> Unit = {},
+    val onSave: (Boolean) -> Unit = {},
+)
+
+@Composable
+internal fun GeneratorContent(s: GeneratorUiState, a: GeneratorActions) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val steps = WizardStep.entries
+    GlowBackdrop(mood = GlowMood.Day) {
+        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
+            Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = a.onBack)
+                    Spacer(Modifier.weight(1f))
+                    SectionLabel("Passo ${s.step.ordinal + 1} di ${steps.size} · ${stepLabel(s.step)}")
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.size(Size.iconButton))
                 }
-                Text("Genera scheda", style = MaterialTheme.typography.titleLarge)
-            }
-            StepIndicator(
-                labels = WizardStep.entries.map { stepLabel(it) },
-                current = s.step.ordinal,
-                reachable = s.furthestStep.ordinal,
-                onSelect = { viewModel.goTo(WizardStep.entries[it]) },
-                errorSteps = s.errorSteps.map { it.ordinal }.toSet(),
-                modifier = Modifier.padding(horizontal = Spacing.xl)
-            )
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-            ) {
-                GoalToggle(s.goal, viewModel::setGoal, Modifier.fillMaxWidth())
-                when (s.step) {
-                    WizardStep.DAYS -> {
-                        Text("Quanti giorni a settimana?", style = MaterialTheme.typography.headlineMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            (1..6).forEach { d -> FilterChip(s.daysPerWeek == d, { viewModel.setDays(d) }, { Text("$d") }) }
-                        }
-                    }
-                    WizardStep.MINUTES -> {
-                        Text("Minuti per seduta: ${s.minutesPerSession}", style = MaterialTheme.typography.headlineMedium)
-                        Slider(
-                            value = s.minutesPerSession.toFloat(),
-                            onValueChange = { viewModel.setMinutes((it / 5).toInt() * 5) },
-                            valueRange = 20f..120f
+                PlateauProgressBar(progress = (s.step.ordinal + 1) / steps.size.toFloat())
+                // I passi già raggiunti si riaprono toccandoli; quelli da correggere hanno "!"
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    steps.forEach { step ->
+                        val reachable = step.ordinal <= s.furthestStep.ordinal
+                        val current = step == s.step
+                        val error = step in s.errorSteps
+                        Text(
+                            (if (error) "! " else "") + stepLabel(step),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = when {
+                                error -> MaterialTheme.colorScheme.error
+                                current -> PlateauTheme.extras.accentText
+                                reachable -> MaterialTheme.colorScheme.onSurface
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            },
+                            modifier = Modifier
+                                .heightIn(min = Size.minTouch)
+                                .clip(PillShape)
+                                .then(if (reachable && !current) Modifier.clickable(role = Role.Tab, onClickLabel = "Torna a ${stepLabel(step)}") { a.onGoTo(step) } else Modifier)
+                                .padding(horizontal = Spacing.sm, vertical = Spacing.md),
                         )
                     }
-                    WizardStep.MUSCLES -> {
-                        Text("Gruppi muscolari", style = MaterialTheme.typography.headlineMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            WIZARD_MUSCLES.forEach { m -> FilterChip(m in s.muscleIds, { viewModel.toggleMuscle(m) }, { Text(s.muscleNames[m] ?: m) }) }
+                }
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                when (s.step) {
+                    WizardStep.DAYS -> {
+                        item { ScreenHeader(title = "Quanti giorni a", accent = "settimana?") }
+                        item { DayOrbs(s.daysPerWeek, a.onDays) }
+                        item {
+                            GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                SectionLabel("Ti propongo")
+                                WeekPreview(defaultWeekdays(s.daysPerWeek))
+                                Text(
+                                    defaultWeekdays(s.daysPerWeek).joinToString(", ") { WeekdayNames[it - 1].lowercase() }.replaceFirstChar { it.uppercase() } +
+                                        if (s.daysPerWeek <= 3) ": un giorno di recupero tra le sedute." else ".",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                    WizardStep.LEVEL -> {
-                        Text("Livello", style = MaterialTheme.typography.headlineMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            listOf(1 to "Beginner", 2 to "Intermedio", 3 to "Esperto").forEach { (l, t) ->
-                                FilterChip(s.level == l, { viewModel.setLevel(l) }, { Text(t) })
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                SectionLabel("Obiettivo")
+                                GoalToggle(s.goal, a.onGoal)
                             }
                         }
                     }
-                    WizardStep.EQUIPMENT -> {
-                        Text("Attrezzatura", style = MaterialTheme.typography.headlineMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            EQUIPMENT_OPTIONS.forEach { (id, t) -> FilterChip(id in s.equipment, { viewModel.toggleEquipment(id) }, { Text(t) }) }
+                    WizardStep.MINUTES -> {
+                        item { ScreenHeader(title = "Quanto dura una", accent = "seduta?") }
+                        item {
+                            GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                Text("${s.minutesPerSession} min", style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface)
+                                Slider(
+                                    value = s.minutesPerSession.toFloat(),
+                                    onValueChange = { a.onMinutes((it / 5).toInt() * 5) },
+                                    valueRange = 20f..120f,
+                                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.semantics { contentDescription = "Minuti per seduta" },
+                                )
+                                Row { Text("20", style = NumberSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.weight(1f)); Text("120", style = NumberSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
                         }
                     }
-                    WizardStep.PREVIEW -> Preview(s, viewModel::goTo)
-                }
-                s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            }
-            if (s.step == WizardStep.PREVIEW) {
-                Column(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PlateauButton("Crea e attiva", onClick = { viewModel.save(true) }, enabled = s.preview != null && !s.isWorking, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = { viewModel.save(false) }, enabled = s.preview != null && !s.isWorking, modifier = Modifier.fillMaxWidth()) {
-                        Text("Crea come bozza")
+                    WizardStep.MUSCLES -> {
+                        item { ScreenHeader(title = "Cosa vuoi", accent = "allenare?") }
+                        item { MultiChoiceChips(WIZARD_MUSCLES.map { it to (s.muscleNames[it] ?: it) }, s.muscleIds, a.onToggleMuscle) }
                     }
+                    WizardStep.LEVEL -> {
+                        item { ScreenHeader(title = "Da quanto ti", accent = "alleni?") }
+                        item { LevelTiles(s.level, a.onLevel) }
+                    }
+                    WizardStep.EQUIPMENT -> {
+                        item { ScreenHeader(title = "Che attrezzi", accent = "hai?") }
+                        item { MultiChoiceChips(EQUIPMENT_OPTIONS.map { it.key to it.value }, s.equipment, a.onToggleEquipment) }
+                    }
+                    WizardStep.PREVIEW -> previewItems(s, a)
                 }
-            } else {
-                PlateauButton("Avanti", onClick = viewModel::next, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.lg))
+                s.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
+            }
+            Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (s.step == WizardStep.PREVIEW) {
+                    val ready = s.preview != null && !s.isWorking
+                    PlateauButton("Attiva subito", onClick = { a.onSave(true) }, enabled = ready, modifier = Modifier.fillMaxWidth())
+                    PlateauSecondaryButton("Salva come bozza", onClick = { a.onSave(false) }, enabled = ready)
+                } else {
+                    PlateauButton("Avanti", onClick = a.onNext, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
 }
 
+/** I giorni come orb: quello scelto si accende. */
 @Composable
-private fun Preview(s: GeneratorUiState, goTo: (WizardStep) -> Unit) {
-    if (s.isWorking) {
-        Text("Creazione della scheda…", style = MaterialTheme.typography.bodyLarge)
-        return
-    }
-    if (s.insufficientMuscles.isNotEmpty()) {
-        StepErrorCard(
-            "Non ci sono esercizi adatti per: ${s.insufficientMuscles.joinToString()}. Togli questi gruppi o aggiungi attrezzatura.",
-            "Modifica i gruppi muscolari"
-        ) { goTo(WizardStep.MUSCLES) }
-        TextButton(onClick = { goTo(WizardStep.EQUIPMENT) }) { Text("Modifica l'attrezzatura") }
-        return
-    }
-    val plan = s.preview ?: return
-    Text(plan.name, style = MaterialTheme.typography.headlineMedium)
-    plan.days.forEachIndexed { i, day ->
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("${weekdayName(day.weekday)} · ${day.label}", style = MaterialTheme.typography.titleMedium)
-                day.items.forEach { item ->
-                    Text(
-                        "${s.exerciseNames[item.exerciseId] ?: item.exerciseId}: ${item.sets} × ${item.repsMin}–${item.repsMax}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                s.warnings.filterIsInstance<GeneratorWarning.TimeExceeded>().firstOrNull { it.day == i }?.let {
-                    StepErrorCard("Durata stimata ${it.estimatedMinutes} min: oltre i ${s.minutesPerSession} scelti", "Modifica i minuti") { goTo(WizardStep.MINUTES) }
-                }
+private fun DayOrbs(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        (1..6).forEach { d ->
+            val on = d == selected
+            Box(
+                Modifier
+                    .size(Size.minTouch + Spacing.xs)
+                    .clip(CircleShape)
+                    .then(if (on) Modifier.orb() else Modifier.background(PlateauTheme.extras.glassChip))
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(d) })
+                    .semantics { contentDescription = "$d giorni" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$d", style = NumberMedium, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
-    s.warnings.filterIsInstance<GeneratorWarning.BelowVolumeTarget>().forEach {
-        Text("${s.muscleNames[it.muscleId] ?: it.muscleId}: ${it.sets} serie a settimana, sotto l'obiettivo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Settimana con i giorni proposti accesi (solo lettura). */
+@Composable
+private fun WeekPreview(days: List<Int>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        WeekdayShort.forEachIndexed { i, short ->
+            val on = (i + 1) in days
+            Box(
+                Modifier.size(Size.weekRing).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else PlateauTheme.extras.glassChip),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(short, style = MaterialTheme.typography.labelMedium, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
+
+private fun androidx.compose.foundation.lazy.LazyListScope.previewItems(s: GeneratorUiState, a: GeneratorActions) {
+    if (s.isWorking) { item { SkeletonList(rows = 4) }; return }
+    if (s.insufficientMuscles.isNotEmpty()) {
+        item {
+            GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                AlertLine("Non ci sono esercizi adatti per: ${s.insufficientMuscles.joinToString()}. Togli questi gruppi o aggiungi attrezzatura.")
+                Row {
+                    TextButton(onClick = { a.onGoTo(WizardStep.MUSCLES) }, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Modifica i gruppi", color = PlateauTheme.extras.accentText) }
+                    TextButton(onClick = { a.onGoTo(WizardStep.EQUIPMENT) }, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Modifica gli attrezzi", color = PlateauTheme.extras.accentText) }
+                }
+            }
+        }
+        return
+    }
+    val plan = s.preview ?: return
+    item { ScreenHeader(title = plan.name, accent = "${plan.days.size} giorni") }
+    plan.days.forEachIndexed { i, day ->
+        item(key = "day-$i") {
+            val over = s.warnings.filterIsInstance<GeneratorWarning.TimeExceeded>().firstOrNull { it.day == i }
+            PreviewDayCard(day, i, s.exercises, s.exerciseNames, over?.estimatedMinutes, s.minutesPerSession) { a.onGoTo(WizardStep.MINUTES) }
+        }
+    }
+    val below = s.warnings.filterIsInstance<GeneratorWarning.BelowVolumeTarget>()
+    if (below.isNotEmpty()) item {
+        Text(
+            below.joinToString("\n") { "${s.muscleNames[it.muscleId] ?: it.muscleId}: ${it.sets} serie a settimana, sotto l'obiettivo" },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PreviewDayCard(
+    day: GeneratedDay,
+    index: Int,
+    exercises: Map<String, Exercise>,
+    names: Map<String, String>,
+    overMinutes: Int?,
+    limit: Int,
+    onEditMinutes: () -> Unit,
+) {
+    // I primi due giorni aperti, gli altri chiusi in una riga: si aprono toccandoli
+    var open by rememberSaveable(index) { mutableStateOf(index < 2 || overMinutes != null) }
+    val minutes = overMinutes ?: day.items.sumOf { estimatedMinutes(it.sets, it.restSec) }
+    val error = MaterialTheme.colorScheme.error
+    GlassCard(
+        modifier = if (overMinutes != null) Modifier.border(Size.choiceBorder, error.copy(alpha = 0.5f), MaterialTheme.shapes.medium) else Modifier,
+        onClick = { open = !open },
+        onClickLabel = if (open) "Chiudi ${day.label}" else "Apri ${day.label}",
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(day.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            weekdayName(day.weekday)?.let {
+                Text(it.take(3), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.clip(PillShape).background(PlateauTheme.extras.glassChip).padding(horizontal = Spacing.sm, vertical = Spacing.xxs))
+            }
+            Spacer(Modifier.weight(1f))
+            Text("≈ $minutes min", style = NumberSmall, color = if (overMinutes != null) error else MaterialTheme.colorScheme.onSurface)
+        }
+        if (overMinutes != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { AlertLine("${overMinutes - limit} minuti oltre i $limit scelti") }
+                TextButton(onClick = onEditMinutes, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Modifica", color = PlateauTheme.extras.accentText) }
+            }
+        }
+        if (open) {
+            day.items.forEachIndexed { i, item ->
+                if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                val ex = exercises[item.exerciseId]
+                ExerciseSummaryRow(
+                    name = names[item.exerciseId] ?: item.exerciseId,
+                    muscleId = ex?.primaryMuscleId.orEmpty(),
+                    equipment = ex?.equipment.orEmpty(),
+                    sets = item.sets, repsMin = item.repsMin, repsMax = item.repsMax, restSec = null,
+                    role = ex?.isCompound,
+                )
+            }
+        } else {
+            // Riga chiusa: un pallino per muscolo, numero di esercizi e muscoli
+            val muscles = day.items.mapNotNull { exercises[it.exerciseId]?.primaryMuscleId }.distinct()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                muscles.take(4).forEach { m -> Box(Modifier.size(Size.iconSmall).clip(CircleShape).orb(muscleIcon(m).second)) }
+                Text(
+                    "${day.items.size} esercizi · " + muscles.joinToString(", ") { com.plateau.app.ui.components.muscleName(it) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Avviso leggibile anche senza colore: icona "!" in un cerchio pieno e frase. */
+@Composable
+private fun AlertLine(text: String) {
+    val error = MaterialTheme.colorScheme.error
+    Row(
+        Modifier.clip(MaterialTheme.shapes.extraSmall).background(error.copy(alpha = 0.08f)).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Box(Modifier.size(Size.iconSmall).clip(CircleShape).background(error), contentAlignment = Alignment.Center) {
+            Text("!", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onError)
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall, color = error)
+    }
+}
+
+private val PreviewExercises = listOf(
+    Exercise("sq", "Squat", "[]", "quads", "glutes", "squat", "barbell", 2, true, "", "catalog"),
+    Exercise("bp", "Panca piana", "[]", "chest", "triceps", "push", "barbell", 2, true, "", "catalog"),
+    Exercise("rw", "Rematore con manubri", "[]", "back", "biceps", "pull", "dumbbell", 1, false, "", "catalog"),
+    Exercise("rdl", "Stacco rumeno", "[]", "hamstrings", "glutes", "hinge", "barbell", 2, true, "", "catalog"),
+).associateBy { it.id }
+
+private val PreviewGenerated = GeneratorUiState(
+    step = WizardStep.PREVIEW,
+    furthestStep = WizardStep.PREVIEW,
+    preview = GeneratedPlan("Full body", 2, GoalType.BULK, listOf(
+        GeneratedDay(1, "Full body A", listOf(GeneratedItem("sq", 4, 6, 10, 120), GeneratedItem("bp", 4, 6, 10, 120), GeneratedItem("rw", 3, 8, 12, 90))),
+        GeneratedDay(3, "Full body B", listOf(GeneratedItem("rdl", 4, 6, 10, 150), GeneratedItem("bp", 3, 6, 10, 120))),
+        GeneratedDay(5, "Full body C", listOf(GeneratedItem("sq", 3, 8, 12, 90), GeneratedItem("rw", 3, 8, 12, 90))),
+    )),
+    warnings = listOf(GeneratorWarning.TimeExceeded(1, 68)),
+    exercises = PreviewExercises,
+    exerciseNames = PreviewExercises.mapValues { it.value.name },
+)
+
+@Preview(name = "Generatore · passo 1 · chiaro", widthDp = 380, heightDp = 820)
+@Composable
+private fun GeneratorDaysLight() = PlateauTheme(darkTheme = false) { GeneratorContent(GeneratorUiState(goal = GoalType.BULK), GeneratorActions()) }
+
+@Preview(name = "Generatore · anteprima · chiaro", widthDp = 380, heightDp = 1000)
+@Composable
+private fun GeneratorPreviewLight() = PlateauTheme(darkTheme = false) { GeneratorContent(PreviewGenerated, GeneratorActions()) }
+
+@Preview(name = "Generatore · anteprima · scuro", widthDp = 380, heightDp = 1000)
+@Composable
+private fun GeneratorPreviewDark() = PlateauTheme(darkTheme = true) { GeneratorContent(PreviewGenerated, GeneratorActions()) }

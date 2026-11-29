@@ -11,11 +11,16 @@ sealed class Destination(val route: String, val label: String) {
     data object Photo : Destination("photo", "Foto")
     data class ImportReview(val input: String) : Destination("import-review/${Uri.encode(input)}", "Importa")
 
+    // Schermate figlie (push, tab bar nascosta)
+    data class ExerciseDetail(val exerciseId: String) : Destination("exercise/${Uri.encode(exerciseId)}", "Esercizio")
+    data class PlanDetail(val planId: String) : Destination("plan/${Uri.encode(planId)}", "Scheda")
+    data class PlanEdit(val planId: String) : Destination("plan/${Uri.encode(planId)}/edit", "Modifica scheda")
+    data object NewPlan : Destination("plan-new", "Nuova scheda")
+
     companion object {
         const val importReviewPattern = "import-review/{input}"
+        const val exerciseDetailPattern = "exercise/{exerciseId}"
+        const val planDetailPattern = "plan/{planId}"
+        const val planEditPattern = "plan/{planId}/edit"
     }
 }
-
-// Called from MainActivity navigation and BottomNavBar destination mappings.
-// No prior Destination implementation exists in the navigation package.
-// User instruction: "continua"

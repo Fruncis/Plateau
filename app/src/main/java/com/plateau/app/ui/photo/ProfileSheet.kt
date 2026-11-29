@@ -8,9 +8,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -50,24 +51,36 @@ internal fun ProfileSheetContent(
     saveError: String?,
     onSave: (heightCm: Double, weightKg: Double, birthYear: Int, sexMale: Boolean) -> Unit,
 ) {
-    var height by remember { mutableStateOf(profile?.heightCm?.it().orEmpty()) }
-    var weight by remember { mutableStateOf(profile?.weightKg?.it().orEmpty()) }
-    var birthYear by remember { mutableStateOf(profile?.birthYear?.toString().orEmpty()) }
-    var male by remember { mutableStateOf(profile?.sexMale ?: true) }
+    var height by rememberSaveable { mutableStateOf(profile?.heightCm?.it().orEmpty()) }
+    var weight by rememberSaveable { mutableStateOf(profile?.weightKg?.it().orEmpty()) }
+    var birthYear by rememberSaveable { mutableStateOf(profile?.birthYear?.toString().orEmpty()) }
+    var male by rememberSaveable { mutableStateOf(profile?.sexMale ?: true) }
     // l'errore di un campo compare solo dopo che lo si è toccato, o dopo aver premuto Salva
-    var heightTouched by remember { mutableStateOf(false) }
-    var weightTouched by remember { mutableStateOf(false) }
-    var yearTouched by remember { mutableStateOf(false) }
+    var heightTouched by rememberSaveable { mutableStateOf(false) }
+    var weightTouched by rememberSaveable { mutableStateOf(false) }
+    var yearTouched by rememberSaveable { mutableStateOf(false) }
+    // vero appena l'utente cambia un campo (sesso compreso): da lì in poi il profilo che arriva non sovrascrive nulla
+    var edited by rememberSaveable { mutableStateOf(false) }
+
+    // il profilo può arrivare dopo l'apertura del pannello: lo si carica una volta, se l'utente non ha ancora scritto
+    LaunchedEffect(profile) {
+        if (profile != null && !edited) {
+            height = profile.heightCm.it()
+            weight = profile.weightKg.it()
+            birthYear = profile.birthYear.toString()
+            male = profile.sexMale
+        }
+    }
 
     val input = parseProfileInput(height, weight, birthYear, currentYear)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-        Field("Altezza (cm)", height, { height = it; heightTouched = true }, "180", KeyboardType.Number, input.heightError.takeIf { heightTouched })
-        Field("Peso (kg)", weight, { weight = it; weightTouched = true }, "72,5", KeyboardType.Decimal, input.weightError.takeIf { weightTouched })
-        Field("Anno di nascita", birthYear, { birthYear = it; yearTouched = true }, "1995", KeyboardType.Number, input.birthYearError.takeIf { yearTouched })
+        Field("Altezza (cm)", height, { height = it; heightTouched = true; edited = true }, "180", KeyboardType.Number, input.heightError.takeIf { heightTouched })
+        Field("Peso (kg)", weight, { weight = it; weightTouched = true; edited = true }, "72,5", KeyboardType.Decimal, input.weightError.takeIf { weightTouched })
+        Field("Anno di nascita", birthYear, { birthYear = it; yearTouched = true; edited = true }, "1995", KeyboardType.Number, input.birthYearError.takeIf { yearTouched })
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SectionLabel("Sesso")
-            SegmentedPill(SexLabels, if (male) 0 else 1, onSelect = { male = it == 0 })
+            SegmentedPill(SexLabels, if (male) 0 else 1, onSelect = { male = it == 0; edited = true })
         }
         Text(
             "Servono solo per stimare grasso e FFMI. Restano sul telefono.",

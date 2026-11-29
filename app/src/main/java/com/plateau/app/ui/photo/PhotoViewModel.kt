@@ -11,6 +11,10 @@ import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.domain.body.ComparisonResult
 import com.plateau.app.domain.body.Composition
 import com.plateau.app.domain.body.Measurements
+import com.plateau.app.data.repository.GoalRepository
+import com.plateau.app.domain.model.GoalType
+import com.plateau.app.domain.service.KcalAdvice
+import com.plateau.app.domain.usecase.KcalAdviceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,19 +41,51 @@ data class PhotoUiState(
 )
 
 @HiltViewModel
-class PhotoViewModel @Inject constructor(private val repository: BodyPhotoRepository) : ViewModel() {
+class PhotoViewModel @Inject constructor(
+    private val repository: BodyPhotoRepository,
+    private val kcalAdvice: KcalAdviceUseCase,
+    private val goalRepository: GoalRepository,
+) : ViewModel() {
 
     private val pose = MutableStateFlow(CapturePose.FRONT)
+    /** Foto scelta come "prima" nel confronto; null = la precedente della stessa posa. */
+    private val compareWith = MutableStateFlow<String?>(null)
 
     val state: StateFlow<PhotoUiState> =
-        combine(repository.observeReports(), repository.observeProfile(), pose) { reports, profile, p ->
-            buildPhotoUiState(reports, profile, p, Calendar.getInstance().get(Calendar.YEAR))
+        combine(repository.observeReports(), repository.observeProfile(), pose, compareWith) { reports, profile, p, base ->
+            buildPhotoUiState(reports, profile, p, Calendar.getInstance().get(Calendar.YEAR), base)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotoUiState())
 
+    /** Obiettivo globale (lo stesso di Progressi e del generatore). */
+    val goal: StateFlow<GoalType> = goalRepository.observeCurrent()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalType.MAINTENANCE)
+
+    /** Calorie dai dati reali (profilo, peso a 7 giorni, sedute); null mentre si calcola. */
+    private val _kcal = MutableStateFlow<KcalAdvice?>(null)
+    val kcal: StateFlow<KcalAdvice?> = _kcal
+
+    init { refreshKcal() }
+
+    private fun refreshKcal() {
+        viewModelScope.launch {
+            _kcal.value = try { kcalAdvice.advice() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
+    }
+
+    fun selectGoal(goal: GoalType) {
+        viewModelScope.launch { goalRepository.set(goal); _kcal.value = kcalAdvice.advice() }
+    }
+
     fun selectPose(pose: CapturePose) {
         this.pose.value = pose
+        compareWith.value = null
+    }
+
+    /** Confronta l'ultima foto con [photoId] invece che con la precedente. */
+    fun compareWith(photoId: String) {
+        compareWith.value = photoId
     }
 
     /** Salva il profilo e poi chiama [onResult] (true se riuscito); lo stato si aggiorna dal Flow del profilo. */
@@ -57,6 +93,7 @@ class PhotoViewModel @Inject constructor(private val repository: BodyPhotoReposi
         viewModelScope.launch {
             val ok = try {
                 repository.saveProfile(heightCm, weightKg, birthYear, sexMale)
+                refreshKcal()
                 true
             } catch (e: CancellationException) {
                 throw e
@@ -91,12 +128,13 @@ internal fun buildPhotoUiState(
     profile: BodyProfile?,
     pose: CapturePose,
     currentYear: Int,
+    compareWithId: String? = null,
 ): PhotoUiState {
     val sorted = reports.sortedByDescending { it.photo.date }
     val history = sorted.filter { it.capturePose() == pose }
     val analysed = history.filter { it.result != null }
     val latest = analysed.getOrNull(0)
-    val previous = analysed.getOrNull(1)
+    val previous = analysed.firstOrNull { it.photo.id == compareWithId && it != latest } ?: analysed.getOrNull(1)
     val comparison = if (latest != null && previous != null) BodyComparison.compare(latest.result!!, previous.result!!) else null
 
     val composition = profile?.let { p ->

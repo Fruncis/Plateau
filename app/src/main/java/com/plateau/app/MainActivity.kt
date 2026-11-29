@@ -230,7 +230,8 @@ fun AppNavHost(
                 }
                 PhotoScreen(
                     viewModel = photoViewModel,
-                    onOpenDiscover = { goTab(Destination.Discover) },
+                    // "Allena in Scopri" dal dettaglio di una regione: Scopri già filtrato su quel muscolo
+                    onOpenDiscover = { muscle -> lastTab.value = Destination.Discover; navController.navigate(Destination.discoverRoute(muscle)) { launchSingleTop = true } },
                     onTakePhoto = { pose -> navController.navigate(Destination.PhotoCapture(pose).route) },
                 )
             }
@@ -311,9 +312,11 @@ fun AppNavHost(
                 enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
                 popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
             ) {
-                ProfileSetupScreen(viewModel = hiltViewModel<ProfileSetupViewModel>(), onDone = {
-                    if (!navController.popBackStack()) navController.navigate(Destination.Home.route)
-                })
+                ProfileSetupScreen(
+                    viewModel = hiltViewModel<ProfileSetupViewModel>(),
+                    onDone = { if (!navController.popBackStack()) navController.navigate(Destination.Home.route) },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(
                 route = Destination.photoCapturePattern,

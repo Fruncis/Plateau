@@ -2,211 +2,246 @@ package com.plateau.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import com.plateau.app.domain.model.PlanDayWithExercises
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.GlowBackdrop
-import com.plateau.app.ui.components.MuscleChip
+import com.plateau.app.ui.components.MetricCard
+import com.plateau.app.ui.components.MuscleCarousel
+import com.plateau.app.ui.components.MuscleSlot
+import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.components.PlateauMark
-import com.plateau.app.ui.navigation.Destination
-import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.ProfileAvatar
+import com.plateau.app.ui.components.Sparkline
+import com.plateau.app.ui.components.WeekRings
+import com.plateau.app.ui.components.muscleName
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.plans.WeekdayNames
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
-import com.plateau.app.domain.model.PlanDetail
+import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+/** Allenamento di un giorno già pronto per la UI. */
+data class TodayUi(val label: String, val slots: List<MuscleSlot>, val exerciseCount: Int, val minutes: Int)
+
+/**
+ * Settimana della scheda attiva: un allenamento (o null = riposo) per ogni giorno ISO, lunedì → domenica.
+ * [hasPlan] = false quando non c'è nessuna scheda attiva.
+ */
+data class WeekUi(val hasPlan: Boolean, val days: List<TodayUi?>)
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    currentDestination: Destination = Destination.Home,
-    onNavigate: (Destination) -> Unit
+    onStartSession: () -> Unit,
+    onNewPlan: () -> Unit,
 ) {
-    val activePlan by viewModel.activePlan.collectAsStateWithLifecycle()
+    val plan by viewModel.activePlan.collectAsState()
+    val week = WeekUi(
+        hasPlan = plan != null,
+        days = (1..7).map { iso -> plan?.days?.firstOrNull { it.day.weekday == iso }?.toUi() },
+    )
+    HomeContent(
+        week = week,
+        todayIndex = viewModel.isoWeekday - 1,
+        // TODO: volume fatto per giorno dalle sessioni della settimana
+        weekVolume = listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0f, 0f).take(viewModel.isoWeekday) + List(7 - viewModel.isoWeekday) { 0f },
+        onStartSession = onStartSession,
+        onNewPlan = onNewPlan,
+    )
+}
+
+/** Muscoli del giorno ordinati per numero di serie; durata stimata con 40 s per serie più il recupero. */
+private fun PlanDayWithExercises.toUi(): TodayUi {
+    val slots = exercises
+        .groupBy { it.exercise.primaryMuscleId }
+        .map { (id, list) -> MuscleSlot(id, muscleName(id), list.sumOf { it.planExercise.sets }) }
+        .sortedByDescending { it.sets }
+    val seconds = exercises.sumOf { it.planExercise.sets * (it.planExercise.restSec + 40) }
+    return TodayUi(day.label, slots, exercises.size, (seconds / 60).coerceAtLeast(1))
+}
+
+@Composable
+private fun HomeContent(
+    week: WeekUi,
+    todayIndex: Int,
+    weekVolume: List<Float>,
+    onStartSession: () -> Unit,
+    onNewPlan: () -> Unit,
+) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val pager = rememberPagerState(initialPage = todayIndex) { 7 }
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
 
     GlowBackdrop {
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
-            // Main content
-            androidx.compose.foundation.layout.Box(modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = Size.tabBarHeight + Spacing.xl)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(Spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Header with date and day title
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PlateauMark()
-                        Column {
-                            Text("Oggi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-                            Text(formatToday(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    ProfileAvatar(initial = null) // TODO: iniziale dal profilo utente
+                    Text(formatDay(pager.currentPage, todayIndex), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+                    CircleIconButton(PlateauIcons.Plus, contentDescription = "Nuova scheda", onClick = onNewPlan)
+                }
+            }
+            item {
+                WeekRings(
+                    values = weekVolume,
+                    todayIndex = todayIndex,
+                    selectedIndex = pager.currentPage,
+                    onSelect = { i -> scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = Motion.standard(Motion.Duration.long)) } },
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
+            }
+            item {
+                if (!week.hasPlan) {
+                    Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        EmptyState("Nessuna scheda attiva", "Crea una scheda dal bottone + per vedere qui la tua settimana.", Modifier.padding(vertical = Spacing.lg))
+                        PlateauButton("Crea una scheda", onClick = onNewPlan, modifier = Modifier.fillMaxWidth())
                     }
-
-                    // Week strip
-                    WeekStrip(viewModel.currentWeekday)
-
-                    // Active workout card
-                    activePlan?.let { plan ->
-                        viewModel.getTodaysWorkout(plan)?.let { todaysWorkout ->
-                            ActiveWorkoutCard(todaysWorkout)
-                        } ?: RestDayCard()
-                    } ?: EmptyStateCard()
-
-                    // Last PR card
-                    LastPRCard()
+                } else {
+                    // Scorri a destra e a sinistra tra i giorni della settimana
+                    HorizontalPager(state = pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                        DayPage(
+                            day = week.days[page],
+                            dayIndex = page,
+                            isToday = page == todayIndex,
+                            onStartSession = onStartSession,
+                            onBackToToday = { scope.launch { pager.animateScrollToPage(todayIndex) } },
+                        )
+                    }
                 }
+            }
+            item {
+                // TODO: ultimo record dal ProgressRepository
+                MetricCard(
+                    icon = PlateauIcons.Flame,
+                    value = "100 kg × 8",
+                    caption = "Record panca · +2,5 kg",
+                    tone = OrbTone.Ember,
+                    trailing = { Sparkline(listOf(60f, 62f, 61f, 66f, 70f, 72f, 78f), contentDescription = "Carico in crescita") },
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
             }
         }
     }
 }
 
-private fun formatToday(): String {
-    val cal = java.util.Calendar.getInstance()
-    val days = arrayOf("Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato")
-    val months = arrayOf("Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre")
-    return "${days[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]} ${cal.get(java.util.Calendar.DAY_OF_MONTH)} ${months[cal.get(java.util.Calendar.MONTH)]}"
-}
-
+/** Una pagina della settimana: allenamento o riposo di quel giorno. */
 @Composable
-private fun WeekStrip(currentDay: Int) {
-    val days = listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        days.forEachIndexed { index, day ->
-            val isToday = index == currentDay
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-                color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(day, style = MaterialTheme.typography.labelMedium, color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                    Text("${index + 1}", style = MaterialTheme.typography.bodyMedium, color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+private fun DayPage(day: TodayUi?, dayIndex: Int, isToday: Boolean, onStartSession: () -> Unit, onBackToToday: () -> Unit) {
+    val accent = PlateauTheme.extras.accentText
+    val dayName = WeekdayNames[dayIndex]
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (day == null) {
+            EmptyState(
+                title = if (isToday) "Giorno di riposo" else "$dayName: riposo",
+                body = if (isToday) "Il masso resta in cima. Recupera per la prossima seduta." else "Nessun allenamento in programma.",
+                modifier = Modifier.padding(vertical = Spacing.lg),
+            )
+            if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
+            return@Column
         }
-    }
-}
-
-@Composable
-private fun ActiveWorkoutCard(workout: PlanDetail.PlanDayWithExercises) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
+        Text(
+            buildAnnotatedString {
+                append(if (isToday) "Oggi tocca a ${day.label}.\nIl masso " else "$dayName: ${day.label}.\nIl masso ")
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = accent)) { append(if (isToday) "sale." else "aspetta.") }
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (day.exerciseCount == 0) {
+            Text(
+                "Nessun esercizio ancora. Aggiungili da Scopri o da Modifica scheda.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(workout.day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                workout.exercises.firstOrNull()?.exercise?.let { ex ->
-                    MuscleChip(ex.name, emphasized = true)
-                }
-            }
-
-            workout.exercises.forEach { pe ->
-                val exercise = pe.exercise
-                val lastSet = pe.lastSets.firstOrNull()
-                val setsReps = "${pe.planExercise.sets} × ${pe.planExercise.repsMin}–${pe.planExercise.repsMax}"
-                val lastSetText = lastSet?.let { "${it.weight.toInt()} kg × ${it.reps}" } ?: "Nessun log"
-                ExerciseRow(exercise.name, setsReps, lastSetText)
-            }
+            )
+            return@Column
         }
+        MuscleCarousel(day.slots)
+        Text(
+            "${day.label} · ${if (day.exerciseCount == 1) "1 esercizio" else "${day.exerciseCount} esercizi"} · circa ${day.minutes} min",
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Una sola azione piena: oggi si inizia, gli altri giorni si può allenare in anticipo
+        if (isToday) PlateauButton("Inizia allenamento", onClick = onStartSession, modifier = Modifier.fillMaxWidth())
+        else PlateauSecondaryButton("Allena ${day.label} adesso", onClick = onStartSession, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
-@Composable
-private fun ExerciseRow(name: String, setsReps: String, lastSet: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(crossAxisSize = androidx.compose.ui.layout.LayoutWeight(fill = true)) {
-            Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(setsReps, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(lastSet, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        }
-    }
+/** "Sabato 28 nov" per oggi, "Lunedì 30 nov" per gli altri giorni della settimana corrente. */
+private fun formatDay(pageIndex: Int, todayIndex: Int): String {
+    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, pageIndex - todayIndex) }
+    val months = arrayOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+    return "${WeekdayNames[pageIndex]} ${cal.get(Calendar.DAY_OF_MONTH)} ${months[cal.get(Calendar.MONTH)]}"
 }
 
+private val SampleToday = TodayUi(
+    label = "Push A",
+    slots = listOf(MuscleSlot("chest", "Petto", 12), MuscleSlot("shoulders", "Spalle", 6), MuscleSlot("triceps", "Tricipiti", 6)),
+    exerciseCount = 5,
+    minutes = 55,
+)
+private val SampleWeek = WeekUi(true, listOf(SampleToday, null, SampleToday.copy(label = "Pull A", slots = listOf(MuscleSlot("back", "Dorso", 12), MuscleSlot("biceps", "Bicipiti", 6))), null, SampleToday, SampleToday, null))
+
+@Preview(name = "Oggi · scuro", widthDp = 380, heightDp = 820)
 @Composable
-private fun RestDayCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("😴", style = MaterialTheme.typography.displayLarge)
-            Text("Giorno di riposo", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text("Recupera per la prossima seduta", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+private fun HomeDarkPreview() = PlateauTheme(darkTheme = true) {
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
 }
 
+@Preview(name = "Oggi · chiaro", widthDp = 380, heightDp = 820)
 @Composable
-private fun EmptyStateCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("📋", style = MaterialTheme.typography.displayLarge)
-            Text("Nessuna scheda attiva", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text("Vai su Schede per crearne una", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+private fun HomeLightPreview() = PlateauTheme(darkTheme = false) {
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
 }
 
+@Preview(name = "Oggi · riposo", widthDp = 380, heightDp = 820)
 @Composable
-private fun LastPRCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Ultimo record", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(crossAxisSize = androidx.compose.ui.layout.LayoutWeight(fill = true)) {
-                    Text("Panca piana", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text("100 kg × 8 (e1RM 127 kg)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("+2,5 kg", style = MaterialTheme.typography.numberLarge, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
+private fun HomeRestPreview() = PlateauTheme(darkTheme = false) {
+    HomeContent(SampleWeek, 6, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), {}, {})
 }

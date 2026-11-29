@@ -23,4 +23,13 @@ interface BodyPhotoDao {
 
     @Query("SELECT * FROM body_photos WHERE date >= :startDate AND date <= :endDate ORDER BY date DESC")
     fun getByDateRange(startDate: Long, endDate: Long): Flow<List<BodyPhoto>>
+
+    @Query("SELECT * FROM body_photos ORDER BY date DESC")
+    fun observeAll(): Flow<List<BodyPhoto>>
+
+    @Query("SELECT * FROM body_photos WHERE pose = :pose ORDER BY date DESC LIMIT 1")
+    suspend fun getLatestByPoseOnce(pose: String): BodyPhoto?
+
+    @Query("DELETE FROM body_photos WHERE id = :id")
+    suspend fun deleteById(id: String)
 }

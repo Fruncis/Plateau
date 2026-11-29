@@ -256,8 +256,8 @@ private fun AddToPlanSheet(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ValueStepper(sets.toDouble(), "$sets", "serie", { if (sets > 1) sets-- }, { sets++ }, "Una serie in meno", "Una serie in più", Modifier.weight(1f))
-            ValueStepper(repsMin.toDouble(), "$repsMin–$repsMax", "reps", { if (repsMin > 1) repsMin-- }, { repsMin++ }, "Meno ripetizioni", "Più ripetizioni", Modifier.weight(1f))
+            ValueStepper(sets.toDouble(), "$sets", "serie", { if (sets > 1) sets-- }, { sets++ }, "Una serie in meno", "Una serie in più", Modifier.weight(1f), canMinus = sets > 1)
+            ValueStepper(repsMin.toDouble(), "$repsMin–$repsMax", "reps", { if (repsMin > 1) repsMin-- }, { repsMin++ }, "Meno ripetizioni", "Più ripetizioni", Modifier.weight(1f), canMinus = repsMin > 1)
         }
         val day = plan.days[selected.coerceIn(0, plan.days.lastIndex)]
         PlateauButton("Aggiungi a ${day.day.label}", onClick = { onAdd(day.day.id, day.day.label, sets, repsMin, repsMax) }, modifier = Modifier.fillMaxWidth())

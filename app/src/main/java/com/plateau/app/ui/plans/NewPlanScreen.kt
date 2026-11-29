@@ -129,6 +129,7 @@ private fun NewPlanContent(
                             onMinus = { if (count > 1) { count--; rebuild() } },
                             onPlus = { if (count < 7) { count++; rebuild() } },
                             minusLabel = "Un giorno in meno", plusLabel = "Un giorno in più",
+                            canMinus = count > 1, canPlus = count < 7,
                         )
                     }
                 }

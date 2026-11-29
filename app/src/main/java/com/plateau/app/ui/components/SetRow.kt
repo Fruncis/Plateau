@@ -44,6 +44,10 @@ import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 import com.plateau.app.ui.theme.rememberReducedMotion
+import com.plateau.app.ui.theme.rememberShake
+import com.plateau.app.ui.theme.shake
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 enum class SetState { Done, Current, Upcoming }
 
@@ -119,7 +123,10 @@ private fun CheckMark(done: Boolean, reduced: Boolean) {
     }
 }
 
-/** Correzione rapida di un valore della serie corrente: − valore unità +. */
+/**
+ * Correzione rapida di un valore della serie corrente: − valore unità +.
+ * Con [canMinus] o [canPlus] = false il valore è al limite: premere il tasto fa oscillare lo stepper e vibra (errore di inserimento).
+ */
 @Composable
 fun ValueStepper(
     value: Double,
@@ -130,19 +137,23 @@ fun ValueStepper(
     minusLabel: String,
     plusLabel: String,
     modifier: Modifier = Modifier,
+    canMinus: Boolean = true,
+    canPlus: Boolean = true,
 ) {
+    val shake = rememberShake()
+    val scope = rememberCoroutineScope()
     Row(
-        modifier.glass(PillShape).padding(Spacing.xs),
+        modifier.shake(shake).glass(PillShape).padding(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        CircleIconButton(PlateauIcons.Minus, minusLabel, onMinus)
+        CircleIconButton(PlateauIcons.Minus, minusLabel, onClick = { if (canMinus) onMinus() else scope.launch { shake.shake() } })
         // Valore sopra, unità sotto: entra anche quando lo stepper è stretto (es. "8–10" reps)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             RollingNumber(value, text, NumberMedium, MaterialTheme.colorScheme.onSurface)
             Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        CircleIconButton(PlateauIcons.Plus, plusLabel, onPlus)
+        CircleIconButton(PlateauIcons.Plus, plusLabel, onClick = { if (canPlus) onPlus() else scope.launch { shake.shake() } })
     }
 }
 

@@ -234,12 +234,14 @@ private fun ExerciseEditor(pe: PlanExerciseWithDetails, actions: PlanEditorActio
                 onMinus = { if (p.sets > 1) actions.update(p.copy(sets = p.sets - 1)) },
                 onPlus = { actions.update(p.copy(sets = p.sets + 1)) },
                 minusLabel = "Una serie in meno", plusLabel = "Una serie in più", modifier = Modifier.weight(1f),
+                canMinus = p.sets > 1,
             )
             ValueStepper(
                 p.repsMin.toDouble(), if (p.repsMin == p.repsMax) "${p.repsMin}" else "${p.repsMin}–${p.repsMax}", "reps",
                 onMinus = { if (p.repsMin > 1) actions.update(p.copy(repsMin = p.repsMin - 1, repsMax = p.repsMax - 1)) },
                 onPlus = { actions.update(p.copy(repsMin = p.repsMin + 1, repsMax = p.repsMax + 1)) },
                 minusLabel = "Meno ripetizioni", plusLabel = "Più ripetizioni", modifier = Modifier.weight(1f),
+                canMinus = p.repsMin > 1,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -249,12 +251,14 @@ private fun ExerciseEditor(pe: PlanExerciseWithDetails, actions: PlanEditorActio
                 onMinus = { actions.update(p.copy(targetWeight = (kg - 2.5).takeIf { it > 0.0 })) },
                 onPlus = { actions.update(p.copy(targetWeight = kg + 2.5)) },
                 minusLabel = "Togli 2,5 kg", plusLabel = "Aggiungi 2,5 kg", modifier = Modifier.weight(1f),
+                canMinus = p.targetWeight != null,
             )
             ValueStepper(
                 p.restSec.toDouble(), "${p.restSec}", "s",
                 onMinus = { if (p.restSec > 15) actions.update(p.copy(restSec = p.restSec - 15)) },
                 onPlus = { actions.update(p.copy(restSec = p.restSec + 15)) },
                 minusLabel = "Recupero più breve", plusLabel = "Recupero più lungo", modifier = Modifier.weight(1f),
+                canMinus = p.restSec > 15,
             )
         }
     }

@@ -33,6 +33,7 @@ import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.ScreenHeader
 import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SkeletonList
 import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
@@ -74,7 +75,7 @@ private fun PlansContent(
                 }
             }
             when {
-                active is Loadable.Loading -> Unit
+                active is Loadable.Loading -> item { SkeletonList(rows = 4) }
                 plan == null -> {
                     item { EmptyState("Nessuna scheda attiva", "Crea una scheda con i tuoi giorni di allenamento, poi aggiungi gli esercizi da Scopri.", Modifier.padding(vertical = Spacing.lg)) }
                     item { PlateauButton("Crea la tua prima scheda", onClick = onNewPlan, modifier = Modifier.fillMaxWidth()) }

@@ -175,12 +175,14 @@ private fun SessionContent(exercises: List<SessionExercise>, onBack: () -> Unit,
                             value = currentWeight, text = currentWeight.it(), unit = "kg",
                             onMinus = { weightDelta -= 2.5 }, onPlus = { weightDelta += 2.5 },
                             minusLabel = "Togli 2,5 kg", plusLabel = "Aggiungi 2,5 kg",
+                            canMinus = currentWeight >= 2.5,
                             modifier = Modifier.weight(1f),
                         )
                         ValueStepper(
                             value = currentReps.toDouble(), text = "$currentReps", unit = "reps",
                             onMinus = { if (currentReps > 1) repsDelta-- }, onPlus = { repsDelta++ },
                             minusLabel = "Una ripetizione in meno", plusLabel = "Una ripetizione in più",
+                            canMinus = currentReps > 1,
                             modifier = Modifier.weight(1f),
                         )
                     }

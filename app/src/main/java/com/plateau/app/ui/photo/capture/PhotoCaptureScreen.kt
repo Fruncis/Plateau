@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.util.Size as AndroidSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview as CameraXPreview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
@@ -134,7 +136,7 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit) {
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setResolutionSelector(ratio43())
+            .setResolutionSelector(captureResolution())
             .build()
     }
     val currentLens by rememberUpdatedState(lensFacing)
@@ -419,6 +421,20 @@ private fun CameraPreview(
     }
     AndroidView(factory = { previewView }, modifier = modifier)
 }
+
+/**
+ * Scatto limitato a circa 2560 × 1920: sui sensori da 12–50 MP CameraX sceglierebbe l'uscita più grande
+ * e toBitmap() la decodificherebbe intera (decine o centinaia di MB). Prima la misura più vicina sotto, poi sopra.
+ */
+private fun captureResolution() = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .setResolutionStrategy(
+        ResolutionStrategy(
+            AndroidSize(MaxSide, MaxSide * 3 / 4),
+            ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+        )
+    )
+    .build()
 
 private fun ratio43() = ResolutionSelector.Builder()
     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)

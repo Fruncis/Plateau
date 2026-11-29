@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -58,6 +59,12 @@ class PhotoCaptureViewModel @Inject constructor(
     private val _shutter = Channel<Unit>(Channel.CONFLATED)
     val shutter: Flow<Unit> = _shutter.receiveAsFlow()
 
+    /** true da "Scatta" (o dalla scelta in galleria) fino al risultato: impedisce doppi scatti e doppi salvataggi. */
+    private val inFlight = AtomicBoolean(false)
+
+    /** true tra il segnale di scatto e la bitmap consegnata da capture(). */
+    private val awaitingShot = AtomicBoolean(false)
+
     private var referenceJob: Job? = null
     private var countdownJob: Job? = null
 
@@ -78,11 +85,9 @@ class PhotoCaptureViewModel @Inject constructor(
 
     /** Bottone "Scatta": subito, oppure dopo 5 secondi se il timer è attivo. */
     fun requestShot() {
-        val s = _state.value
-        if (s is CaptureState.Countdown || s is CaptureState.Analyzing || s is CaptureState.Done) return
+        if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
         if (!_timerEnabled.value) {
-            _state.value = CaptureState.Idle
-            _shutter.trySend(Unit)
+            shoot()
             return
         }
         countdownJob = viewModelScope.launch {
@@ -90,13 +95,29 @@ class PhotoCaptureViewModel @Inject constructor(
                 _state.value = CaptureState.Countdown(n)
                 delay(1_000)
             }
-            _state.value = CaptureState.Idle
-            _shutter.trySend(Unit)
+            shoot()
         }
+    }
+
+    /** Da qui in poi la schermata mostra "Analisi in corso…": i bottoni restano spenti fino al risultato. */
+    private fun shoot() {
+        _state.value = CaptureState.Analyzing
+        awaitingShot.set(true)
+        _shutter.trySend(Unit)
     }
 
     /** Foto già dritta (e specchiata per la frontale): la analizza e la salva. */
     fun capture(bitmap: Bitmap, goal: String = DEFAULT_GOAL) {
+        // Accetta la bitmap dello scatto atteso, oppure una chiamata diretta se nulla è in corso.
+        val claimed = awaitingShot.compareAndSet(true, false) || inFlight.compareAndSet(false, true)
+        if (!claimed || _state.value is CaptureState.Done) {
+            bitmap.recycle()
+            return
+        }
+        analyze(bitmap, goal)
+    }
+
+    private fun analyze(bitmap: Bitmap, goal: String) {
         _state.value = CaptureState.Analyzing
         viewModelScope.launch {
             val result = try {
@@ -104,19 +125,27 @@ class PhotoCaptureViewModel @Inject constructor(
             } finally {
                 bitmap.recycle()
             }
-            _state.value = result.fold(
-                onSuccess = { CaptureState.Done },
-                onFailure = { CaptureState.Error(it.message ?: ANALYSIS_FAILED) },
+            // Dopo Done inFlight resta true: niente altri scatti mentre la schermata si chiude.
+            result.fold(
+                onSuccess = { _state.value = CaptureState.Done },
+                onFailure = { fail(it.message ?: ANALYSIS_FAILED) },
             )
         }
     }
 
     fun onCaptureFailed() {
-        _state.value = CaptureState.Error(CAPTURE_FAILED)
+        if (!awaitingShot.compareAndSet(true, false)) return
+        fail(CAPTURE_FAILED)
+    }
+
+    private fun fail(message: String) {
+        _state.value = CaptureState.Error(message)
+        inFlight.set(false)
     }
 
     /** Foto scelta dalla galleria: ImageDecoder applica l'orientamento EXIF; il lato lungo resta entro 2560 px. */
     fun importFromGallery(uri: Uri, goal: String = DEFAULT_GOAL) {
+        if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
         _state.value = CaptureState.Analyzing
         viewModelScope.launch {
             val bitmap = try {
@@ -128,7 +157,7 @@ class PhotoCaptureViewModel @Inject constructor(
             } catch (e: OutOfMemoryError) {
                 null
             }
-            if (bitmap == null) _state.value = CaptureState.Error(IMPORT_FAILED) else capture(bitmap, goal)
+            if (bitmap == null) fail(IMPORT_FAILED) else analyze(bitmap, goal)
         }
     }
 

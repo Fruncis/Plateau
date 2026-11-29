@@ -1,6 +1,12 @@
 package com.plateau.app.ui.plans
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,9 +35,11 @@ import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.muscleIcon
 import com.plateau.app.ui.components.muscleName
 import com.plateau.app.ui.components.orb
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.staggerIn
 
 /** Muscoli di un giorno, in ordine di serie: "Petto, Spalle, Tricipiti". */
 fun PlanDayWithExercises.muscles(): String =
@@ -50,41 +59,75 @@ fun PlanChips(plan: PlanDetail) {
     }
 }
 
-/** Elenco compatto dei giorni (Schede): orb sul giorno di oggi, freccia per aprire. */
+/**
+ * Elenco compatto dei giorni (Schede): orb sul giorno di oggi, freccia per aprire.
+ * Un giorno senza esercizi invita ad aggiungerli ([onAddExercises]) invece di dire solo "Nessun esercizio".
+ */
 @Composable
-fun PlanDaysList(days: List<PlanDayWithExercises>, todayIso: Int, onOpenDay: (PlanDayWithExercises) -> Unit) {
+fun PlanDaysList(
+    days: List<PlanDayWithExercises>,
+    todayIso: Int,
+    onOpenDay: (PlanDayWithExercises) -> Unit,
+    onAddExercises: ((PlanDayWithExercises) -> Unit)? = null,
+) {
+    // Timeline: i giorni sono una sequenza vera, quindi una linea li collega e l'orb segna dove sei oggi
+    val line = MaterialTheme.colorScheme.outline
     GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
         days.forEachIndexed { i, day ->
-            if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
             val today = day.day.weekday == todayIso
+            val empty = day.exercises.isEmpty() && onAddExercises != null
             Row(
                 Modifier
+                    .staggerIn(i)
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
                     .heightIn(min = Size.setRowMin)
-                    .clickable(role = Role.Button, onClickLabel = "Apri ${day.day.label}") { onOpenDay(day) }
-                    .padding(vertical = Spacing.sm),
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (empty) "Aggiungi esercizi a ${day.day.label}" else "Apri ${day.day.label}",
+                    ) { if (empty) onAddExercises?.invoke(day) else onOpenDay(day) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                DayDot(today)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Box(
+                    Modifier
+                        .width(Size.icon)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            val x = size.width / 2
+                            val cy = size.height / 2
+                            val w = Size.hairline.toPx() * 2
+                            // la linea si ferma prima del pallino, così il vetro non la lascia trasparire
+                            val gap = (if (today) Size.icon else Size.dot).toPx() / 2 + Spacing.xs.toPx()
+                            if (i > 0) drawLine(line, Offset(x, 0f), Offset(x, cy - gap), w)
+                            if (i < days.lastIndex) drawLine(line, Offset(x, cy + gap), Offset(x, size.height), w)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { DayDot(today, large = today) }
+                Column(Modifier.weight(1f).padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     Text(day.day.label, style = MaterialTheme.typography.titleMedium, color = if (today) PlateauTheme.extras.accentText else MaterialTheme.colorScheme.onSurface)
                     Text(
-                        listOfNotNull(weekdayName(day.day.weekday), day.muscles(), if (today) "oggi" else null).joinToString(" · "),
+                        listOfNotNull(weekdayName(day.day.weekday), if (empty) null else day.muscles(), if (today) "oggi" else null).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Chevron()
+                if (empty) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Icon(PlateauIcons.Plus, contentDescription = null, tint = PlateauTheme.extras.accentText, modifier = Modifier.size(Size.iconSmall))
+                        Text("Aggiungi esercizi", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
+                    }
+                } else Chevron()
             }
         }
     }
 }
 
+/** Pallino del giorno: orb pieno per oggi ([large] = più grande, nella timeline), anello vuoto sullo sfondo della card per gli altri. */
 @Composable
-fun DayDot(active: Boolean) {
+fun DayDot(active: Boolean, large: Boolean = false) {
     Box(
-        Modifier.size(Size.dot).then(
+        Modifier.size(if (large) Size.icon else Size.dot).then(
             if (active) Modifier.orb()
             else Modifier.border(Size.hairline * 2, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), CircleShape),
         ),

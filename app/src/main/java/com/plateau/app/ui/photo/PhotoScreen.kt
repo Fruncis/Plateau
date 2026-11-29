@@ -39,6 +39,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import com.plateau.app.ui.components.GlowMood
+import com.plateau.app.ui.components.TabBarScrim
+import com.plateau.app.ui.components.orb
 import coil.compose.AsyncImage
 import com.plateau.app.data.local.entity.BodyPhoto
 import com.plateau.app.data.repository.PhotoReport
@@ -155,7 +175,7 @@ private fun PhotoContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val latest = state.latest?.result
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Studio) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -164,7 +184,7 @@ private fun PhotoContent(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item { ScreenHeader(eyebrow = "Foto e report", title = "Come stai", accent = "cambiando") }
+            item { ScreenHeader(title = "Come stai cambiando") }
             item {
                 SegmentedPill(PoseLabels, Poses.indexOf(state.selectedPose), onSelect = { onSelectPose(Poses[it]) })
             }
@@ -196,6 +216,13 @@ private fun PhotoContent(
                 Note("Le percentuali di affidabilità stimano la qualità della misura (luce, posa, inquadratura, metodo). Non sono un'accuratezza clinica.")
             }
         }
+        // Velo dietro il bottone fisso: la card kcal sfuma sotto il bottone invece di esserne tagliata
+        TabBarScrim(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(Size.tabBarHeight + Size.buttonHeight + Spacing.xxl),
+        )
         PlateauButton(
             text = "Scatta foto guidata",
             icon = PlateauIcons.Camera,
@@ -233,12 +260,11 @@ private fun PhotoContent(
 private fun ComparisonCard(state: PhotoUiState, onDelete: (BodyPhoto) -> Unit) {
     val extras = PlateauTheme.extras
     GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        val shown = listOfNotNull(state.previous, state.latest)
-        if (shown.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                shown.forEach { PhotoFrame(it.photo, Modifier.weight(1f)) }
-            }
-        }
+        val before = state.previous?.photo
+        val after = state.latest?.photo
+        // Protagonista di Foto: prima e dopo sovrapposti, la maniglia scopre l'uno o l'altro
+        if (before != null && after != null) CompareSlider(before, after)
+        else (after ?: before)?.let { PhotoFrame(it, Modifier.fillMaxWidth()) }
         val comparison = state.comparison
         when {
             comparison != null -> {
@@ -273,6 +299,85 @@ private fun ComparisonCard(state: PhotoUiState, onDelete: (BodyPhoto) -> Unit) {
         Column {
             state.history.forEach { HistoryRow(it, onDelete) }
         }
+    }
+}
+
+/**
+ * Confronto prima/dopo: le due foto stanno una sopra l'altra; la maniglia orb si trascina o si tocca in un punto,
+ * e la foto "dopo" si scopre da destra. Parte a metà. Nessuna animazione propria: segue il dito.
+ */
+@Composable
+private fun CompareSlider(before: BodyPhoto, after: BodyPhoto, modifier: Modifier = Modifier) {
+    val shape = MaterialTheme.shapes.small
+    val beforeLabel = shortDate(before.date)
+    val afterLabel = shortDate(after.date)
+    var split by rememberSaveable { mutableFloatStateOf(0.5f) }
+    val outline = MaterialTheme.colorScheme.outline
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(Size.compareHeight)
+            .clip(shape)
+            .border(Size.hairline, outline, shape)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ -> split = (change.position.x / size.width).coerceIn(0.05f, 0.95f) }
+            }
+            .pointerInput(Unit) { detectTapGestures { o -> split = (o.x / size.width).coerceIn(0.05f, 0.95f) } }
+            .semantics {
+                contentDescription = "Confronto tra $beforeLabel e $afterLabel"
+                stateDescription = "${(split * 100).roundToInt()}% $beforeLabel"
+                setProgress { v -> split = v.coerceIn(0.05f, 0.95f); true }
+            },
+    ) {
+        val w = maxWidth
+        // Prima: tutta la cornice
+        PhotoLayer(before, beforeLabel, Alignment.BottomStart, MaterialTheme.colorScheme.onSurfaceVariant)
+        // Dopo: solo a destra della maniglia
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawWithContent { clipRect(left = size.width * split) { this@drawWithContent.drawContent() } }
+                .background(MaterialTheme.colorScheme.surface),
+        ) { PhotoLayer(after, afterLabel, Alignment.BottomEnd, MaterialTheme.colorScheme.onSurface) }
+        // Linea e maniglia
+        Box(Modifier.fillMaxHeight().width(Size.hairline * 2).offset(x = w * split - Size.hairline).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)))
+        // La maniglia sta sul bordo basso, tra le due date: al centro coprirebbe il corpo che si sta confrontando
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = w * split - Size.compareHandle / 2, y = -Spacing.xs)
+                .size(Size.compareHandle)
+                .orb(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row {
+                Icon(PlateauIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(Size.iconSmall).graphicsLayer { rotationZ = 180f })
+                Icon(PlateauIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(Size.iconSmall))
+            }
+        }
+    }
+}
+
+/** Uno strato del confronto: la foto (o la sagoma se il file manca) e la data nell'angolo. */
+@Composable
+private fun PhotoLayer(photo: BodyPhoto, label: String, labelAlignment: Alignment, tint: Color) {
+    val exists = remember(photo.filePath) { File(photo.filePath).exists() }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (exists) {
+            AsyncImage(model = File(photo.filePath), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(PlateauIcons.BodyOutline, contentDescription = null, tint = tint, modifier = Modifier.size(Size.bodyOutlineWidth, Size.bodyOutlineHeight))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .align(labelAlignment)
+                .padding(Spacing.sm)
+                .glass(MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
+        )
     }
 }
 
@@ -411,7 +516,8 @@ private fun ScoreLine(label: String, value: Double?, delta: Double?) {
             )
         }
         Text(value.roundToInt().toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        MiniBar(fraction = (value / 100).toFloat())
+        // Verde quando il valore è già alto, come le zone che hanno raggiunto il target
+        MiniBar(fraction = (value / 100).toFloat(), reached = value >= 75.0)
     }
 }
 

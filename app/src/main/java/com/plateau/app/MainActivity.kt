@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +28,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.ui.components.BottomNavBar
+import com.plateau.app.ui.components.TabBarScrim
+import com.plateau.app.ui.components.SplashOverlay
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
@@ -60,7 +68,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PlateauTheme { AppNavHost() }
+            PlateauTheme {
+                // Splash del brand una sola volta per avvio: il masso sale e si posa, poi dissolve sulla Home
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize()) {
+                    AppNavHost()
+                    if (showSplash) SplashOverlay(onFinished = { showSplash = false })
+                }
+            }
         }
     }
 }
@@ -234,7 +249,11 @@ fun AppNavHost() {
             exit = Motion.sinkOut,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+            Box(contentAlignment = Alignment.BottomCenter) {
+                // Velo sotto la tab bar: il contenuto che scorre sfuma invece di passare dietro le icone
+                TabBarScrim(Modifier.fillMaxWidth().height(Size.tabBarHeight + Spacing.xxxl))
+                BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+            }
         }
     }
 }

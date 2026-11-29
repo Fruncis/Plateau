@@ -65,6 +65,20 @@ val TabDestinations = listOf(
 )
 
 /**
+ * Velo dietro la tab bar: lo sfondo della schermata sale da trasparente a pieno, così le liste che scorrono
+ * sfumano prima di arrivare alle icone invece di passarci sotto. Mettilo sotto [BottomNavBar], della stessa altezza.
+ */
+@Composable
+fun TabBarScrim(modifier: Modifier = Modifier) {
+    val bg = MaterialTheme.colorScheme.background
+    Box(
+        modifier.background(
+            Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.4f to bg.copy(alpha = 0.88f), 0.7f to bg),
+        ),
+    )
+}
+
+/**
  * Tab bar flottante: pillola di vetro traslucido con un cerchio velato per voce.
  * La voce attiva è indicata dall'orb del brand, una sola pallina che rotola da una voce all'altra:
  * durante lo spostamento si allunga nella direzione del moto e si schiaccia un poco, poi si posa con una molla.

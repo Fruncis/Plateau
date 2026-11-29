@@ -25,6 +25,7 @@ import com.plateau.app.domain.model.PlanDetail
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.ScreenHeader
@@ -59,7 +60,7 @@ private fun PlanDetailContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val plan = (state as? Loadable.Ready)?.value
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Day) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)

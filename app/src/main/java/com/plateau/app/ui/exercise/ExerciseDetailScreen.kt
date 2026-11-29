@@ -49,6 +49,7 @@ import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MiniBar
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.OrbIcon
@@ -100,7 +101,7 @@ private fun ExerciseDetailContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Dusk) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)
@@ -255,8 +256,8 @@ private fun AddToPlanSheet(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ValueStepper(sets.toDouble(), "$sets", "serie", { if (sets > 1) sets-- }, { sets++ }, "Una serie in meno", "Una serie in più", Modifier.weight(1f))
-            ValueStepper(repsMin.toDouble(), "$repsMin–$repsMax", "reps", { if (repsMin > 1) repsMin-- }, { repsMin++ }, "Meno ripetizioni", "Più ripetizioni", Modifier.weight(1f))
+            ValueStepper(sets.toDouble(), "$sets", "serie", { if (sets > 1) sets-- }, { sets++ }, "Una serie in meno", "Una serie in più", Modifier.weight(1f), canMinus = sets > 1)
+            ValueStepper(repsMin.toDouble(), "$repsMin–$repsMax", "reps", { if (repsMin > 1) repsMin-- }, { repsMin++ }, "Meno ripetizioni", "Più ripetizioni", Modifier.weight(1f), canMinus = repsMin > 1)
         }
         val day = plan.days[selected.coerceIn(0, plan.days.lastIndex)]
         PlateauButton("Aggiungi a ${day.day.label}", onClick = { onAdd(day.day.id, day.day.label, sets, repsMin, repsMax) }, modifier = Modifier.fillMaxWidth())

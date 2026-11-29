@@ -6,6 +6,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -75,6 +80,72 @@ fun Sparkline(values: List<Float>, modifier: Modifier = Modifier, contentDescrip
 }
 
 /**
+ * Grafico di tendenza grande (e1RM in Progressi): linea in `accentText` con un velo sfumato sotto.
+ * Alla prima apparizione la linea si disegna da sinistra a destra (500 ms, decelerate), una volta sola.
+ * Trascinando il dito si sceglie un punto ([onSelect] riceve l'indice, null quando il dito si alza):
+ * compaiono una riga verticale e il pallino sul valore. Toccare un punto fa lo stesso.
+ */
+@Composable
+fun TrendChart(
+    values: List<Float>,
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    val line = PlateauTheme.extras.accentText
+    val primary = MaterialTheme.colorScheme.primary
+    val guide = MaterialTheme.colorScheme.outline
+    val dotRing = MaterialTheme.colorScheme.surface
+    val reduced = rememberReducedMotion()
+    var played by rememberSaveable { mutableStateOf(false) }
+    val draw = remember { Animatable(if (reduced || played) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (reduced || played) return@LaunchedEffect
+        draw.animateTo(1f, tween(Motion.Duration.extraLong, easing = Motion.Easing.decelerate))
+        played = true
+    }
+    fun indexAt(x: Float, width: Float) =
+        if (values.size < 2) null else ((x / width) * (values.size - 1)).roundToInt().coerceIn(0, values.lastIndex)
+
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(Size.trendChart)
+            .pointerInput(values.size) {
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> onSelect(indexAt(o.x, size.width.toFloat())) },
+                    onDragEnd = { onSelect(null) },
+                    onDragCancel = { onSelect(null) },
+                ) { change, _ -> onSelect(indexAt(change.position.x, size.width.toFloat())) }
+            }
+            .pointerInput(values.size) { detectTapGestures { o -> onSelect(indexAt(o.x, size.width.toFloat())) } }
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
+    ) {
+        if (values.size < 2) return@Canvas
+        val pad = Size.dot.toPx()
+        val mn = values.min(); val mx = values.max(); val span = (mx - mn).takeIf { it > 0f } ?: 1f
+        val pts = values.mapIndexed { i, v ->
+            Offset(i * size.width / (values.size - 1), size.height - pad - (v - mn) / span * (size.height - 2 * pad))
+        }
+        val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
+        val area = Path().apply { addPath(path); lineTo(pts.last().x, size.height); lineTo(pts[0].x, size.height); close() }
+        val w = Size.hairline.toPx() * 2.5f
+        clipRect(right = size.width * draw.value) {
+            drawPath(area, Brush.verticalGradient(listOf(primary.copy(alpha = 0.22f), primary.copy(alpha = 0f))))
+            drawPath(path, line, style = Stroke(width = w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        val focus = selected ?: if (draw.value >= 1f) values.lastIndex else null
+        if (focus != null) {
+            val p = pts[focus]
+            if (selected != null) drawLine(guide, Offset(p.x, 0f), Offset(p.x, size.height), Size.hairline.toPx())
+            drawCircle(dotRing, radius = w * 2.4f, center = p)
+            drawCircle(line, radius = w * 1.6f, center = p)
+        }
+    }
+}
+
+/**
  * Barre a pillola del volume, una per giorno. Il giorno [highlight] ha la sfumatura del brand.
  * Crescono dal basso alla prima apparizione (500 ms, decelerate).
  */
@@ -88,15 +159,18 @@ fun VolumeBars(values: List<Float>, highlight: Int, modifier: Modifier = Modifie
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Canvas(Modifier.fillMaxWidth().height(Size.chartHeight)) {
             val gap = Spacing.sm.toPx()
-            val bw = (size.width - gap * (values.size - 1)) / values.size
+            val slot = (size.width - gap * (values.size - 1)) / values.size
+            val bw = slot * 0.62f // barre più snelle dello slot: si leggono come colonne, non come pillole
             values.forEachIndexed { i, raw ->
                 val v = raw.coerceIn(0f, 1f)
-                val h = max(v, 0.08f) * size.height * grow.value
-                val left = i * (bw + gap)
+                val h = max(v, 0.06f) * size.height * grow.value
+                val left = i * (slot + gap) + (slot - bw) / 2
                 val top = size.height - h
                 val brush = if (i == highlight) Brush.verticalGradient(listOf(glow1, primary), startY = top, endY = size.height)
                 else Brush.verticalGradient(listOf(primary.copy(alpha = if (v == 0f) 0.1f else 0.22f), primary.copy(alpha = if (v == 0f) 0.1f else 0.22f)))
-                drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(bw / 2))
+                // raggio fisso (non metà larghezza): i valori bassi restano barre basse invece di diventare macchie tonde
+                val r = minOf(bw / 2, Spacing.sm.toPx(), h / 2)
+                drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(r))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

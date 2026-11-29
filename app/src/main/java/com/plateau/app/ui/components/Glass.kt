@@ -118,21 +118,22 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Mat
 }
 
 /**
- * Intestazione di schermata come nel brand: etichetta piccola, titolo serif con l'ultima parola in corsivo
- * nel colore d'accento, azione tonda a destra.
+ * Intestazione di schermata come nel brand: titolo serif, azione tonda a destra.
+ * [eyebrow] solo quando aggiunge un'informazione che il titolo non dà ("Scheda attiva", il muscolo dell'esercizio):
+ * la tab bar dice già in che sezione sei. [accent] è la firma in corsivo: usala dove la frase la regge, non su ogni titolo.
  */
 @Composable
 fun ScreenHeader(
-    eyebrow: String,
     title: String,
     modifier: Modifier = Modifier,
+    eyebrow: String? = null,
     accent: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val accentColor = PlateauTheme.extras.accentText
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SectionLabel(eyebrow)
+            if (eyebrow != null) SectionLabel(eyebrow)
             Text(
                 buildAnnotatedString {
                     append(title)

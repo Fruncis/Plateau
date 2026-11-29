@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.plateau.app.ui.theme.staggerIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,12 +27,14 @@ import com.plateau.app.domain.model.PlanExerciseWithDetails
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
 import com.plateau.app.ui.components.MetricCard
 import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.ScreenHeader
 import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SkeletonList
 import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
@@ -61,19 +64,19 @@ private fun PlansContent(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val todayIso = Calendar.getInstance().get(Calendar.DAY_OF_WEEK).let { (it + 5) % 7 + 1 }
     val plan = (active as? Loadable.Ready)?.value
-    GlowBackdrop {
+    GlowBackdrop(mood = GlowMood.Day) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
-                ScreenHeader(eyebrow = "Schede", title = plan?.plan?.name ?: "Le tue", accent = if (plan == null) "schede" else null) {
+                ScreenHeader(eyebrow = if (plan != null) "Scheda attiva" else null, title = plan?.plan?.name ?: "Le tue", accent = if (plan == null) "schede" else null) {
                     CircleIconButton(PlateauIcons.Plus, contentDescription = "Nuova scheda", onClick = onNewPlan)
                 }
             }
             when {
-                active is Loadable.Loading -> Unit
+                active is Loadable.Loading -> item { SkeletonList(rows = 4) }
                 plan == null -> {
                     item { EmptyState("Nessuna scheda attiva", "Crea una scheda con i tuoi giorni di allenamento, poi aggiungi gli esercizi da Scopri.", Modifier.padding(vertical = Spacing.lg)) }
                     item { PlateauButton("Crea la tua prima scheda", onClick = onNewPlan, modifier = Modifier.fillMaxWidth()) }
@@ -82,15 +85,20 @@ private fun PlansContent(
                     item { PlanChips(plan) }
                     item {
                         if (plan.days.isEmpty()) EmptyState("Nessun giorno", "Apri Modifica scheda per aggiungere i giorni.")
-                        else PlanDaysList(plan.days, todayIso, onOpenDay = { onOpenPlan(plan.plan.id) })
+                        else PlanDaysList(
+                            plan.days, todayIso,
+                            onOpenDay = { onOpenPlan(plan.plan.id) },
+                            onAddExercises = { onEditPlan(plan.plan.id) },
+                        )
                     }
                     item { PlateauSecondaryButton("Modifica scheda", icon = PlateauIcons.Plan, onClick = { onEditPlan(plan.plan.id) }) }
                 }
             }
             if (archived.isNotEmpty()) {
                 item { SectionLabel("Archivio", Modifier.padding(top = Spacing.sm)) }
-                items(archived, key = { it.plan.id }) { p ->
+                itemsIndexed(archived, key = { _, p -> p.plan.id }) { i, p ->
                     MetricCard(
+                        modifier = Modifier.staggerIn(i),
                         icon = null,
                         orbLabel = p.days.size.toString(),
                         tone = if (p.days.size % 2 == 0) OrbTone.Fresh else OrbTone.Dusk,

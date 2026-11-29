@@ -56,7 +56,7 @@ class ProgressViewModelTest {
         whenever(progressRepo.getRecentPRs(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(progressRepo.getDoubleProgressionSuggestions(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(progressRepo.getLoggedExercises()).thenReturn(logged)
-        whenever(progressRepo.getVolumeMetrics(any(), any(), any(), any())).thenReturn(flowOf(null))
+        whenever(progressRepo.getVolumeMetrics(any(), any(), any(), any(), any())).thenReturn(flowOf(null))
     }
 
     @After
@@ -167,7 +167,7 @@ class ProgressViewModelTest {
     fun `no active plan with logs builds the selector from logged exercises`() = runTest {
         stubTrends()
         val volume = VolumeMetrics("legs", "Gambe", 800.0, 0.0, emptyList())
-        whenever(progressRepo.getVolumeMetrics(eq("legs"), any(), any(), any())).thenReturn(flowOf(volume))
+        whenever(progressRepo.getVolumeMetrics(eq("legs"), any(), any(), any(), any())).thenReturn(flowOf(volume))
         whenever(progressRepo.getRecentPRs(any(), any())).thenReturn(flowOf(listOf(benchPr)))
         logged.value = listOf(exercise("squat", "Squat", "legs"), exercise("bench", "Panca piana", "chest"))
         logs.value = listOf(log("squat", 0), log("bench", 0))

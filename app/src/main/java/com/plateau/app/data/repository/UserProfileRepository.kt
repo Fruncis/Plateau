@@ -1,5 +1,11 @@
 package com.plateau.app.data.repository
 
+import androidx.room.withTransaction
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.ZoneId
 import com.plateau.app.data.local.PlateauDatabase
 import com.plateau.app.data.local.dao.UserProfileDao
 import com.plateau.app.data.local.dao.BodyMetricDao
@@ -24,6 +30,26 @@ class UserProfileRepository @Inject constructor(
     suspend fun getProfileOnce(): UserProfile? = profileDao.getProfileOnce()
 
     suspend fun saveProfile(profile: UserProfile) = profileDao.insert(profile)
+
+    /** Profilo e (se presente) peso di oggi in una transazione; BodyMetric.date = inizio del giorno nel fuso di sistema. */
+    suspend fun saveProfileWithWeight(profile: UserProfile, weightKg: Double?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()) {
+        database.withTransaction {
+            profileDao.insert(profile)
+            if (weightKg != null) {
+                bodyMetricDao.insert(BodyMetric(today.atStartOfDay(zone).toInstant().toEpochMilli(), weightKg))
+            }
+        }
+    }
+
+    /** Attrezzatura del profilo (JSON array); vuota se assente o non leggibile. */
+    fun equipmentOf(profile: UserProfile?): Set<String> = profile?.let {
+        try { Json.decodeFromString(ListSerializer(String.serializer()), it.equipment).toSet() } catch (e: Exception) { emptySet() }
+    } ?: emptySet()
+
+    suspend fun latestWeight(): BodyMetric? = bodyMetricDao.getRecentOnce(1).firstOrNull()
+
+    fun observeBodyMetricsSince(startMillis: Long): Flow<List<BodyMetric>> =
+        bodyMetricDao.getByDateRange(startMillis, Long.MAX_VALUE)
 
     suspend fun updateProfile(profile: UserProfile) = profileDao.update(profile)
 

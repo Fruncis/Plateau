@@ -14,12 +14,6 @@ data class ExerciseDetail(
     val volumeTrend: VolumeTrend?
 )
 
-@Serializable
-data class SetLogSummary(
-    val weight: Double,
-    val reps: Int,
-    val date: Long
-)
 
 @Serializable
 data class VolumeTrend(

@@ -12,6 +12,16 @@ interface ExerciseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(exercises: List<Exercise>)
 
+    /** Inserisce solo le righe mancanti (id già presenti restano intatti). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(exercises: List<Exercise>)
+
+    @Query("SELECT * FROM exercises ORDER BY name")
+    suspend fun getAllOnce(): List<Exercise>
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    fun observeById(id: String): Flow<Exercise?>
+
     @Query("SELECT * FROM exercises ORDER BY name")
     fun getAll(): Flow<List<Exercise>>
 

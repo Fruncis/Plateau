@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("com.android.legacy-kapt")
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.dagger.hilt.android") version "2.60.1"
 }
 
@@ -52,6 +53,17 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            all { test ->
+                // Mockito/ByteBuddy on recent JDKs (Android Studio ships JDK 25)
+                test.jvmArgs("-Dnet.bytebuddy.experimental=true")
+            }
+        }
+    }
+
     kapt {
         correctErrorTypes = true
         arguments {
@@ -66,13 +78,12 @@ dependencies {
     val core_ktx_version = "1.15.0"
     val lifecycle_version = "2.8.7"
     val room_version = "2.8.5"
-    val datastore_version = "1.1.5"
+    val datastore_version = "1.0.0"
     val workmanager_version = "2.9.1"
     val camerax_version = "1.4.1"
     val compose_bom_version = "2024.10.00"
     val material3_version = "1.3.1"
     val serialization_version = "1.7.3"
-    val kotlinx_datetime_version = "0.6.2"
     val okhttp_version = "4.12.0"
     val retrofit_version = "2.11.0"
     val coil_version = "2.7.0"
@@ -106,9 +117,11 @@ dependencies {
     kapt("com.google.dagger:hilt-compiler:$hilt_version")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     implementation("androidx.hilt:hilt-work:1.1.0")
+    kapt("androidx.hilt:hilt-compiler:1.1.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:$datastore_version")
+    implementation("androidx.datastore:datastore-preferences-core:$datastore_version")
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:$workmanager_version")
@@ -120,11 +133,13 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax_version")
     implementation("androidx.camera:camera-video:$camerax_version")
 
-    // ML Kit (Pose Detection & Segmentation)
+    // ML Kit (Pose Detection & Segmentation): versioni "bundled", modelli inclusi nell'app, funzionano offline.
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:$serialization_version")
-    implementation("org.jetbrains.kotlinx:kotlinx-datetime:$kotlinx_datetime_version")
 
     // Networking (for optional LLM proxy)
     implementation("com.squareup.okhttp3:okhttp:$okhttp_version")
@@ -138,11 +153,16 @@ dependencies {
 
     // Testing
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.14.0")
+    testImplementation("org.mockito:mockito-core:5.20.0")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
     testImplementation("androidx.arch.core:core-testing:2.2.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.room:room-testing:$room_version")
+    testImplementation("androidx.work:work-testing:$workmanager_version")
     androidTestImplementation(platform("androidx.compose:compose-bom:$compose_bom_version"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

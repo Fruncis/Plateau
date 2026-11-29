@@ -1,13 +1,14 @@
 package com.plateau.app.data.repository
 
-import androidx.room.withTransaction
 import com.plateau.app.data.local.PlateauDatabase
-import com.plateau.app.data.local.dao.WorkoutSessionDao
-import com.plateau.app.data.local.dao.SetLogDao
-import com.plateau.app.data.local.entity.WorkoutSession
+import com.plateau.app.data.local.dao.LastSet
 import com.plateau.app.data.local.entity.SetLog
+import com.plateau.app.data.local.entity.WorkoutSession
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
+import com.plateau.app.domain.service.SessionSummary
+import com.plateau.app.domain.service.WorkoutHistory
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -15,42 +16,49 @@ import javax.inject.Singleton
 class SessionRepository @Inject constructor(
     private val database: PlateauDatabase
 ) {
-    private val sessionDao: WorkoutSessionDao = database.workoutSessionDao()
-    private val setLogDao: SetLogDao = database.setLogDao()
+    private val sessionDao = database.workoutSessionDao()
+    private val setLogDao = database.setLogDao()
 
-    suspend fun startSession(planDayId: String?): WorkoutSession {
+    /** Crea la sessione: [startedAt] è l'istante della prima serie (la sessione appartiene a quel giorno). */
+    suspend fun startSession(planDayId: String?, startedAt: Long): WorkoutSession {
         val session = WorkoutSession(
-            id = java.util.UUID.randomUUID().toString(),
+            id = UUID.randomUUID().toString(),
             planDayId = planDayId,
-            date = System.currentTimeMillis(),
+            date = startedAt,
             durationSec = 0
         )
         sessionDao.insert(session)
         return session
     }
 
-    /**
-     * Saves an imported workout atomically: the session and all of its [logs] are written in one
-     * transaction, so a failure leaves nothing behind and a retry cannot duplicate a partial import.
-     * Each log's sessionId is set to [session]'s id.
-     */
-    suspend fun importSession(session: WorkoutSession, logs: List<SetLog>) {
-        database.withTransaction {
-            sessionDao.insert(session)
-            setLogDao.insertAll(logs.map { it.copy(sessionId = session.id) })
-        }
-    }
+    suspend fun endSession(sessionId: String, durationSec: Int) =
+        sessionDao.updateDuration(sessionId, durationSec.coerceAtLeast(0))
 
-    suspend fun endSession(sessionId: String, durationSec: Int) {
-        // Duration would be updated, in reality we'd fetch and update
-    }
+    fun observeSession(sessionId: String): Flow<WorkoutSession?> = sessionDao.observeById(sessionId)
 
-    fun getSession(sessionId: String): Flow<WorkoutSession?> = flow { emit(sessionDao.getById(sessionId)) }
+    fun observeSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<WorkoutSession>> =
+        sessionDao.getByDateRange(startMillis, endMillis)
+
+    /** Allenamenti svolti tra [startMillis] e [endMillis] con esercizi e serie (storico in Home). */
+    fun observeHistory(startMillis: Long, endMillis: Long): Flow<List<SessionSummary>> = combine(
+        sessionDao.getByDateRange(startMillis, endMillis),
+        setLogDao.getAllSince(startMillis),
+        database.exerciseDao().getAll()
+    ) { sessions, logs, exercises ->
+        val dayIds = sessions.mapNotNull { it.planDayId }.distinct()
+        val labels = dayIds.mapNotNull { id -> database.planDayDao().getById(id)?.let { id to it.label } }.toMap()
+        WorkoutHistory.summarize(sessions, logs, exercises.associate { it.id to it.name }, labels)
+    }
 
     suspend fun logSet(setLog: SetLog) = setLogDao.insertAll(listOf(setLog))
 
     fun getSetsForSession(sessionId: String): Flow<List<SetLog>> = setLogDao.getBySessionId(sessionId)
 
-    suspend fun getLastSetForExercise(exerciseId: String): Pair<Double, Int>? =
-        setLogDao.getLastSet(exerciseId)?.let { it.weight to it.reps }
+    suspend fun getLastSetForExercise(exerciseId: String): LastSet? = setLogDao.getLastSet(exerciseId)
+
+    /** Serie dell'ultima sessione in cui l'esercizio è stato registrato, per setIndex. */
+    suspend fun getLastSessionSets(exerciseId: String): List<SetLog> {
+        val last = setLogDao.getByExerciseIdOnce(exerciseId, 1).firstOrNull() ?: return emptyList()
+        return setLogDao.getBySessionAndExercise(last.sessionId, exerciseId)
+    }
 }

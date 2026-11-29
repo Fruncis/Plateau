@@ -1,0 +1,116 @@
+package com.plateau.app.ui.theme
+
+import android.provider.Settings
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavBackStackEntry
+
+/**
+ * Movimento di Plateau. Regola generale: le cose entrano decelerando (arrivano e si posano, come il masso sul plateau)
+ * ed escono accelerando. Usa sempre questi valori, mai durate o curve scritte a mano. Vedi DESIGN.md, sezione "Movimento".
+ */
+object Motion {
+    object Duration {
+        const val instant = 100   // cambi di colore minimi, ripple
+        const val short = 150     // chip, toggle, numeri che cambiano
+        const val medium = 250    // stato delle righe serie, tab attiva, dialog
+        const val long = 350      // cambio schermata, bottom sheet
+        const val extraLong = 500 // momenti di brand: anelli, splash
+        const val count = 600     // numeri che contano fino al valore (record, volume)
+        const val stagger = 30    // ritardo tra elementi di una lista che entra
+    }
+
+    object Easing {
+        val standard: androidx.compose.animation.core.Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        val decelerate: androidx.compose.animation.core.Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f) // entrate
+        val accelerate: androidx.compose.animation.core.Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f) // uscite
+        val linear: androidx.compose.animation.core.Easing = LinearEasing // solo timer e progressi continui
+    }
+
+    /** Pressione: rapida e quasi senza rimbalzo. */
+    fun <T> press() = spring<T>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium)
+
+    /** "Pop" di conferma (check della serie, record): un piccolo rimbalzo, uno solo. */
+    fun <T> pop() = spring<T>(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow)
+
+    /** Assestamento senza rimbalzo (indicatori, bordi, posizioni). */
+    fun <T> settle() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+
+    fun <T> enter(duration: Int = Duration.medium, delay: Int = 0): FiniteAnimationSpec<T> = tween(duration, delay, Easing.decelerate)
+    fun <T> exit(duration: Int = Duration.short): FiniteAnimationSpec<T> = tween(duration, 0, Easing.accelerate)
+    fun <T> standard(duration: Int = Duration.medium): FiniteAnimationSpec<T> = tween(duration, 0, Easing.standard)
+
+    // --- Navigazione ---------------------------------------------------------------------------
+
+    /** Tab -> tab: dissolvenza con leggero ingrandimento (fade through). Nessuno scorrimento: le tab sono pari livello. */
+    val tabEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        fadeIn(tween(210, 90, Easing.decelerate)) + scaleIn(tween(210, 90, Easing.decelerate), initialScale = 0.97f)
+    }
+    val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        fadeOut(tween(90, 0, Easing.accelerate))
+    }
+
+    /** Schermata figlia (dettaglio, import): asse orizzontale, avanti da destra, indietro verso destra. */
+    private val axisShift = { full: Int -> (full * 0.12f).toInt() }
+    val pushEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        slideInHorizontally(tween(Duration.long, 0, Easing.decelerate), axisShift) + fadeIn(tween(Duration.medium, 50, Easing.decelerate))
+    }
+    val pushExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        slideOutHorizontally(tween(Duration.long, 0, Easing.accelerate)) { -axisShift(it) } + fadeOut(tween(Duration.short))
+    }
+    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        slideInHorizontally(tween(Duration.long, 0, Easing.decelerate)) { -axisShift(it) } + fadeIn(tween(Duration.medium, 50))
+    }
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        slideOutHorizontally(tween(Duration.medium, 0, Easing.accelerate), axisShift) + fadeOut(tween(Duration.short))
+    }
+
+    /** Elemento che sale dal basso (bottom sheet, bottone fisso, snackbar). */
+    val riseIn: EnterTransition =
+        slideInVertically(tween(Duration.long, 0, Easing.decelerate)) { it / 3 } + fadeIn(tween(Duration.medium))
+    val sinkOut: ExitTransition =
+        slideOutVertically(tween(Duration.medium, 0, Easing.accelerate)) { it / 3 } + fadeOut(tween(Duration.short))
+
+    /** Spostamento verticale di un numero che cambia: sale se aumenta, scende se diminuisce. */
+    fun numberShift(increasing: Boolean): (Int) -> Int = { h -> if (increasing) h / 2 else -h / 2 }
+}
+
+/** true se l'utente ha disattivato le animazioni di sistema: usa solo dissolvenze brevi e niente rimbalzi. */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
+
+/** Rimpicciolisce leggermente l'elemento mentre è premuto (bottoni 0.97, card e righe 0.985). */
+fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, Motion.press(), label = "pressScale")
+    graphicsLayer { scaleX = scale; scaleY = scale }
+}

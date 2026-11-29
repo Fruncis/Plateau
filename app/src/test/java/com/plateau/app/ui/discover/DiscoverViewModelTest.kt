@@ -1,153 +1,112 @@
 package com.plateau.app.ui.discover
 
-import com.plateau.app.data.local.entity.Exercise
-import com.plateau.app.data.local.entity.MuscleGroup
+import com.plateau.app.Fx
+import com.plateau.app.MainThreadRule
+import com.plateau.app.TestDb
+import com.plateau.app.awaitValue
+import com.plateau.app.data.local.PlateauDatabase
+import com.plateau.app.data.local.entity.UserProfile
 import com.plateau.app.data.repository.ExerciseRepository
-import com.plateau.app.data.repository.MuscleGroupGap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import com.plateau.app.data.repository.PlanRepository
+import com.plateau.app.data.repository.UserProfileRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.atLeastOnce
-import org.mockito.kotlin.doAnswer
-import org.mockito.kotlin.eq
-import org.mockito.kotlin.isNull
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class DiscoverViewModelTest {
+    @get:Rule val main = MainThreadRule()
+    private lateinit var db: PlateauDatabase
+    private val bench = Fx.exercise("bench", "chest", name = "Panca", secondary = "triceps", equipment = "barbell", difficulty = 1)
+    private val db_press = Fx.exercise("dbpress", "chest", name = "Press manubri", equipment = "dumbbell", difficulty = 1)
+    private val curl = Fx.exercise("curl", "biceps", name = "Curl", compound = false, equipment = "dumbbell", difficulty = 1, pattern = "pull")
+    private val hard = Fx.exercise("hard", "quads", name = "Squat avanzato", difficulty = 3, pattern = "squat")
 
-    private val repo: ExerciseRepository = mock()
-
-    private val chest = MuscleGroup("chest", "Petto", "Chest")
-    private val legs = MuscleGroup("legs", "Gambe", "Legs")
-
-    private val bench = exercise("bench", "Panca piana", "chest", "barbell", 2)
-    private val fly = exercise("fly", "Croci", "chest", "cable", 1)
-    private val squat = exercise("squat", "Squat", "legs", "barbell", 2)
-    private val catalog = listOf(bench, fly, squat)
-
-    private val gaps = MutableStateFlow(
-        listOf(
-            MuscleGroupGap(legs, 2, 10, 80),
-            MuscleGroupGap(chest, 7, 10, 30)
-        )
-    )
-
-    private fun exercise(id: String, name: String, muscle: String, equipment: String, difficulty: Int) = Exercise(
-        id = id, name = name, aliases = "[]", primaryMuscleId = muscle, secondaryMuscleId = null,
-        movementPattern = "push", equipment = equipment, difficulty = difficulty, isCompound = true,
-        instructions = "", source = "catalog"
-    )
-
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        whenever(repo.getMuscleGroups()).thenReturn(MutableStateFlow(listOf(chest, legs)))
-        whenever(repo.getAllExercises()).thenReturn(MutableStateFlow(catalog))
-        whenever(repo.getVolumeGaps()).thenReturn(gaps)
-        whenever(repo.getFilteredExercises(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).doAnswer {
-            val muscle = it.getArgument<String?>(0)
-            val equipment = it.getArgument<String?>(1)
-            val difficulty = it.getArgument<Int?>(2)
-            MutableStateFlow(
-                catalog.filter { e ->
-                    (muscle == null || e.primaryMuscleId == muscle) &&
-                        (equipment == null || e.equipment == equipment) &&
-                        (difficulty == null || e.difficulty <= difficulty)
-                }
-            )
-        }
+    @Before fun setUp() = runBlocking {
+        db = TestDb.create()
+        db.muscleGroupDao().insertAll(listOf(Fx.muscle("chest", "Petto"), Fx.muscle("triceps", "Tricipiti"), Fx.muscle("biceps", "Bicipiti"), Fx.muscle("quads", "Quadricipiti")))
+        db.exerciseDao().insertAll(listOf(bench, db_press, curl, hard))
     }
 
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = db.close()
 
-    @Test
-    fun `filters by muscle`() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DiscoverViewModel(repo)
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        assertEquals(catalog, vm.uiState.value.filteredExercises)
+    private fun vm() = DiscoverViewModel(androidx.lifecycle.SavedStateHandle(), ExerciseRepository(db), PlanRepository(db), UserProfileRepository(db))
 
-        vm.onMuscleSelected("chest")
-
-        assertEquals(listOf(bench, fly), vm.uiState.value.filteredExercises)
-        assertEquals("chest", vm.uiState.value.activeFilters.muscleId)
-        job.cancel()
+    private suspend fun withPlan() {
+        db.planDao().insert(Fx.plan())
+        db.planDayDao().insertAll(listOf(Fx.day("d1", label = "Push")))
+        db.planExerciseDao().insertAll(listOf(Fx.pe("x", "d1", "bench")))
     }
 
-    @Test
-    fun `combined filters use AND logic and reach the repository together`() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DiscoverViewModel(repo)
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+    private suspend fun profile(level: Int, equipment: String) =
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = level, equipment = equipment))
 
-        vm.onMuscleSelected("chest")
-        vm.onEquipmentSelected("barbell")
-        vm.onDifficultySelected(2)
-
-        verify(repo).getFilteredExercises(
-            eq("chest"), eq("barbell"), eq(2), isNull(), isNull()
-        )
-        assertEquals(listOf(bench), vm.uiState.value.filteredExercises)
-        job.cancel()
+    @Test fun cards_carryMuscleNames() = runBlocking {
+        val card = vm().uiState.awaitValue { !it.isLoading && it.filteredExercises.isNotEmpty() }.filteredExercises.first { it.exercise.id == "bench" }
+        assertEquals("Petto", card.muscleName)
+        assertEquals("Tricipiti", card.secondaryMuscleName)
     }
 
-    @Test
-    fun `blank search is passed as null and real search is trimmed`() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DiscoverViewModel(repo)
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-
-        vm.onSearchChanged("   ")
-        verify(repo, atLeastOnce()).getFilteredExercises(isNull(), isNull(), isNull(), isNull(), isNull())
-        assertFalse(vm.uiState.value.activeFilters.hasActiveFilters)
-
-        vm.onSearchChanged(" panca ")
-        verify(repo).getFilteredExercises(isNull(), isNull(), isNull(), isNull(), eq("panca"))
-        job.cancel()
+    @Test fun inPlan_flagTrueForExercisesInActivePlan() = runBlocking {
+        withPlan()
+        val s = vm().uiState.awaitValue { it.hasActivePlan && it.filteredExercises.isNotEmpty() }
+        assertTrue(s.filteredExercises.first { it.exercise.id == "bench" }.inPlan)
+        assertFalse(s.filteredExercises.first { it.exercise.id == "curl" }.inPlan)
     }
 
-    @Test
-    fun `recommendations come from volume gaps ordered by deficit`() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DiscoverViewModel(repo)
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-
-        val recs = vm.uiState.value.recommendations
-        assertEquals(listOf("squat", "bench", "fly"), recs.map { it.exercise.id })
-        assertTrue(recs.any { it.exercise.primaryMuscleId == "chest" })
-        assertEquals("legs", recs.first().volumeGap.muscleGroup.id)
-        assertTrue(recs[0].score > recs[1].score)
-        job.cancel()
+    @Test fun recommendations_useProfileLevelAndEquipment() = runBlocking {
+        profile(level = 1, equipment = "[\"bodyweight\",\"dumbbell\"]")
+        val recs = vm().uiState.awaitValue { !it.isLoading && it.recommendations.isNotEmpty() }.recommendations.map { it.card.exercise.id }
+        assertTrue("dbpress" in recs && "curl" in recs)
+        assertFalse("bench" in recs) // bilanciere non disponibile
+        assertFalse("hard" in recs) // sopra il livello
     }
 
-    @Test
-    fun `clearFilters resets everything`() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DiscoverViewModel(repo)
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+    @Test fun recommendations_excludeExercisesInPlan() = runBlocking {
+        withPlan(); profile(3, "[\"barbell\",\"dumbbell\"]")
+        val recs = vm().uiState.awaitValue { it.hasActivePlan && it.recommendations.isNotEmpty() }.recommendations.map { it.card.exercise.id }
+        assertFalse("bench" in recs)
+    }
 
-        vm.onMuscleSelected("chest")
-        vm.onEquipmentSelected("cable")
-        vm.onSearchChanged("cro")
-        assertTrue(vm.uiState.value.activeFilters.hasActiveFilters)
+    @Test fun addToPlan_callsRepository_andMarksInPlan() = runBlocking {
+        withPlan()
+        val v = vm()
+        v.uiState.awaitValue { it.hasActivePlan }
+        v.onAddToPlan("curl", "d1", 3, 10, 15, 75)
+        val s = v.uiState.awaitValue { st -> st.filteredExercises.any { it.exercise.id == "curl" && it.inPlan } }
+        assertTrue(s.filteredExercises.first { it.exercise.id == "curl" }.inPlan)
+    }
 
-        vm.clearFilters()
+    @Test fun addToPlan_defaults() {
+        assertEquals(AddToPlanDefaults(3, 6, 10, 120), DiscoverViewModel.addToPlanDefaults(bench))
+        assertEquals(AddToPlanDefaults(3, 10, 15, 75), DiscoverViewModel.addToPlanDefaults(curl))
+    }
 
-        assertEquals(DiscoverFilters(), vm.uiState.value.activeFilters)
-        assertFalse(vm.uiState.value.activeFilters.hasActiveFilters)
-        assertEquals(catalog, vm.uiState.value.filteredExercises)
-        job.cancel()
+    @Test fun addToPlan_noActivePlan_exposesCreatePlanPrompt() = runBlocking {
+        val v = vm()
+        v.uiState.awaitValue { !it.isLoading }
+        assertFalse(v.onAddRequested())
+        assertTrue(v.uiState.awaitValue { it.showCreatePlanPrompt }.showCreatePlanPrompt)
+    }
+
+    @Test fun clearFilters_resetsAll() = runBlocking {
+        val v = vm()
+        v.onMuscleSelected("chest"); v.onDifficultySelected(1); v.onSearchChanged("pan")
+        v.uiState.awaitValue { it.activeFilters.hasActiveFilters }
+        v.clearFilters()
+        assertFalse(v.uiState.awaitValue { !it.activeFilters.hasActiveFilters }.activeFilters.hasActiveFilters)
+    }
+
+    @Test fun emptyResult_setsEmptyFlag() = runBlocking {
+        val v = vm()
+        v.onSearchChanged("zzzz")
+        assertTrue(v.uiState.awaitValue { it.isEmptyForFilters }.filteredExercises.isEmpty())
     }
 }

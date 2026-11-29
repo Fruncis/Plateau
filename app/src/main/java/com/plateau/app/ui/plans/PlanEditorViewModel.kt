@@ -23,7 +23,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class EditorItem(val exerciseId: String, val exerciseName: String, val isCompound: Boolean, val sets: Int, val repsMin: Int, val repsMax: Int, val restSec: Int)
+data class EditorItem(
+    val exerciseId: String, val exerciseName: String, val isCompound: Boolean, val sets: Int, val repsMin: Int, val repsMax: Int, val restSec: Int,
+    /** Per riconoscere l'esercizio nella lista: orb e colore del muscolo, "muscolo · attrezzo". */
+    val primaryMuscleId: String = "",
+    val equipment: String = "",
+)
 
 data class EditorDay(val weekday: Int?, val label: String, val items: List<EditorItem> = emptyList())
 
@@ -37,6 +42,8 @@ data class PlanEditorUiState(
     val isSaving: Boolean = false,
     val savedPlanId: String? = null,
     val pickerDayIndex: Int? = null,
+    /** Con il catalogo aperto da "Sostituisci": l'esercizio scelto prende il posto di questo (stessa prescrizione). */
+    val replaceItemIndex: Int? = null,
     val query: String = "",
     val results: List<Exercise> = emptyList()
 )
@@ -82,9 +89,12 @@ class PlanEditorViewModel @Inject constructor(
 
     fun onDayWeekdayChange(index: Int, weekday: Int?) = updateDay(index) { it.copy(weekday = weekday) }
 
-    fun openPicker(dayIndex: Int) = _uiState.update { it.copy(pickerDayIndex = dayIndex) }
+    fun openPicker(dayIndex: Int) = _uiState.update { it.copy(pickerDayIndex = dayIndex, replaceItemIndex = null) }
 
-    fun closePicker() = _uiState.update { it.copy(pickerDayIndex = null) }
+    /** Apre il catalogo per sostituire un esercizio tenendo serie, ripetizioni e recupero. */
+    fun openPickerToReplace(dayIndex: Int, itemIndex: Int) = _uiState.update { it.copy(pickerDayIndex = dayIndex, replaceItemIndex = itemIndex) }
+
+    fun closePicker() = _uiState.update { it.copy(pickerDayIndex = null, replaceItemIndex = null) }
 
     fun onQueryChange(text: String) {
         query.value = text
@@ -93,13 +103,23 @@ class PlanEditorViewModel @Inject constructor(
 
     fun pickExercise(exercise: Exercise) {
         val dayIndex = _uiState.value.pickerDayIndex ?: return
-        val reps = EditorDefaults.reps(exercise.isCompound)
-        val item = EditorItem(
-            exercise.id, exercise.name, exercise.isCompound, EditorDefaults.SETS, reps.first, reps.last,
-            EditorDefaults.restSec(exercise.isCompound)
-        )
-        updateDay(dayIndex) { it.copy(items = it.items + item) }
-        _uiState.update { it.copy(pickerDayIndex = null) }
+        val replace = _uiState.value.replaceItemIndex
+        if (replace != null) {
+            updateDay(dayIndex) { day ->
+                day.copy(items = day.items.mapIndexed { i, old ->
+                    if (i == replace) old.copy(exerciseId = exercise.id, exerciseName = exercise.name, isCompound = exercise.isCompound,
+                        primaryMuscleId = exercise.primaryMuscleId, equipment = exercise.equipment) else old
+                })
+            }
+        } else {
+            val reps = EditorDefaults.reps(exercise.isCompound)
+            val item = EditorItem(
+                exercise.id, exercise.name, exercise.isCompound, EditorDefaults.SETS, reps.first, reps.last,
+                EditorDefaults.restSec(exercise.isCompound), exercise.primaryMuscleId, exercise.equipment
+            )
+            updateDay(dayIndex) { it.copy(items = it.items + item) }
+        }
+        _uiState.update { it.copy(pickerDayIndex = null, replaceItemIndex = null) }
     }
 
     fun removeItem(dayIndex: Int, itemIndex: Int) =

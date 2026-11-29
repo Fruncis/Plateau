@@ -1,153 +1,194 @@
 package com.plateau.app.ui.plans
 
-import com.plateau.app.ui.components.GlowBackdrop
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.plateau.app.data.local.entity.Exercise
-import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.domain.service.PlanDraftError
 import com.plateau.app.domain.service.PlanDraftValidator
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlassTextField
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
+import com.plateau.app.ui.components.LevelTiles
+import com.plateau.app.ui.components.PlateauButton
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.ScreenHeader
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 
+/** Esercizio aperto nel foglio di modifica. */
+private data class Editing(val day: Int, val item: Int)
+
 @Composable
 fun ManualPlanEditorScreen(viewModel: PlanEditorViewModel, onDone: () -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsState()
     LaunchedEffect(state.savedPlanId) { if (state.savedPlanId != null) onDone() }
+    var editing by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(
+        save = { e -> if (e == null) emptyList() else listOf(e.day, e.item) },
+        restore = { l -> if (l.size == 2) Editing(l[0], l[1]) else null },
+    )) { mutableStateOf<Editing?>(null) }
     ManualPlanEditorContent(
         state = state,
-        onBack = onDone,
-        onName = viewModel::onNameChange,
-        onLevel = viewModel::onLevelChange,
-        onAddDay = viewModel::addDay,
-        onRemoveDay = viewModel::removeDay,
-        onDayLabel = viewModel::onDayLabelChange,
-        onDayWeekday = viewModel::onDayWeekdayChange,
-        onOpenPicker = viewModel::openPicker,
-        onRemoveItem = viewModel::removeItem,
-        onUpdateItem = viewModel::updateItem,
-        onSave = { viewModel.save(activate = true) }
+        actions = EditorActions(
+            onBack = onDone,
+            onName = viewModel::onNameChange,
+            onLevel = viewModel::onLevelChange,
+            onAddDay = viewModel::addDay,
+            onRemoveDay = viewModel::removeDay,
+            onDayLabel = viewModel::onDayLabelChange,
+            onDayWeekday = viewModel::onDayWeekdayChange,
+            onOpenPicker = viewModel::openPicker,
+            onEditItem = { d, i -> editing = Editing(d, i) },
+            onSave = { viewModel.save(activate = true) },
+        ),
     )
+    editing?.let { e ->
+        val day = state.days.getOrNull(e.day)
+        val item = day?.items?.getOrNull(e.item)
+        if (item == null) { editing = null; return@let }
+        PrescriptionSheet(
+            name = item.exerciseName,
+            muscleId = item.primaryMuscleId,
+            equipment = item.equipment,
+            context = day.label,
+            sets = item.sets, repsMin = item.repsMin, repsMax = item.repsMax, restSec = item.restSec,
+            onChange = { s, min, max, rest -> viewModel.updateItem(e.day, e.item, s, min, max, rest) },
+            onReplace = { editing = null; viewModel.openPickerToReplace(e.day, e.item) },
+            onRemove = { editing = null; viewModel.removeItem(e.day, e.item) },
+            onDismiss = { editing = null },
+        )
+    }
     if (state.pickerDayIndex != null) {
-        ExercisePickerDialog(state.query, state.results, viewModel::onQueryChange, viewModel::pickExercise, viewModel::closePicker)
+        CatalogPickerSheet(
+            query = state.query, onQuery = viewModel::onQueryChange, results = state.results,
+            onPick = viewModel::pickExercise, onDismiss = viewModel::closePicker,
+            title = if (state.replaceItemIndex != null) "Sostituisci esercizio" else "Aggiungi esercizio",
+        )
     }
 }
 
+internal data class EditorActions(
+    val onBack: () -> Unit = {},
+    val onName: (String) -> Unit = {},
+    val onLevel: (Int) -> Unit = {},
+    val onAddDay: () -> Unit = {},
+    val onRemoveDay: (Int) -> Unit = {},
+    val onDayLabel: (Int, String) -> Unit = { _, _ -> },
+    val onDayWeekday: (Int, Int?) -> Unit = { _, _ -> },
+    val onOpenPicker: (Int) -> Unit = {},
+    val onEditItem: (Int, Int) -> Unit = { _, _ -> },
+    val onSave: () -> Unit = {},
+)
+
 @Composable
-internal fun ManualPlanEditorContent(
-    state: PlanEditorUiState,
-    onBack: () -> Unit,
-    onName: (String) -> Unit,
-    onLevel: (Int) -> Unit,
-    onAddDay: () -> Unit,
-    onRemoveDay: (Int) -> Unit,
-    onDayLabel: (Int, String) -> Unit,
-    onDayWeekday: (Int, Int?) -> Unit,
-    onOpenPicker: (Int) -> Unit,
-    onRemoveItem: (Int, Int) -> Unit,
-    onUpdateItem: (Int, Int, Int, Int, Int, Int) -> Unit,
-    onSave: () -> Unit
-) {
-    GlowBackdrop {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro") }
-                Text("Nuova scheda", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorActions) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    GlowBackdrop(mood = GlowMood.Day) {
+        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = actions.onBack)
             }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                val nameError = PlanDraftError.BlankName in state.draftErrors
-                OutlinedTextField(
-                    state.name, onName, label = { Text("Nome della scheda") }, singleLine = true, isError = nameError,
-                    supportingText = if (nameError) { { Text(PlanDraftValidator.message(PlanDraftError.BlankName)) } } else null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf(1 to "Beginner", 2 to "Intermedio", 3 to "Esperto").forEach { (lvl, label) ->
-                        FilterChip(selected = state.level == lvl, onClick = { onLevel(lvl) }, label = { Text(label) })
+                item { ScreenHeader(title = "Componi la", accent = "scheda") }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        GlassTextField(state.name, actions.onName, placeholder = "Nome della scheda")
+                        if (PlanDraftError.BlankName in state.draftErrors) {
+                            Text(PlanDraftValidator.message(PlanDraftError.BlankName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
-                state.days.forEachIndexed { d, day ->
-                    DayEditor(d, day, onRemoveDay, onDayLabel, onDayWeekday, onOpenPicker, onRemoveItem, onUpdateItem, dayErrors(state, d, day))
+                item { LevelTiles(state.level, actions.onLevel) }
+                if (state.days.isEmpty()) {
+                    item { EmptyState("Nessun giorno ancora", "Aggiungi il primo giorno, poi scegli gli esercizi dal catalogo.", Modifier.padding(vertical = Spacing.md)) }
                 }
-                OutlinedButton(onClick = onAddDay) { Text("Aggiungi giorno") }
-                // Solo gli errori senza un posto preciso restano qui in fondo.
-                state.draftErrors.filter { it is PlanDraftError.NoDays }.forEach {
-                    Text(PlanDraftValidator.message(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                itemsIndexed(state.days) { d, day -> DayCard(d, day, dayErrors(state, d, day), actions) }
+                item {
+                    PlateauSecondaryButton(
+                        if (state.days.isEmpty()) "Aggiungi il primo giorno" else "Aggiungi giorno",
+                        icon = PlateauIcons.Plus,
+                        onClick = actions.onAddDay,
+                    )
+                }
+                // Solo gli errori senza un giorno preciso restano qui in fondo
+                state.draftErrors.filter { it is PlanDraftError.NoDays }.forEach { e ->
+                    item { Text(PlanDraftValidator.message(e), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }
             }
             PlateauButton(
-                "Salva",
-                onClick = onSave,
+                if (state.isSaving) "Salvataggio…" else "Salva scheda",
+                onClick = actions.onSave,
                 enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.lg)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
             )
         }
     }
 }
 
 @Composable
-private fun DayEditor(
-    d: Int,
-    day: EditorDay,
-    onRemoveDay: (Int) -> Unit,
-    onDayLabel: (Int, String) -> Unit,
-    onDayWeekday: (Int, Int?) -> Unit,
-    onOpenPicker: (Int) -> Unit,
-    onRemoveItem: (Int, Int) -> Unit,
-    onUpdateItem: (Int, Int, Int, Int, Int, Int) -> Unit,
-    errors: List<String> = emptyList()
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
-        border = if (errors.isNotEmpty()) androidx.compose.foundation.BorderStroke(Size.chartGrid, MaterialTheme.colorScheme.error) else null
-    ) {
-        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            errors.forEach { Text("! $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(day.label, { onDayLabel(d, it) }, label = { Text("Etichetta") }, singleLine = true, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onRemoveDay(d) }) { Text("Rimuovi") }
-            }
-            ManualWeekdayPicker(day.weekday) { onDayWeekday(d, it) }
+private fun DayCard(d: Int, day: EditorDay, errors: List<String>, actions: EditorActions) {
+    val sets = day.items.sumOf { it.sets }
+    val minutes = day.items.sumOf { estimatedMinutes(it.sets, it.restSec) }
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            GlassTextField(day.label, { actions.onDayLabel(d, it) }, placeholder = "Nome del giorno", modifier = Modifier.weight(1f))
+            CircleIconButton(PlateauIcons.Trash, contentDescription = "Togli ${day.label}", onClick = { actions.onRemoveDay(d) })
+        }
+        WeekdayPicker(day.weekday, { actions.onDayWeekday(d, it) })
+        errors.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Column {
             day.items.forEachIndexed { i, item ->
-                ItemEditor(item, onRemove = { onRemoveItem(d, i) }) { sets, min, max, rest -> onUpdateItem(d, i, sets, min, max, rest) }
+                if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                ExerciseSummaryRow(
+                    name = item.exerciseName, muscleId = item.primaryMuscleId, equipment = item.equipment,
+                    sets = item.sets, repsMin = item.repsMin, repsMax = item.repsMax, restSec = item.restSec,
+                    onClick = { actions.onEditItem(d, i) },
+                )
             }
-            OutlinedButton(onClick = { onOpenPicker(d) }) { Text("Aggiungi esercizio") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { actions.onOpenPicker(d) }, modifier = Modifier.heightIn(min = Size.minTouch)) {
+                Text("+ Aggiungi esercizio", style = MaterialTheme.typography.labelLarge, color = PlateauTheme.extras.accentText)
+            }
+            if (day.items.isNotEmpty()) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                SectionLabel("$sets serie · ≈ $minutes min")
+            }
         }
     }
 }
@@ -155,7 +196,7 @@ private fun DayEditor(
 /** Errori che riguardano il giorno [d]: senza esercizi, prescrizioni non valide, giorno della settimana doppio. */
 private fun dayErrors(state: PlanEditorUiState, d: Int, day: EditorDay): List<String> = state.draftErrors.mapNotNull { e ->
     when (e) {
-        is PlanDraftError.DayWithoutExercises -> if (e.dayIndex == d) "Aggiungi almeno un esercizio" else null
+        is PlanDraftError.DayWithoutExercises -> if (e.dayIndex == d) "Aggiungi almeno un esercizio a questo giorno." else null
         is PlanDraftError.RepsMinGreaterThanMax -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni minime oltre le massime" else null
         is PlanDraftError.SetsLessThanOne -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: serve almeno una serie" else null
         is PlanDraftError.InvalidReps -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni non valide" else null
@@ -165,88 +206,27 @@ private fun dayErrors(state: PlanEditorUiState, d: Int, day: EditorDay): List<St
     }
 }
 
-@Composable
-internal fun ManualWeekdayPicker(selected: Int?, onSelect: (Int?) -> Unit) {
-    val labels = listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("Nessuno") })
-        labels.forEachIndexed { i, label ->
-            FilterChip(selected = selected == i + 1, onClick = { onSelect(i + 1) }, label = { Text(label) })
-        }
-    }
-}
-
-@Composable
-private fun ItemEditor(item: EditorItem, onRemove: () -> Unit, onChange: (Int, Int, Int, Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(item.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-            TextButton(onClick = onRemove) { Text("Rimuovi") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            NumberField("Serie", item.sets, Modifier.weight(1f)) { onChange(it, item.repsMin, item.repsMax, item.restSec) }
-            NumberField("Rip. min", item.repsMin, Modifier.weight(1f)) { onChange(item.sets, it, item.repsMax, item.restSec) }
-            NumberField("Rip. max", item.repsMax, Modifier.weight(1f)) { onChange(item.sets, item.repsMin, it, item.restSec) }
-            NumberField("Recupero s", item.restSec, Modifier.weight(1f)) { onChange(item.sets, item.repsMin, item.repsMax, it) }
-        }
-    }
-}
-
-@Composable
-private fun NumberField(label: String, value: Int, modifier: Modifier, onValue: (Int) -> Unit) {
-    OutlinedTextField(
-        value = value.toString(),
-        onValueChange = { text -> text.filter(Char::isDigit).take(4).toIntOrNull()?.let(onValue) ?: onValue(0) },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier
-    )
-}
-
-@Composable
-internal fun ExercisePickerDialog(
-    query: String,
-    results: List<Exercise>,
-    onQuery: (String) -> Unit,
-    onPick: (Exercise) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Chiudi") } },
-        title = { Text("Scegli un esercizio") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(query, onQuery, label = { Text("Cerca") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                LazyColumn(Modifier.heightIn(max = Size.chartHeight * 2)) {
-                    items(results, key = { it.id }) { ex ->
-                        Text(
-                            ex.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = Size.minTouch).clickable { onPick(ex) }.padding(vertical = Spacing.sm)
-                        )
-                    }
-                }
-            }
-        }
-    )
-}
-
 private val PreviewEditor = PlanEditorUiState(
-    name = "Forza",
-    days = listOf(EditorDay(1, "Push", listOf(EditorItem("ex", "Panca piana", true, 4, 6, 10, 120))))
+    name = "Upper / Lower",
+    days = listOf(
+        EditorDay(1, "Upper A", listOf(
+            EditorItem("ex1", "Panca piana", true, 4, 6, 10, 120, "chest", "barbell"),
+            EditorItem("ex2", "Trazioni alla sbarra", true, 3, 8, 12, 90, "back", "bodyweight"),
+            EditorItem("ex3", "Alzate laterali con manubri", false, 3, 12, 15, 60, "shoulders", "dumbbell"),
+        )),
+        EditorDay(3, "Lower A"),
+    ),
+    draftErrors = listOf(PlanDraftError.DayWithoutExercises(1)),
 )
 
-@Preview(name = "Editor scuro")
+@Preview(name = "Editor · chiaro", widthDp = 380, heightDp = 900)
 @Composable
-private fun EditorDark() = PlateauTheme(darkTheme = true) {
-    ManualPlanEditorContent(PreviewEditor, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, { _, _, _, _, _, _ -> }, {})
-}
+private fun EditorLight() = PlateauTheme(darkTheme = false) { ManualPlanEditorContent(PreviewEditor, EditorActions()) }
 
-@Preview(name = "Editor chiaro")
+@Preview(name = "Editor · scuro", widthDp = 380, heightDp = 900)
 @Composable
-private fun EditorLight() = PlateauTheme(darkTheme = false) {
-    ManualPlanEditorContent(PreviewEditor, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, { _, _, _, _, _, _ -> }, {})
-}
+private fun EditorDark() = PlateauTheme(darkTheme = true) { ManualPlanEditorContent(PreviewEditor, EditorActions()) }
+
+@Preview(name = "Editor vuoto · chiaro", widthDp = 380, heightDp = 820)
+@Composable
+private fun EditorEmptyLight() = PlateauTheme(darkTheme = false) { ManualPlanEditorContent(PlanEditorUiState(), EditorActions()) }

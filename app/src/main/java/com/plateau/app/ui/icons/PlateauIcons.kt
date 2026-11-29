@@ -35,6 +35,7 @@ object PlateauIcons {
     val Scale by lazy { line("Scale", "M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM9 9.5a4 4 0 0 1 6 0L12 12") }
     val Moon by lazy { line("Moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z") }
     val User by lazy { line("User", circle(12f, 8f, 4f) + "M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6") }
+    val CameraSwitch by lazy { line("CameraSwitch", "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4") }
     val Close by lazy { line("Close", "M6 6l12 12M18 6L6 18") }
 
     // Muscoli: sagome semplici da mettere dentro l'OrbIcon

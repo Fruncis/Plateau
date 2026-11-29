@@ -32,6 +32,8 @@ import com.plateau.app.ui.importreview.ImportReviewViewModel
 import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.photo.PhotoScreen
 import com.plateau.app.ui.photo.PhotoViewModel
+import com.plateau.app.ui.photo.capture.PhotoCaptureScreen
+import com.plateau.app.ui.photo.capture.PhotoCaptureViewModel
 import com.plateau.app.ui.exercise.ExerciseDetailScreen
 import com.plateau.app.ui.exercise.ExerciseDetailViewModel
 import com.plateau.app.ui.plans.NewPlanScreen
@@ -113,6 +115,7 @@ fun AppNavHost() {
                 PhotoScreen(
                     viewModel = hiltViewModel<PhotoViewModel>(),
                     onOpenDiscover = { goTab(Destination.Discover) },
+                    onTakePhoto = { navController.navigate(Destination.PhotoCapture.route) },
                 )
             }
             // Schermate figlie: entrano da destra, la tab bar scende.
@@ -175,6 +178,13 @@ fun AppNavHost() {
                     },
                     onImport = { text -> navController.navigate(Destination.ImportReview(text).route) },
                 )
+            }
+            composable(
+                route = Destination.PhotoCapture.route,
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) {
+                PhotoCaptureScreen(viewModel = hiltViewModel<PhotoCaptureViewModel>(), onBack = { navController.popBackStack() })
             }
             composable(
                 route = Destination.importReviewPattern,

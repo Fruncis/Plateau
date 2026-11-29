@@ -56,6 +56,7 @@ object Size {
     val emptyArt = 120.dp
     val bodyOutlineWidth = 48.dp
     val bodyOutlineHeight = 72.dp
+    val countdown = 96.dp    // cerchio del conto alla rovescia sulla fotocamera
 }
 
 val PlateauShapes = Shapes(

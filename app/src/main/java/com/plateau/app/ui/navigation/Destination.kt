@@ -16,6 +16,7 @@ sealed class Destination(val route: String, val label: String) {
     data class PlanDetail(val planId: String) : Destination("plan/${Uri.encode(planId)}", "Scheda")
     data class PlanEdit(val planId: String) : Destination("plan/${Uri.encode(planId)}/edit", "Modifica scheda")
     data object NewPlan : Destination("plan-new", "Nuova scheda")
+    data object PhotoCapture : Destination("photo-capture", "Scatta foto")
 
     companion object {
         const val importReviewPattern = "import-review/{input}"

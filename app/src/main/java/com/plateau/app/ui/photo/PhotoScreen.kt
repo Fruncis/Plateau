@@ -75,8 +75,8 @@ private val SampleKcal = listOf(
 )
 
 @Composable
-fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit) {
-    PhotoContent(SampleRegions, SampleKcal, onTakePhoto = { /* TODO: fotocamera con posa guidata */ }, onOpenDiscover = onOpenDiscover)
+fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: () -> Unit, onTakePhoto: () -> Unit) {
+    PhotoContent(SampleRegions, SampleKcal, onTakePhoto = onTakePhoto, onOpenDiscover = onOpenDiscover)
 }
 
 @Composable

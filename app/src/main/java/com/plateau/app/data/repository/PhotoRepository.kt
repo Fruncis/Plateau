@@ -13,6 +13,7 @@ import com.plateau.app.domain.body.BodyProfile
 import com.plateau.app.domain.body.CaptureConditions
 import com.plateau.app.domain.body.CapturePose
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +43,10 @@ class PhotoRepository @Inject constructor(
     private val bodyMetricDao = database.bodyMetricDao()
     private val json = Json { ignoreUnknownKeys = true }
 
+    private companion object {
+        const val ANALYSIS_FAILED = "Analisi non riuscita: riprova con più luce e il corpo intero nell'inquadratura."
+    }
+
     fun observeReports(): Flow<List<PhotoReport>> =
         combine(photoDao.observeAll(), analysisDao.observeAll()) { photos, analyses ->
             val byPhoto = analyses.associateBy { it.photoId }
@@ -61,10 +66,17 @@ class PhotoRepository @Inject constructor(
 
     suspend fun saveAndAnalyze(bitmap: Bitmap, pose: CapturePose, goal: String): Result<PhotoReport> {
         val now = System.currentTimeMillis()
-        val reference = latestConditions(pose)
-        val result = analyzer.analyze(bitmap, pose, now, reference)
-            ?: return Result.failure(IllegalStateException("Non vedo il corpo intero: inquadra dalla testa ai piedi."))
-        return runCatching {
+        val result = try {
+            val reference = latestConditions(pose)
+            analyzer.analyze(bitmap, pose, now, reference)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
+        } catch (e: OutOfMemoryError) {
+            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
+        } ?: return Result.failure(IllegalStateException("Non vedo il corpo intero: inquadra dalla testa ai piedi."))
+        return try {
             val previous = photoDao.getLatestByPoseOnce(pose.name.lowercase())
             val id = UUID.randomUUID().toString()
             val file = withContext(Dispatchers.IO) {
@@ -98,7 +110,11 @@ class PhotoRepository @Inject constructor(
                 file.delete()
                 throw e
             }
-            PhotoReport(photo, result)
+            Result.success(PhotoReport(photo, result))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

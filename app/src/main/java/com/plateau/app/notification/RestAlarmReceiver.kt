@@ -23,7 +23,7 @@ class RestAlarmReceiver : BroadcastReceiver() {
                 if (engine.active.value == null) engine.restore()
                 when (intent.action) {
                     ACTION_SKIP_REST -> engine.skipRest()
-                    ACTION_REST_OVER -> engine.active.value?.let { notifier.restOver(it) }
+                    ACTION_REST_OVER -> engine.active.value?.let { notifier.restOverAndRefresh(it) }
                 }
             } finally {
                 pending.finish()

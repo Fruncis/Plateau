@@ -78,6 +78,16 @@ open class WorkoutNotifier @Inject constructor(@ApplicationContext private val c
             .build()
     }
 
+    /** Notifica minima per un avvio del servizio quando la seduta è già stata chiusa (viene tolta subito). */
+    fun buildPlaceholder(): Notification {
+        ensureChannels()
+        return NotificationCompat.Builder(context, CHANNEL_ONGOING)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Allenamento")
+            .setSilent(true)
+            .build()
+    }
+
     /** Notifica fissa postata dall'app (ripiego senza servizio). */
     fun postOngoing(s: ActiveSession) {
         if (!canNotify()) return
@@ -100,6 +110,12 @@ open class WorkoutNotifier @Inject constructor(@ApplicationContext private val c
             .setVibrate(VIBRATION)
             .build()
         try { NotificationManagerCompat.from(context).notify(ID_REST_OVER, n) } catch (_: SecurityException) { vibrate() }
+    }
+
+    /** Fine recupero nel ripiego: avviso e notifica fissa senza conto alla rovescia (né "Salta recupero"). */
+    fun restOverAndRefresh(s: ActiveSession) {
+        restOver(s)
+        postOngoing(s.copy(restEndsAtMs = null))
     }
 
     fun cancelRestOver() = manager.cancel(ID_REST_OVER)

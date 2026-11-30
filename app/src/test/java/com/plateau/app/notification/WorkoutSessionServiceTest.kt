@@ -68,4 +68,13 @@ class WorkoutSessionServiceTest {
         assertNull(shadowOf(manager).getNotification(WorkoutNotifier.ID_ONGOING))
         assertNull(shadowOf(manager).getNotification(WorkoutNotifier.ID_REST_OVER))
     }
+
+    @Test fun restOverAndRefresh_dropsTheCountdown() {
+        notifier.postOngoing(session)
+        notifier.restOverAndRefresh(session)
+        val n = shadowOf(manager).getNotification(WorkoutNotifier.ID_ONGOING)
+        assertEquals(false, n.extras.getBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(0, n.actions?.size ?: 0)
+        assertNotNull(shadowOf(manager).getNotification(WorkoutNotifier.ID_REST_OVER))
+    }
 }

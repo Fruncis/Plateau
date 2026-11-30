@@ -159,6 +159,8 @@ fun AppNavHost(
     // Seduta aperta in sottofondo (barra sopra la tab bar, ritorno dalla notifica)
     val activeSession: ActiveSessionViewModel = hiltViewModel()
     val active by activeSession.active.collectAsState()
+    // a ogni ritorno nell'app: una seduta ferma da più di 6 ore si chiude (il timer non gira mentre il telefono dorme)
+    androidx.lifecycle.compose.LifecycleStartEffect(Unit) { activeSession.checkStale(); onStopOrDispose { } }
 
     // Import da file, da testo incollato o condiviso da un'altra app: un solo foglio, poi la revisione
     val importEntry: ImportEntryViewModel = hiltViewModel()
@@ -416,9 +418,11 @@ fun AppNavHost(
     }
 
     // Tocco sulla notifica della seduta: torna alla Sessione aperta
-    LaunchedEffect(openSession, hasProfile, active) {
+    val sessionRestored by activeSession.restored.collectAsState()
+    LaunchedEffect(openSession, hasProfile, active, sessionRestored) {
         val open = active
-        if (openSession && hasProfile == true) {
+        // a freddo si aspetta il ripristino della seduta, altrimenti il tocco sulla notifica andrebbe perso
+        if (openSession && hasProfile == true && sessionRestored) {
             if (open != null && route != Destination.SESSION_PATTERN) navController.navigate(Destination.sessionRoute(open.planDayId)) { launchSingleTop = true }
             onOpenSessionHandled()
         }

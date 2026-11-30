@@ -37,12 +37,18 @@ class WorkoutSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // startForeground va chiamato sempre (anche se la seduta è appena stata chiusa), altrimenti Android chiude l'app
         val current = engine.active.value
-        if (current == null) { stopSelf(); return START_NOT_STICKY }
         ServiceCompat.startForeground(
-            this, WorkoutNotifier.ID_ONGOING, notifier.buildOngoing(current),
+            this, WorkoutNotifier.ID_ONGOING,
+            if (current != null) notifier.buildOngoing(current) else notifier.buildPlaceholder(),
             if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0,
         )
+        if (current == null) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (watch == null) watch = scope.launch { engine.active.collectLatest { onSession(it) } }
         return START_NOT_STICKY
     }
@@ -70,7 +76,7 @@ class WorkoutSessionService : Service() {
         val lastActivity = s.lastSetAtMs ?: s.firstSetAtMs ?: return
         val left = lastActivity + SessionEngine.STALE_AFTER_MS - System.currentTimeMillis()
         if (left > 0) delay(left)
-        engine.finish()
+        engine.closeIfStale()
     }
 
     private fun acquireWakeLock(timeoutMs: Long) {

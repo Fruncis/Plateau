@@ -130,8 +130,8 @@ class SessionEngineTest {
         val e = engine()
         e.open("d1")
         listOf(launch { e.completeSet() }, launch { e.completeSet() }).joinAll()
-        val logs = db.setLogDao().getAllSince(0).first()
-        assertEquals(logs.map { it.setIndex }.distinct().size, logs.size)
+        // il secondo tocco entro un secondo dal primo è lo stesso gesto: una sola serie
+        assertEquals(1, db.setLogDao().getAllSince(0).first().size)
     }
 
     @Test fun restore_afterRestEnded_hasNoRest() = runBlocking {
@@ -172,5 +172,46 @@ class SessionEngineTest {
         restored.restore()
         val s = restored.state.value!!
         assertEquals(listOf(40.0), s.lastTime.map { it.weight })
+    }
+
+    @Test fun closeIfStale_usesLastSetTime() = runBlocking {
+        val e = engine()
+        e.open("d1"); e.completeSet()
+        clock.advanceSeconds(300); e.completeSet()
+        clock.advanceSeconds(7 * 3600L)
+        e.closeIfStale()
+        assertNull(e.state.value)
+        assertEquals(300, db.workoutSessionDao().getRecent(1).first().single().durationSec)
+    }
+
+    @Test fun closeIfStale_freshSession_staysOpen() = runBlocking {
+        val e = engine()
+        e.open("d1"); e.completeSet()
+        clock.advanceSeconds(3600)
+        e.closeIfStale()
+        assertNotNull(e.state.value)
+    }
+
+    @Test fun open_staleSession_isClosedFirst() = runBlocking {
+        val e = engine()
+        e.open("d1"); e.completeSet()
+        clock.advanceSeconds(7 * 3600L)
+        assertEquals(OpenResult.Opened, e.open("d2"))
+        assertEquals("d2", e.active.value!!.planDayId)
+    }
+
+    @Test fun restore_zeroSetSession_isDiscarded() = runBlocking {
+        engine().open("d1")
+        val restored = engine()
+        restored.restore()
+        assertNull(restored.state.value)
+        assertNull(store.load())
+    }
+
+    @Test fun restored_isTrueAfterRestore_evenWithNothingSaved() = runBlocking {
+        val e = engine()
+        assertEquals(false, e.restored.value)
+        e.restore()
+        assertEquals(true, e.restored.value)
     }
 }

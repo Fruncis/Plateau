@@ -54,6 +54,22 @@ class SessionEngine @Inject constructor(
     val active: StateFlow<ActiveSession?> = _active.asStateFlow()
 
     private val mutex = Mutex()
+
+    private val _restored = MutableStateFlow(false)
+    /** true dopo il primo [restore] (anche senza seduta salvata): prima, "nessuna seduta" non è ancora una risposta. */
+    val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
+    /** Chiude la seduta se è senza serie da più di [STALE_AFTER_MS], con la durata fino all'ultima serie. */
+    suspend fun closeIfStale() = mutex.withLock { closeIfStaleLocked() }
+
+    private suspend fun closeIfStaleLocked(): Boolean {
+        val a = _active.value ?: return false
+        val lastActivity = a.lastSetAtMs ?: a.firstSetAtMs ?: return false
+        if (clock.millis() - lastActivity <= STALE_AFTER_MS) return false
+        endInDb(a, until = lastActivity)
+        discard()
+        return true
+    }
     private var lastSessionSets: List<SetLog> = emptyList()
 
     suspend fun open(planDayId: String): OpenResult = mutex.withLock { openLocked(planDayId) }
@@ -64,6 +80,7 @@ class SessionEngine @Inject constructor(
     }
 
     private suspend fun openLocked(planDayId: String): OpenResult {
+        closeIfStaleLocked()
         val current = _active.value
         if (current != null) {
             if (current.planDayId == planDayId) return OpenResult.Opened
@@ -91,18 +108,24 @@ class SessionEngine @Inject constructor(
 
     /** Ricarica la seduta salvata all'avvio: recupero già finito = niente recupero; troppo vecchia = chiusa. */
     suspend fun restore() = mutex.withLock {
-        if (_active.value != null) return@withLock
-        val saved = store.load() ?: return@withLock
+        try { restoreLocked() } finally { _restored.value = true }
+    }
+
+    private suspend fun restoreLocked() {
+        if (_active.value != null) return
+        val saved = store.load() ?: return
+        // senza nessuna serie (app chiusa prima di uscire dalla Sessione) la seduta si scarta, come all'uscita
+        if (saved.sessionId == null) { store.clear(); return }
         val now = clock.millis()
         val lastActivity = saved.lastSetAtMs ?: saved.firstSetAtMs
         if (lastActivity != null && now - lastActivity > STALE_AFTER_MS) {
             endInDb(saved, until = saved.lastSetAtMs ?: lastActivity)
             store.clear()
-            return@withLock
+            return
         }
-        if (saved.items.isEmpty()) { store.clear(); return@withLock }
-        val restored = saved.copy(restEndsAtMs = saved.restEndsAtMs?.takeIf { it > now })
-        publish(restored, buildState(restored))
+        if (saved.items.isEmpty()) { store.clear(); return }
+        val resumed = saved.copy(restEndsAtMs = saved.restEndsAtMs?.takeIf { it > now })
+        publish(resumed, buildState(resumed))
     }
 
     suspend fun onWeightChange(text: String) = edit { it.copy(weightInput = text) }
@@ -134,6 +157,9 @@ class SessionEngine @Inject constructor(
         val a = _active.value ?: return@withLock
         val state = _state.value ?: return@withLock
         val row = state.sets.getOrNull(state.activeSetIndex) ?: return@withLock
+        // doppio tocco: un secondo completamento entro un secondo dall'ultimo è lo stesso gesto
+        val lastSet = a.lastSetAtMs
+        if (lastSet != null && clock.millis() - lastSet < DOUBLE_TAP_MS) return@withLock
         val weight = parseDecimal(state.weightInput)
         val reps = parseReps(state.repsInput)
         val error = when {
@@ -301,6 +327,7 @@ class SessionEngine @Inject constructor(
 
     companion object {
         const val STALE_AFTER_MS = 6L * 3600_000
+        const val DOUBLE_TAP_MS = 1_000L
         const val MAX_WEIGHT_KG = 1000.0
         const val MAX_REPS = 200
     }

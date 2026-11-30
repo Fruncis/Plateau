@@ -31,6 +31,9 @@ class WorkoutSessionController @Inject constructor(
     private val engine: SessionEngine,
     private val notifier: WorkoutNotifier,
 ) {
+    /** true mentre il servizio è stato avviato per la seduta corrente: si avvia una volta sola, non a ogni modifica. */
+    @Volatile private var serviceRunning = false
+
     fun start(scope: CoroutineScope): Job = scope.launch {
         engine.active.collect { s -> try { apply(s) } catch (e: Exception) { Log.e(TAG, "Seduta in sottofondo non aggiornata", e) } }
     }
@@ -42,15 +45,20 @@ class WorkoutSessionController @Inject constructor(
 
     private fun apply(s: ActiveSession?) {
         if (s == null) {
+            serviceRunning = false
             context.stopService(Intent(context, WorkoutSessionService::class.java))
             cancelRestAlarm()
             notifier.cancelAll()
             return
         }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-        if (workoutMode(Build.VERSION.SDK_INT, granted) == WorkoutMode.SERVICE && startService()) {
-            cancelRestAlarm()
-            return
+        if (workoutMode(Build.VERSION.SDK_INT, granted) == WorkoutMode.SERVICE) {
+            // il servizio segue da solo le modifiche: qui si avvia solo al passaggio da "nessuna seduta" a "seduta aperta"
+            if (serviceRunning || startService()) {
+                serviceRunning = true
+                cancelRestAlarm()
+                return
+            }
         }
         // ripiego: notifica dall'app e sveglia del recupero
         notifier.postOngoing(s)

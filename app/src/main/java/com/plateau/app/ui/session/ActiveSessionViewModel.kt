@@ -20,11 +20,15 @@ import javax.inject.Inject
 /** La seduta aperta per la navigazione (notifica → Sessione, barra) e la richiesta unica di "Attività fisica". */
 @HiltViewModel
 class ActiveSessionViewModel @Inject constructor(
-    engine: SessionEngine,
+    private val engine: SessionEngine,
     private val dataStore: DataStore<Preferences>,
     private val controller: WorkoutSessionController,
 ) : ViewModel() {
     val active: StateFlow<ActiveSession?> = engine.active
+    val restored: StateFlow<Boolean> = engine.restored
+
+    /** All'apertura dell'app: una seduta ferma da troppo tempo si chiude (anche se il telefono ha dormito). */
+    fun checkStale() { viewModelScope.launch { engine.closeIfStale() } }
 
     private val askedKey = booleanPreferencesKey("activity_permission_asked")
 

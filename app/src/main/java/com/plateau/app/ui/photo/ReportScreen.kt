@@ -21,7 +21,7 @@ import com.plateau.app.ui.theme.Spacing
 
 /** Report di una foto: overlay per regione con margine, confidenza, zone carenti e obiettivo kcal. */
 @Composable
-fun ReportContent(report: PhotoUiState.Report, onEnterWeight: () -> Unit, onOpenDiscover: (String) -> Unit) {
+fun ReportContent(report: PhotoReportUiState.Report, onEnterWeight: () -> Unit, onOpenDiscover: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         when (val c = report.comparison) {
             is ComparisonResult.Unavailable -> Info(

@@ -1,9 +1,9 @@
 plugins {
     id("com.android.application")
     id("com.android.legacy-kapt")
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.dagger.hilt.android") version "2.60.1"
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -66,9 +66,6 @@ android {
 
     kapt {
         correctErrorTypes = true
-        arguments {
-            arg("hilt.disableInstallInCheck", "true")
-        }
         includeCompileClasspath = true
     }
 }
@@ -78,7 +75,7 @@ dependencies {
     val core_ktx_version = "1.15.0"
     val lifecycle_version = "2.8.7"
     val room_version = "2.8.5"
-    val datastore_version = "1.0.0"
+    val datastore_version = "1.1.1"
     val workmanager_version = "2.9.1"
     val camerax_version = "1.4.1"
     val compose_bom_version = "2024.10.00"
@@ -114,13 +111,15 @@ dependencies {
     // Hilt DI
     val hilt_version = "2.60.1"
     implementation("com.google.dagger:hilt-android:$hilt_version")
-    kapt("com.google.dagger:hilt-compiler:$hilt_version")
+    kapt("com.google.dagger:hilt-android-compiler:$hilt_version")
+    kapt("androidx.hilt:hilt-compiler:1.2.0")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     implementation("androidx.hilt:hilt-work:1.1.0")
     kapt("androidx.hilt:hilt-compiler:1.1.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:$datastore_version")
+    implementation("androidx.datastore:datastore-preferences-rxjava3:$datastore_version")
     implementation("androidx.datastore:datastore-preferences-core:$datastore_version")
 
     // WorkManager
@@ -133,10 +132,11 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax_version")
     implementation("androidx.camera:camera-video:$camerax_version")
 
-    // ML Kit (Pose Detection & Segmentation): versioni "bundled", modelli inclusi nell'app, funzionano offline.
+    // ML Kit (Pose Detection & Segmentation), tutto sul telefono
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:$serialization_version")
@@ -163,6 +163,10 @@ dependencies {
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.room:room-testing:$room_version")
     testImplementation("androidx.work:work-testing:$workmanager_version")
+    // Compose UI test su Robolectric (gesti dei grafici)
+    testImplementation(platform("androidx.compose:compose-bom:$compose_bom_version"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation(platform("androidx.compose:compose-bom:$compose_bom_version"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

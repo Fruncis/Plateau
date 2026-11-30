@@ -1,82 +1,136 @@
 package com.plateau.app.ui.session
 
-import com.plateau.app.ui.components.PlateauProgressBar
-import com.plateau.app.ui.components.GlowBackdrop
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.domain.model.SetLogSummary
-import com.plateau.app.domain.service.RestTimer
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.theme.NumberLarge
+import com.plateau.app.ui.components.PlateauProgressBar
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.RestTimerRing
+import com.plateau.app.ui.components.PlateauConfirmDialog
+import com.plateau.app.ui.components.RollingNumber
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.SetState
+import com.plateau.app.ui.components.SkeletonList
+import com.plateau.app.ui.components.ValueStepper
+import com.plateau.app.ui.components.it
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.theme.Motion
+import com.plateau.app.ui.theme.NumberDisplay
 import com.plateau.app.ui.theme.PlateauTheme
-import com.plateau.app.ui.theme.Size
+import com.plateau.app.ui.theme.Shake
 import com.plateau.app.ui.theme.Spacing
+import com.plateau.app.ui.theme.rememberBreath
+import com.plateau.app.ui.theme.rememberShake
+import com.plateau.app.ui.theme.shake
 import kotlinx.coroutines.delay
 import java.time.Instant
+import com.plateau.app.ui.components.SetRow as SetRowView
 
 @Composable
 fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsState()
     LaunchedEffect(state.isFinished) { if (state.isFinished) onExit() }
-    // Schermo acceso durante la sessione.
+    // Schermo acceso durante la sessione
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    ActivityPermissionAsk()
+    var confirmFinish by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Indietro (freccia o gesto): la seduta resta aperta in sottofondo
+    val leave = { viewModel.onLeave(onExit) }
+    BackHandler(onBack = leave)
     SessionContent(
         state = state,
-        onBack = onExit,
+        onBack = leave,
         onWeightChange = viewModel::onWeightChange,
         onRepsChange = viewModel::onRepsChange,
         onCompleteSet = viewModel::onCompleteSet,
         onSkipRest = viewModel::onSkipRest,
         onAddSet = viewModel::onAddSet,
         onNextExercise = viewModel::onNextExercise,
-        onFinish = viewModel::onFinish
+        // con serie ancora da fare, "Termina" chiede conferma
+        onFinish = { val m = viewModel.missingSets(); if (m.first > 0) confirmFinish = m else viewModel.onFinish() },
     )
+    confirmFinish?.let { (sets, exercises) ->
+        PlateauConfirmDialog(
+            text = "Ti mancano $sets serie su $exercises esercizi. Terminare l'allenamento?",
+            confirm = "Continua",
+            onConfirm = { confirmFinish = null },
+            dismiss = "Termina",
+            onDismiss = { confirmFinish = null; viewModel.onFinish() },
+        )
+    }
 }
+
+/**
+ * "Attività fisica" (Android 14+): serve al servizio che tiene viva la seduta a schermo spento. Chiesta una volta;
+ * se rifiutata la seduta continua con il ripiego (notifica e sveglia).
+ */
+@Composable
+private fun ActivityPermissionAsk(vm: ActiveSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+    if (Build.VERSION.SDK_INT < 34) return
+    val asked by vm.activityAsked.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { vm.onActivityPermissionResult() }
+    LaunchedEffect(asked) {
+        if (asked != false) return@LaunchedEffect
+        vm.markActivityAsked()
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            launcher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
+}
+
+/** "80 kg × 10, 9, 8" dall'ultima sessione; carichi diversi separati da un punto. */
+internal fun formatLastTime(sets: List<SetLogSummary>): String =
+    sets.groupBy { it.weight }.entries.joinToString(" · ") { (kg, list) -> "${formatWeight(kg)} kg × ${list.joinToString(", ") { it.reps.toString() }}" }
 
 @Composable
 internal fun SessionContent(
@@ -88,50 +142,86 @@ internal fun SessionContent(
     onSkipRest: () -> Unit,
     onAddSet: () -> Unit,
     onNextExercise: () -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
 ) {
-    GlowBackdrop {
-        Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+    val view = LocalView.current
+    val breath = rememberBreath()
+    val shake = rememberShake()
+    var menuOpen by remember { mutableStateOf(false) }
+
+    // Recupero: secondi che mancano a restEndsAt; la durata totale si fissa quando parte
+    var remaining by remember { mutableIntStateOf(0) }
+    var restTotal by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(state.restEndsAt) {
+        val end = state.restEndsAt
+        if (end == null) { remaining = 0; return@LaunchedEffect }
+        fun left() = ((end.toEpochMilli() - Instant.now().toEpochMilli() + 999) / 1000).toInt().coerceAtLeast(0)
+        if (remaining == 0) restTotal = left()
+        remaining = left()
+        while (remaining > 0) { delay(1000); remaining = left() }
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    // Nuovo record rispetto all'ultima sessione: gli aloni fanno un solo respiro e il telefono vibra a lungo
+    LaunchedEffect(state.e1rm) {
+        if ((state.e1rmDelta ?: 0.0) > 0.0) {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            breath.breathe()
+        }
+    }
+    // Serie non valida: i valori oscillano e il telefono vibra
+    LaunchedEffect(state.inputError) { if (state.inputError != null) shake.shake() }
+
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    GlowBackdrop(breath = breath.current) {
+        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Esci dalla sessione")
+                CircleIconButton(PlateauIcons.Back, contentDescription = "Esci dalla sessione", onClick = onBack)
+                SectionLabel(if (state.exerciseCount > 0) "Esercizio ${state.exerciseIndex + 1} di ${state.exerciseCount}" else state.planDayLabel)
+                Box {
+                    CircleIconButton(PlateauIcons.More, contentDescription = "Altre azioni", onClick = { menuOpen = true })
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Aggiungi una serie") }, onClick = { menuOpen = false; onAddSet() })
+                        if (state.exerciseIndex < state.exerciseCount - 1) {
+                            DropdownMenuItem(text = { Text("Passa al prossimo esercizio") }, onClick = { menuOpen = false; onNextExercise() })
+                        }
+                        DropdownMenuItem(text = { Text("Termina allenamento") }, onClick = { menuOpen = false; onFinish() })
+                    }
                 }
-                Text(
-                    state.planDayLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                if (state.exerciseCount > 0) {
-                    Text(
-                        "${state.exerciseIndex + 1} di ${state.exerciseCount}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = onFinish) { Text("Termina") }
             }
             when {
-                state.isLoading -> Box(Modifier.weight(1f))
-                state.notFound -> Box(Modifier.weight(1f).fillMaxWidth().padding(Spacing.xl)) {
-                    Text(
-                        "Questo allenamento non è più nella scheda attiva.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                state.isLoading -> SkeletonList(rows = 5, modifier = Modifier.weight(1f).padding(Spacing.lg))
+                state.notFound -> Column(Modifier.weight(1f).fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    EmptyState("Nessun esercizio per oggi", "Questo giorno della scheda non ha esercizi. Aggiungili da Modifica scheda.", Modifier.padding(vertical = Spacing.lg))
+                    PlateauSecondaryButton("Torna indietro", onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
-                else -> SessionBody(state, onWeightChange, onRepsChange, onSkipRest, onAddSet, onNextExercise, Modifier.weight(1f))
+                else -> SessionBody(state, remaining, restTotal, shake, onWeightChange, onRepsChange, onSkipRest, Modifier.weight(1f))
             }
             if (!state.isLoading && !state.notFound) {
-                val allDone = state.activeSetIndex >= state.sets.size
+                val hasOpenSet = state.activeSetIndex < state.sets.size
+                val lastExercise = state.exerciseIndex >= state.exerciseCount - 1
                 PlateauButton(
-                    text = if (allDone) "Serie completate" else "Completa serie ${state.activeSetIndex + 1}",
-                    onClick = onCompleteSet,
-                    enabled = !allDone,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.lg)
+                    text = when {
+                        hasOpenSet -> "Completa serie ${state.activeSetIndex + 1}"
+                        !lastExercise -> "Prossimo esercizio"
+                        else -> "Termina allenamento"
+                    },
+                    onClick = {
+                        when {
+                            hasOpenSet -> {
+                                view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+                                onCompleteSet()
+                            }
+                            !lastExercise -> onNextExercise()
+                            else -> onFinish()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
                 )
             }
         }
@@ -141,213 +231,139 @@ internal fun SessionContent(
 @Composable
 private fun SessionBody(
     state: SessionUiState,
+    remaining: Int,
+    restTotal: Int,
+    shake: Shake,
     onWeightChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
     onSkipRest: () -> Unit,
-    onAddSet: () -> Unit,
-    onNextExercise: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+    val weight = parseDecimal(state.weightInput) ?: 0.0
+    val reps = parseReps(state.repsInput) ?: 0
+    val done = state.sets.count { it.completed }
+    val total = state.sets.size.coerceAtLeast(1)
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // Avanzamento della seduta: esercizi conclusi più le serie fatte di quello in corso.
-            val done = state.sets.count { it.completed }
-            val total = state.sets.size.coerceAtLeast(1)
-            PlateauProgressBar(
-                progress = if (state.exerciseCount == 0) 0f else (state.exerciseIndex + done.toFloat() / total) / state.exerciseCount,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                "Serie $done di ${state.sets.size} · esercizio ${state.exerciseIndex + 1} di ${state.exerciseCount}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(state.exerciseName, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                state.muscleChips.forEachIndexed { i, chip -> MuscleChip(chip, emphasized = i == 0) }
+        item {
+            AnimatedContent(state.exerciseName, transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) }, label = "exercise") { name ->
+                Text(name, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             }
         }
-        LastTime(state.lastTime)
-        state.restEndsAt?.let { RestCountdown(it, onSkipRest) }
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            state.sets.forEach { row ->
-                val active = row.index == state.sets.getOrNull(state.activeSetIndex)?.index
-                SetRowItem(row, active, state.weightInput, state.repsInput, onWeightChange, onRepsChange)
-            }
-            state.inputError?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
+        if (state.muscleChips.isNotEmpty()) item {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                TextButton(onClick = onAddSet) { Text("Aggiungi serie") }
-                if (state.exerciseIndex < state.exerciseCount - 1) {
-                    TextButton(onClick = onNextExercise) { Text("Esercizio successivo") }
+                state.muscleChips.forEachIndexed { i, m -> MuscleChip(m, emphasized = i == 0) }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Serie $done di ${state.sets.size} · ${state.planDayLabel}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${done * 100 / total}%", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.accentText)
+                }
+                PlateauProgressBar(progress = done / total.toFloat())
+            }
+        }
+        item {
+            Text(
+                buildAnnotatedString {
+                    append("Ultima volta: ")
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
+                        append(if (state.lastTime.isEmpty()) "prima volta" else formatLastTime(state.lastTime))
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item(key = "sets-${state.exerciseIndex}") {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xxs)) {
+                state.sets.forEachIndexed { i, row ->
+                    when {
+                        row.completed -> SetRowView(i + 1, row.weight ?: 0.0, row.reps ?: 0, SetState.Done)
+                        i == state.activeSetIndex -> SetRowView(i + 1, weight, reps, SetState.Current)
+                        else -> SetRowView(i + 1, weight, reps, SetState.Upcoming)
+                    }
                 }
             }
         }
-        E1rmCard(state.e1rm, state.e1rmDelta)
-    }
-}
-
-@Composable
-private fun LastTime(sets: List<SetLogSummary>) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
-        Column(Modifier.padding(Spacing.lg)) {
-            Text("Ultima volta", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                if (sets.isEmpty()) "Prima volta: scegli un carico comodo"
-                else sets.joinToString(", ") { "${formatWeight(it.weight)} kg × ${it.reps}" },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun RestCountdown(endsAt: Instant, onSkip: () -> Unit) {
-    var remaining by remember(endsAt) { mutableIntStateOf(RestTimer.remainingSeconds(Instant.now(), endsAt)) }
-    val haptics = LocalHapticFeedback.current
-    LaunchedEffect(endsAt) {
-        while (true) {
-            remaining = RestTimer.remainingSeconds(Instant.now(), endsAt)
-            if (remaining == 0) {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                break
-            }
-            delay(1_000)
-        }
-    }
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-        Row(
-            modifier = Modifier.padding(Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Recupero", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    if (remaining > 0) "%d:%02d".format(remaining / 60, remaining % 60) else "Pronto",
-                    style = NumberLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            if (remaining > 0) TextButton(onClick = onSkip) { Text("Salta") }
-        }
-    }
-}
-
-@Composable
-private fun SetRowItem(
-    row: SetRow,
-    active: Boolean,
-    weightInput: String,
-    repsInput: String,
-    onWeightChange: (String) -> Unit,
-    onRepsChange: (String) -> Unit
-) {
-    val border = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = Size.minTouch),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(if (active) Size.chartLine else Size.chartGrid, border)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Text("#${row.index + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (active) {
-                OutlinedTextField(
-                    value = weightInput,
-                    onValueChange = onWeightChange,
-                    label = { Text("kg") },
-                    singleLine = true,
-                    textStyle = NumberLarge,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = repsInput,
-                    onValueChange = onRepsChange,
-                    label = { Text("reps") },
-                    singleLine = true,
-                    textStyle = NumberLarge,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                Text(
-                    row.weight?.let { "${formatWeight(it)} kg" } ?: "–",
-                    style = NumberLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(row.reps?.let { "× $it" } ?: "", style = NumberLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-            }
-            if (row.completed) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = "Serie completata",
-                    modifier = Modifier.size(Spacing.xxl),
-                    tint = PlateauTheme.extras.chartProgress
-                )
-            } else {
-                Box(Modifier.width(Spacing.xxl).semantics { contentDescription = "Da fare" })
-            }
-        }
-    }
-}
-
-@Composable
-private fun E1rmCard(e1rm: Double?, delta: Double?) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-        Row(
-            modifier = Modifier.padding(Spacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("e1RM stimato", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(e1rm?.let { "${formatWeight(it)} kg" } ?: "–", style = NumberLarge, color = MaterialTheme.colorScheme.onSurface)
-                delta?.let {
-                    val sign = if (it >= 0) "+" else "−"
-                    Text(
-                        "$sign${formatWeight(kotlin.math.abs(it))} kg rispetto all'ultima volta",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (it >= 0) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant
+        if (state.activeSetIndex < state.sets.size) item {
+            Column(Modifier.shake(shake), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ValueStepper(
+                        value = weight, text = weight.it(), unit = "kg",
+                        onMinus = { onWeightChange(formatWeight((weight - 2.5).coerceAtLeast(0.0))) },
+                        onPlus = { onWeightChange(formatWeight(weight + 2.5)) },
+                        minusLabel = "Togli 2,5 kg", plusLabel = "Aggiungi 2,5 kg",
+                        canMinus = weight >= 2.5,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ValueStepper(
+                        value = reps.toDouble(), text = "$reps", unit = "reps",
+                        onMinus = { if (reps > 1) onRepsChange("${reps - 1}") },
+                        onPlus = { onRepsChange("${reps + 1}") },
+                        minusLabel = "Una ripetizione in meno", plusLabel = "Una ripetizione in più",
+                        canMinus = reps > 1,
+                        modifier = Modifier.weight(1f),
                     )
                 }
+                state.inputError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        item {
+            val resting = remaining > 0
+            GlassCard(onClick = if (resting) onSkipRest else null, onClickLabel = "Salta il recupero") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    RestTimerRing(remainingSec = remaining, totalSec = restTotal)
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                        RollingNumber(
+                            value = -remaining.toDouble(),
+                            text = if (!resting) "Pronto" else "%d:%02d".format(remaining / 60, remaining % 60),
+                            style = NumberDisplay,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val delta = state.e1rmDelta
+                        if (delta != null && delta > 0) Text("Nuovo record: +${delta.it()} kg e1RM", style = MaterialTheme.typography.labelMedium, color = PlateauTheme.extras.progressText)
+                        Text(
+                            buildAnnotatedString {
+                                append(if (resting) "Recupero · tocca per saltare · e1RM " else "e1RM stimato ")
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
+                                    append("${Math.round(state.e1rm ?: (weight * (1 + reps / 30.0)))} kg")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-private val PreviewState = SessionUiState(
-    planDayLabel = "Push",
+private val SampleState = SessionUiState(
+    planDayLabel = "Push A",
     exerciseName = "Panca piana",
-    muscleChips = listOf("Petto", "Tricipiti"),
-    lastTime = listOf(SetLogSummary(80.0, 10, 0), SetLogSummary(80.0, 9, 0)),
-    sets = listOf(SetRow(0, 80.0, 10, true), SetRow(1, null, null, false), SetRow(2, null, null, false)),
-    activeSetIndex = 1,
-    weightInput = "80",
-    repsInput = "9",
-    e1rm = 106.7,
-    e1rmDelta = 1.2,
-    exerciseCount = 4,
-    isLoading = false
+    muscleChips = listOf("Petto", "Tricipiti", "Spalle"),
+    lastTime = listOf(SetLogSummary(80.0, 10, 0), SetLogSummary(80.0, 9, 0), SetLogSummary(80.0, 8, 0)),
+    sets = listOf(SetRow(0, 80.0, 10, true), SetRow(1, 80.0, 9, true), SetRow(2, null, null, false), SetRow(3, null, null, false)),
+    activeSetIndex = 2,
+    weightInput = "82,5",
+    repsInput = "8",
+    e1rm = 106.0,
+    e1rmDelta = 1.5,
+    exerciseIndex = 0,
+    exerciseCount = 5,
+    isLoading = false,
 )
 
-@Preview(name = "Sessione scuro", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Sessione · scuro", widthDp = 380, heightDp = 820)
 @Composable
-private fun SessionDarkPreview() = PlateauTheme(darkTheme = true) { SessionContent(PreviewState, {}, {}, {}, {}, {}, {}, {}, {}) }
+private fun SessionDarkPreview() = PlateauTheme(darkTheme = true) { SessionContent(SampleState, {}, {}, {}, {}, {}, {}, {}, {}) }
 
-@Preview(name = "Sessione chiaro")
+@Preview(name = "Sessione · chiaro", widthDp = 380, heightDp = 820)
 @Composable
-private fun SessionLightPreview() = PlateauTheme(darkTheme = false) { SessionContent(PreviewState, {}, {}, {}, {}, {}, {}, {}, {}) }
+private fun SessionLightPreview() = PlateauTheme(darkTheme = false) { SessionContent(SampleState, {}, {}, {}, {}, {}, {}, {}, {}) }

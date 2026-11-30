@@ -4,7 +4,13 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -21,12 +27,18 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavBackStackEntry
 
 /**
@@ -99,13 +111,92 @@ object Motion {
     fun numberShift(increasing: Boolean): (Int) -> Int = { h -> if (increasing) h / 2 else -h / 2 }
 }
 
-/** true se l'utente ha disattivato le animazioni di sistema: usa solo dissolvenze brevi e niente rimbalzi. */
+/**
+ * true se l'utente ha disattivato le animazioni di sistema: usa solo dissolvenze brevi e niente rimbalzi.
+ * L'impostazione viene riletta ogni volta che l'app torna in primo piano.
+ */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    fun read() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var reduced by remember { mutableStateOf(read()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) reduced = read() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
+    return reduced
+}
+
+/**
+ * Lista che appare: l'elemento [index] sale di 8 dp con dissolvenza, in sequenza (30 ms tra uno e l'altro).
+ * Solo i primi 6 elementi e solo la prima volta (lo stato sopravvive al ritorno sulla tab): una lista che si apre ogni
+ * giorno non deve rifare lo spettacolo. Con movimento ridotto non fa niente.
+ */
+fun Modifier.staggerIn(index: Int): Modifier = composed {
+    val reduced = rememberReducedMotion()
+    if (reduced || index >= 6) return@composed this
+    var played by rememberSaveable { mutableStateOf(false) }
+    val p = remember { Animatable(if (played) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (played) return@LaunchedEffect
+        p.animateTo(1f, Motion.enter(Motion.Duration.medium, index * Motion.Duration.stagger))
+        played = true
+    }
+    val shift = with(LocalDensity.current) { Spacing.sm.toPx() }
+    graphicsLayer { alpha = p.value; translationY = (1f - p.value) * shift }
+}
+
+/**
+ * Errore di inserimento: chiama [shake] e l'elemento oscilla 3 volte di 4 dp in 300 ms, con la vibrazione di rifiuto.
+ * Con movimento ridotto resta fermo ma vibra (la vibrazione porta l'informazione).
+ */
+class Shake internal constructor(
+    internal val offset: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    private val reduced: Boolean,
+    private val view: android.view.View,
+) {
+    suspend fun shake() {
+        view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
+        if (reduced) return
+        offset.animateTo(0f, keyframes {
+            durationMillis = 300
+            -1f at 50; 1f at 100; -1f at 150; 1f at 200; -0.5f at 250
+        })
+    }
+}
+
+@Composable
+fun rememberShake(): Shake {
+    val reduced = rememberReducedMotion()
+    val view = LocalView.current
+    return remember(reduced) { Shake(Animatable(0f), reduced, view) }
+}
+
+/** Applica l'oscillazione di [shake] (4 dp a destra e a sinistra). */
+fun Modifier.shake(shake: Shake): Modifier = composed {
+    val amp = with(LocalDensity.current) { Spacing.xs.toPx() }
+    graphicsLayer { translationX = shake.offset.value * amp }
+}
+
+/**
+ * Respiro degli aloni per il nuovo record: chiama [breathe] e il valore sale a 1 e torna a 0 in [Motion.Duration.count].
+ * Da passare a `GlowBackdrop(breath = ...)`. Con movimento ridotto resta a 0.
+ */
+class Breath internal constructor(internal val value: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, private val reduced: Boolean) {
+    val current: Float get() = value.value
+    suspend fun breathe() {
+        if (reduced) return
+        value.animateTo(1f, tween(Motion.Duration.count / 2, 0, Motion.Easing.decelerate))
+        value.animateTo(0f, tween(Motion.Duration.count, 0, Motion.Easing.standard))
+    }
+}
+
+@Composable
+fun rememberBreath(): Breath {
+    val reduced = rememberReducedMotion()
+    return remember(reduced) { Breath(Animatable(0f), reduced) }
 }
 
 /** Rimpicciolisce leggermente l'elemento mentre è premuto (bottoni 0.97, card e righe 0.985). */

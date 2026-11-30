@@ -72,49 +72,49 @@ class PhotoViewModelTest {
 
     @After fun tearDown() { db.close(); photos.photosDir.deleteRecursively() }
 
-    private fun vm(): PhotoViewModel {
+    private fun vm(): PhotoReportViewModel {
         val profile = UserProfileRepository(db)
         val goal = GoalRepository(db)
         val kcal = KcalAdviceUseCase(profile, goal, SessionRepository(db), KcalAdjustmentStore(testDataStore()), clock)
-        return PhotoViewModel(
+        return PhotoReportViewModel(
             consent, analyzer, decoder, photos, goal, ProgressRepository(db).also { it.clock = clock }, PlanRepository(db),
             ExerciseRepository(db), profile, kcal, clock, Dispatchers.Unconfined
         )
     }
 
-    private suspend fun capture(v: PhotoViewModel, ctx: CaptureContext = good): PhotoUiState {
+    private suspend fun capture(v: PhotoReportViewModel, ctx: CaptureContext = good): PhotoReportUiState {
         v.onStartCapture(Pose.FRONT)
-        v.uiState.awaitValue { it is PhotoUiState.Capturing }
+        v.uiState.awaitValue { it is PhotoReportUiState.Capturing }
         v.onCaptured(image, ctx)
-        return v.uiState.awaitValue { it is PhotoUiState.Report || it is PhotoUiState.Error }
+        return v.uiState.awaitValue { it is PhotoReportUiState.Report || it is PhotoReportUiState.Error }
     }
 
     @Test fun consentRequired_beforeCapture() = runBlocking {
         val v = vm()
         v.onStartCapture(Pose.FRONT)
-        assertEquals(PhotoUiState.NeedsConsent, v.uiState.awaitValue { it != PhotoUiState.Idle })
+        assertEquals(PhotoReportUiState.NeedsConsent, v.uiState.awaitValue { it != PhotoReportUiState.Idle })
         v.onAcceptConsent()
-        assertEquals(PhotoUiState.Capturing(Pose.FRONT), v.uiState.awaitValue { it is PhotoUiState.Capturing })
+        assertEquals(PhotoReportUiState.Capturing(Pose.FRONT), v.uiState.awaitValue { it is PhotoReportUiState.Capturing })
     }
 
     @Test fun noPerson_emitsError_andSavesNoAnalysis() = runBlocking {
         consent.accept(); next = BodyAnalysis.NoPerson
-        assertEquals(PhotoUiState.Error(PhotoError.NO_PERSON), capture(vm()))
+        assertEquals(PhotoReportUiState.Error(PhotoError.NO_PERSON), capture(vm()))
         assertTrue(photos.allOnce().isEmpty())
     }
 
     @Test fun multiplePeople_emitsError() = runBlocking {
         consent.accept(); next = BodyAnalysis.MultiplePeople
-        assertEquals(PhotoUiState.Error(PhotoError.MULTIPLE_PEOPLE), capture(vm()))
+        assertEquals(PhotoReportUiState.Error(PhotoError.MULTIPLE_PEOPLE), capture(vm()))
     }
 
     @Test fun lowQuality_offersRetake_andSaveAnywayStoresQualityScore_withoutComparison() = runBlocking {
         consent.accept()
         val v = vm()
-        assertEquals(PhotoUiState.Error(PhotoError.LOW_QUALITY), capture(v, CaptureContext(meanLuma = 20.0, rollDegrees = 0.0)))
+        assertEquals(PhotoReportUiState.Error(PhotoError.LOW_QUALITY), capture(v, CaptureContext(meanLuma = 20.0, rollDegrees = 0.0)))
         assertTrue(photos.allOnce().isEmpty())
         v.onSaveAnyway()
-        val report = v.uiState.awaitValue { it is PhotoUiState.Report } as PhotoUiState.Report
+        val report = v.uiState.awaitValue { it is PhotoReportUiState.Report } as PhotoReportUiState.Report
         val saved = photos.allOnce().single()
         assertTrue(saved.qualityScore <= 0.5)
         assertTrue(report.comparison is ComparisonResult.Unavailable)
@@ -123,7 +123,7 @@ class PhotoViewModelTest {
 
     @Test fun firstPhoto_savesAsReference_noComparison() = runBlocking {
         consent.accept()
-        val r = capture(vm()) as PhotoUiState.Report
+        val r = capture(vm()) as PhotoReportUiState.Report
         assertEquals(ComparisonResult.Unavailable(UnavailableReason.NO_PREVIOUS), r.comparison)
         assertEquals(1, photos.allOnce().size)
         assertTrue(photos.selfAnalysisOf(photos.allOnce().single().id) != null)
@@ -136,7 +136,7 @@ class PhotoViewModelTest {
         v.onDismiss()
         clock.advanceSeconds(7 * 86_400)
         next = SyntheticFigure.analysis(shoulderHalfWidth = 53)
-        val r = capture(v) as PhotoUiState.Report
+        val r = capture(v) as PhotoReportUiState.Report
         val c = (r.comparison as ComparisonResult.Available).comparison
         assertTrue(c.regionMetrics.getValue("SHOULDERS").changePercent > 0)
         val latest = photos.allOnce().first()
@@ -148,7 +148,7 @@ class PhotoViewModelTest {
     @Test fun kcal_blockedForUnder18_evenWhenReportAvailable() = runBlocking {
         consent.accept()
         db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 2012, heightCm = 160.0, level = 1, equipment = "[]"))
-        val r = capture(vm()) as PhotoUiState.Report
+        val r = capture(vm()) as PhotoReportUiState.Report
         assertEquals(KcalAdvice.Blocked(BlockReason.UNDER_18), r.kcal)
     }
 
@@ -157,7 +157,7 @@ class PhotoViewModelTest {
         val v = vm()
         capture(v)
         v.deleteAll()
-        v.uiState.awaitValue { it == PhotoUiState.Idle }
+        v.uiState.awaitValue { it == PhotoReportUiState.Idle }
         v.overview.awaitValue { it.photoCount == 0 }
         assertTrue(photos.allOnce().isEmpty())
         assertTrue(photos.photosDir.listFiles().orEmpty().isEmpty())

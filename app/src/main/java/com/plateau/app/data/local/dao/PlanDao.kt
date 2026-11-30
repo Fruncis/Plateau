@@ -40,6 +40,15 @@ interface PlanDao {
     @Query("SELECT * FROM plans WHERE id = :id")
     suspend fun getById(id: String): Plan?
 
+    @Query("UPDATE plans SET status = 'archived', updatedAt = :now WHERE status = 'active'")
+    suspend fun archiveActive(now: Long)
+
+    @Query("UPDATE plans SET status = :status, updatedAt = :now WHERE id = :id")
+    suspend fun setStatus(id: String, status: String, now: Long)
+
+    @Query("UPDATE plans SET name = :name, updatedAt = :now WHERE id = :id")
+    suspend fun rename(id: String, name: String, now: Long)
+
     @Query("SELECT * FROM plans ORDER BY startDate DESC")
     fun getAll(): Flow<List<Plan>>
 

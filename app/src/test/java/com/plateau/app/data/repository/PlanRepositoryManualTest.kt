@@ -157,7 +157,7 @@ class PlanDraftValidatorTest {
     )
 
     @Test fun duplicateWeekday() = assertTrue(
-        PlanDraftError.DuplicateWeekday(1) in PlanDraftValidator.validate(ManualPlanDraft("A", 1, listOf(day(1), day(1))))
+        PlanDraftError.DuplicateWeekday(1, listOf(0, 1)) in PlanDraftValidator.validate(ManualPlanDraft("A", 1, listOf(day(1), day(1))))
     )
 
     @Test fun daysWithoutWeekday_areAllowed() =

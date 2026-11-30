@@ -1,363 +1,312 @@
 package com.plateau.app.ui.progress
 
-import androidx.compose.material.icons.filled.Person
-import com.plateau.app.ui.components.GlowBackdrop
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.mutableIntStateOf
+import com.plateau.app.domain.service.vsAverage
+import com.plateau.app.ui.components.LocalWorkoutBarInset
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plateau.app.domain.model.DoubleProgressionSuggestion
+import com.plateau.app.domain.model.E1RMDataPoint
 import com.plateau.app.domain.model.E1RMTrend
 import com.plateau.app.domain.model.PR
 import com.plateau.app.domain.model.VolumeMetrics
+import com.plateau.app.domain.model.WeeklyVolumePoint
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.FilterSheet
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GoalToggle
+import com.plateau.app.domain.model.GoalType
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.GlowMood
+import com.plateau.app.ui.components.MetricCard
+import com.plateau.app.ui.components.MiniBar
 import com.plateau.app.ui.components.MuscleChip
-import com.plateau.app.ui.navigation.Destination
-import com.plateau.app.ui.progress.chart.CompletionRing
-import com.plateau.app.ui.progress.chart.DAY_MS
-import com.plateau.app.ui.progress.chart.E1RMChart
-import com.plateau.app.ui.progress.chart.PreviewE1RMPoints
-import com.plateau.app.ui.progress.chart.PreviewWeeklyVolume
-import com.plateau.app.ui.progress.chart.VolumeChart
-import com.plateau.app.ui.progress.chart.formatKg
-import com.plateau.app.ui.progress.chart.percentLabel
-import com.plateau.app.ui.progress.chart.percentOfTarget
-import com.plateau.app.ui.progress.chart.ringProgress
-import com.plateau.app.ui.theme.NumberLarge
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.ui.components.OrbTone
+import com.plateau.app.ui.components.RollingNumber
+import com.plateau.app.ui.components.ScreenHeader
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.StatPill
+import com.plateau.app.ui.components.TrendChart
+import com.plateau.app.ui.components.VolumeBars
+import com.plateau.app.ui.components.it
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.components.muscleName
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.theme.NumberDisplay
+import com.plateau.app.ui.theme.NumberMedium
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val DAY_MS = 24L * 60 * 60 * 1000
 
 @Composable
-fun ProgressScreen(
-    viewModel: ProgressViewModel,
-    onOpenProfile: () -> Unit = {},
-    top: @Composable () -> Unit = {}
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    GlowBackdrop {
-        Column(modifier = Modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth().padding(start = Spacing.xl, top = Spacing.xl, end = Spacing.sm),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Text("Progressi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                androidx.compose.material3.IconButton(onClick = onOpenProfile) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Person, contentDescription = "Profilo")
-                }
-            }
-            top()
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                ProgressContent(state = state, onExerciseSelected = viewModel::onExerciseSelected)
-            }
-        }
-    }
+fun ProgressScreen(viewModel: ProgressViewModel, goal: GoalType? = null, onGoal: (GoalType) -> Unit = {}) {
+    val state by viewModel.uiState.collectAsState()
+    ProgressContent(state, onExerciseSelected = viewModel::onExerciseSelected, goal = goal, onGoal = onGoal)
 }
 
-/** Dashboard senza stato: anelli, selettore esercizio, grafici, record e doppia progressione. */
 @Composable
 internal fun ProgressContent(
     state: ProgressUiState,
     onExerciseSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    now: Long = System.currentTimeMillis()
+    now: Long = System.currentTimeMillis(),
+    goal: GoalType? = null,
+    onGoal: (GoalType) -> Unit = {},
 ) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val selected = state.exercises.firstOrNull { it.id == state.selectedExerciseId }
-    val muscleName = state.volumeMetrics?.muscleGroupName
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = Spacing.xl, top = Spacing.sm, end = Spacing.xl, bottom = Spacing.xl + Size.tabBarHeight),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-    ) {
+    val muscleOf = state.exercises.associate { it.id to it.primaryMuscleId }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+    GlowBackdrop(mood = GlowMood.Evening) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            val musclePercent = selected?.let { state.muscleCompletionMap[it.primaryMuscleId] }
-            CompletionRing(ringProgress(state.weekCompletionPercent), "Settimana", percentLabel(state.weekCompletionPercent))
-            CompletionRing(ringProgress(state.exerciseCompletionPercent), "Esercizio", percentLabel(state.exerciseCompletionPercent))
-            CompletionRing(ringProgress(musclePercent), muscleName ?: "Muscolo", percentLabel(musclePercent))
-        }
-        if (!state.hasActivePlan) {
-            Text(
-                "Nessuna scheda attiva: attivane una per vedere il completamento.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        ExerciseSelector(
-            options = state.exercises,
-            selectedName = state.selectedExerciseName,
-            placeholder = if (state.hasActivePlan) "Nessun esercizio nella scheda" else "Nessuna serie registrata",
-            muscleName = muscleName,
-            onSelected = onExerciseSelected
-        )
-
-        E1RMCard(state.e1rmTrend)
-        VolumeCard(state.volumeMetrics)
-        PRsList(state.prs, now)
-        DoubleProgressionCard(state.doubleProgression)
-    }
-}
-
-@Composable
-private fun ExerciseSelector(
-    options: List<ProgressExerciseOption>,
-    selectedName: String?,
-    placeholder: String,
-    muscleName: String?,
-    onSelected: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val enabled = options.size > 1
-    Box {
-        Surface(
-            onClick = { expanded = true },
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = Size.minTouch)
-                .semantics { role = Role.DropdownList; onClick(label = "Cambia esercizio", action = null) },
-            color = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    selectedName ?: placeholder,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selectedName != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (muscleName != null) MuscleChip(muscleName, emphasized = true)
-                if (enabled) {
-                    Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                ScreenHeader(title = "Il tuo altopiano") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        if (state.exercises.size > 1) CircleIconButton(PlateauIcons.Filter, contentDescription = "Scegli esercizio", onClick = { showPicker = true })
+                    }
                 }
             }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.name, style = MaterialTheme.typography.bodyLarge) },
-                    onClick = {
-                        expanded = false
-                        onSelected(option.id)
+            // Obiettivo (volume o definizione): cambia i consigli di kcal e la lettura del report foto
+            if (goal != null) item { GoalToggle(goal, onGoal) }
+            if (selected == null) {
+                item { EmptyState("Ancora niente da misurare", "Registra le prime serie in una sessione: qui vedrai e1RM, volume e record.", Modifier.padding(vertical = Spacing.lg)) }
+            } else {
+                item { TrendCard(selected.name, state.e1rmTrend) }
+                item { VolumeCard(state.volumeMetrics) }
+            }
+            item { CompletionCard(state, selected?.name, selected?.let { state.muscleCompletionMap[it.primaryMuscleId] }) }
+            val prs = state.prs.orEmpty()
+            if (prs.isNotEmpty()) {
+                item { SectionLabel("Record recenti", Modifier.padding(top = Spacing.xs)) }
+                item {
+                    GlassCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs), verticalArrangement = Arrangement.Top) {
+                        prs.forEachIndexed { i, pr ->
+                            if (i > 0) HorizontalDivider(thickness = Size.hairline, color = PlateauTheme.extras.glassChip)
+                            RecordRow(pr, muscleOf[pr.exerciseId], now)
+                        }
                     }
+                }
+            }
+            if (state.hasActivePlan) item { DoubleProgressionCard(state.doubleProgression) }
+        }
+    }
+    if (showPicker) {
+        FilterSheet(title = "Esercizio", onDismiss = { showPicker = false }) {
+            state.exercises.forEach { e ->
+                val active = e.id == state.selectedExerciseId
+                val (icon, tone) = muscleIcon(e.primaryMuscleId)
+                MetricCard(
+                    icon = icon,
+                    tone = if (active) OrbTone.Ember else tone,
+                    value = e.name,
+                    valueStyle = MaterialTheme.typography.titleMedium,
+                    caption = muscleName(e.primaryMuscleId),
+                    onClick = { onExerciseSelected(e.id); showPicker = false },
+                    trailing = if (active) { { MuscleChip("Attivo", emphasized = true) } } else null,
                 )
             }
         }
     }
 }
 
+/** Protagonista di Progressi: la curva dell'e1RM, grande, da esplorare col dito. */
 @Composable
-private fun DashboardCard(content: @Composable () -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            content()
+private fun TrendCard(exerciseName: String, trend: E1RMTrend?) {
+    var scrub by remember(trend) { mutableStateOf<Int?>(null) }
+    val points = trend?.dataPoints.orEmpty()
+    GlassCard(contentPadding = PaddingValues(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("e1RM · $exerciseName", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (trend == null || points.isEmpty()) {
+            Text("Nessuna serie registrata negli ultimi 30 giorni.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
         }
-    }
-}
-
-@Composable
-private fun CardHeader(title: String, trailing: String? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+        val shown = scrub?.let { points[it].e1rm } ?: trend.currentE1RM
+        RollingNumber(value = shown, text = "${shown.roundToInt()} kg", style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface)
+        val delta = trend.change30Days
         Text(
-            title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f, fill = false)
+            scrub?.let { i -> points[i].let { "${it.weight.it()} kg × ${it.reps} · ${shortDate(it.date)}" } }
+                ?: "${if (delta >= 0) "+" else ""}${delta.it()} kg in 30 giorni · migliore ${trend.bestE1RM.roundToInt()} kg",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (scrub == null && delta > 0) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (trailing != null) {
-            Text(trailing, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, modifier: Modifier = Modifier, positive: Boolean = false, align: Alignment.Horizontal = Alignment.Start) {
-    Column(modifier = modifier, horizontalAlignment = align) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = NumberLarge, color = if (positive) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-@Composable
-private fun E1RMCard(trend: E1RMTrend?) {
-    DashboardCard {
-        CardHeader("e1RM", "30 giorni")
-        E1RMChart(dataPoints = trend?.dataPoints.orEmpty(), onPointTap = {})
-        if (trend != null) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Stat("Attuale", "${formatKg(trend.currentE1RM)} kg", Modifier.weight(1f))
-                Stat("Migliore", "${formatKg(trend.bestE1RM)} kg", Modifier.weight(1f), positive = true, align = Alignment.CenterHorizontally)
-                val change = trend.change30Days
-                val sign = if (change > 0) "+" else if (change < 0) "−" else ""
-                Stat(
-                    "Variazione", "$sign${formatKg(kotlin.math.abs(change))} kg", Modifier.weight(1f),
-                    positive = change > 0, align = Alignment.End
-                )
-            }
-        }
+        if (points.size >= 2) TrendChart(
+            values = points.map { it.e1rm.toFloat() },
+            selected = scrub,
+            onSelect = { scrub = it },
+            modifier = Modifier.padding(top = Spacing.sm),
+            contentDescription = "e1RM di $exerciseName negli ultimi 30 giorni, da ${points.first().e1rm.roundToInt()} a ${points.last().e1rm.roundToInt()} kg",
+        )
     }
 }
 
 @Composable
 private fun VolumeCard(volume: VolumeMetrics?) {
-    DashboardCard {
-        CardHeader(volume?.let { "Volume settimanale · ${it.muscleGroupName}" } ?: "Volume settimanale")
-        VolumeChart(weeklyData = volume?.weeklyData.orEmpty(), targetVolume = volume?.targetVolume ?: 0.0)
-        if (volume != null) {
-            val hasTarget = volume.targetVolume > 0.0
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Stat("Questa settimana", "${formatKg(volume.weeklyVolume)} kg", Modifier.weight(1f))
-                Stat(
-                    "Target", if (hasTarget) "${formatKg(volume.targetVolume)} kg" else "N/D", Modifier.weight(1f),
-                    align = Alignment.CenterHorizontally
-                )
-                val percent = percentOfTarget(volume.weeklyVolume, volume.targetVolume)
-                Stat(
-                    "Del target", percentLabel(percent), Modifier.weight(1f),
-                    positive = percent != null && percent >= 100, align = Alignment.End
-                )
-            }
-            if (hasTarget) {
-                Text(
-                    "Linea tratteggiata: target (media delle settimane con dati). Tocca una barra per i dettagli.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (volume == null) {
+            Text("Volume settimanale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ancora nessun dato per questo muscolo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
         }
+        val weeks = volume.weeklyData.takeLast(7)
+        // nessuna serie nelle settimane mostrate: una frase al posto di "0 kg" e delle barre vuote
+        if (weeks.none { it.volume > 0 }) {
+            Text("Volume settimanale · ${volume.muscleGroupName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ancora nessun allenamento per ${volume.muscleGroupName}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text("Completa una seduta e qui vedrai il volume di ogni settimana", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
+        }
+        var selected by rememberSaveable(volume.muscleGroupId, weeks.size) { mutableIntStateOf(weeks.lastIndex) }
+        val week = weeks[selected.coerceIn(0, weeks.lastIndex)]
+        val isCurrent = selected == weeks.lastIndex
+        val vsAverage = vsAverage(weeks, selected)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text("Volume settimanale · ${volume.muscleGroupName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    buildAnnotatedString {
+                        append((if (isCurrent) volume.weeklyVolume else week.volume).roundToInt().it())
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)) { append(" kg") }
+                    },
+                    style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface,
+                )
+                val sets = if (isCurrent) volume.weeklySets else week.sets
+                Text(
+                    if (isCurrent && volume.targetSets > 0) "${volume.weeklySets} di ${volume.targetSets} serie"
+                    else "settimana del ${shortDate(week.weekStart)} · $sets serie",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (vsAverage != null) StatPill("${if (vsAverage >= 0) "+" else ""}$vsAverage% vs media", positive = vsAverage > 0)
+        }
+        // Le ultime settimane: si tocca (o si scorre) una barra per vederne il volume
+        val max = weeks.maxOfOrNull { it.volume }?.takeIf { it > 0 } ?: 1.0
+        VolumeBars(
+            values = weeks.map { (it.volume / max).toFloat() },
+            highlight = weeks.lastIndex,
+            labels = weeks.map { shortDate(it.weekStart) },
+            selected = selected,
+            onSelect = { selected = it },
+            descriptions = weeks.map { "settimana del ${longDate(it.weekStart)}, ${it.volume.roundToInt().it()} kg" },
+        )
+        Text("Tocca una settimana per vederne il volume", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Completamento della settimana sulla scheda attiva: settimana, esercizio scelto e il suo muscolo. */
+@Composable
+private fun CompletionCard(state: ProgressUiState, exerciseName: String?, musclePercent: Int?) {
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("Completamento della settimana", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        // senza scheda attiva o senza serie: una frase invece di tre barre a 0%
+        if (!state.hasActivePlan || (state.weekCompletionPercent ?: 0) == 0) {
+            Text("Inizia una seduta per vedere quanto ti manca questa settimana", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
+        }
+        CompletionLine("Settimana", state.weekCompletionPercent)
+        if (exerciseName != null) CompletionLine(exerciseName, state.exerciseCompletionPercent)
+        state.volumeMetrics?.let { CompletionLine(it.muscleGroupName, musclePercent) }
     }
 }
 
 @Composable
-private fun PRsList(prs: List<PR>?, now: Long) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Text("Record personali", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        if (prs.isNullOrEmpty()) {
+private fun CompletionLine(label: String, percent: Int?) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(percent?.let { "$it%" } ?: "N/D", style = MaterialTheme.typography.labelMedium, color = if (percent == 100) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurface)
+        }
+        MiniBar(fraction = (percent ?: 0) / 100f, reached = percent == 100)
+    }
+}
+
+/** Riga di un record: orb del muscolo, esercizio e quando; a destra la serie in Space Grotesk. */
+@Composable
+private fun RecordRow(pr: PR, muscleId: String?, now: Long) {
+    val (icon, tone) = muscleIcon(muscleId ?: "")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Size.setRowMin).padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        OrbIcon(icon, tone = tone, size = Size.orbSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(pr.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "Nessun record ancora: registra una serie per iniziare.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "${if (pr.isNew) "Nuovo record, " else ""}${relativeDay(pr.date, now)} · e1RM ${pr.e1rm.roundToInt()} kg",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (pr.isNew) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else {
-            prs.forEach { PRCard(it, now) }
         }
-    }
-}
-
-@Composable
-private fun PRCard(pr: PR, now: Long) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        pr.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (pr.isNew) {
-                        Text("NUOVO", style = MaterialTheme.typography.labelSmall, color = PlateauTheme.extras.progressText)
-                    }
-                }
-                Text(
-                    "${formatKg(pr.weight)} kg × ${pr.reps}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${formatKg(pr.e1rm)} kg", style = NumberLarge, color = PlateauTheme.extras.progressText)
-                Text(
-                    "e1RM · ${relativeDay(pr.date, now)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text("${pr.weight.it()} kg × ${pr.reps}", style = NumberMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 @Composable
 private fun DoubleProgressionCard(suggestions: List<DoubleProgressionSuggestion>?) {
-    DashboardCard {
-        CardHeader("Doppia progressione")
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            OrbIcon(PlateauIcons.Bulb, tone = OrbTone.Dusk, size = Size.orbSmall)
+            Text("Doppia progressione", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        }
         if (suggestions.isNullOrEmpty()) {
+            Text("Nessun suggerimento per ora: registra le serie di un esercizio della scheda attiva.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
+        }
+        suggestions.forEach { s ->
+            val atTop = s.suggestedWeight > s.currentWeight
             Text(
-                "Nessun suggerimento per ora: registra le serie di un esercizio della scheda attiva.",
+                if (atTop) {
+                    val weeks = if (s.weeksAtTop == 1) "1 settimana" else "${s.weeksAtTop} settimane"
+                    "${s.exerciseName}: hai chiuso ${s.currentWeight.it()} kg × ${s.currentReps} da $weeks. Alza a ${s.suggestedWeight.it()} kg (+${(s.suggestedWeight - s.currentWeight).it()})."
+                } else "${s.exerciseName}: prossima seduta ${s.suggestedWeight.it()} kg × ${s.targetReps}.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (atTop) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else {
-            suggestions.forEach { s ->
-                val atTop = s.suggestedWeight > s.currentWeight
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(s.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(
-                        if (atTop) {
-                            val weeks = if (s.weeksAtTop == 1) "1 settimana" else "${s.weeksAtTop} settimane"
-                            "Range chiuso: ${formatKg(s.currentWeight)} kg × ${s.currentReps} da $weeks"
-                        } else {
-                            "Ultima volta: ${formatKg(s.currentWeight)} kg × ${s.currentReps}"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        if (atTop) "Prossima seduta: ${formatKg(s.suggestedWeight)} kg × ${s.targetReps} (+${formatKg(s.suggestedWeight - s.currentWeight)} kg)"
-                        else "Prossima seduta: ${formatKg(s.suggestedWeight)} kg × ${s.targetReps}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (atTop) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
         }
     }
 }
+
+private fun shortDate(millis: Long): String = SimpleDateFormat("d MMM", Locale.ITALIAN).format(Date(millis))
+
+private fun longDate(millis: Long): String = SimpleDateFormat("d MMMM", Locale.ITALIAN).format(Date(millis))
 
 /** "oggi", "ieri", "N giorni fa", "N settimane fa". */
 internal fun relativeDay(date: Long, now: Long): String {
@@ -371,52 +320,34 @@ internal fun relativeDay(date: Long, now: Long): String {
     }
 }
 
-private val PreviewNow = PreviewE1RMPoints.last().date + DAY_MS
-
+private const val PreviewNow = 1_774_000_000_000L
+private val PreviewPoints = listOf(118.0, 119.0, 121.0, 122.0, 124.0, 125.0, 127.0).mapIndexed { i, e -> E1RMDataPoint(PreviewNow - (6 - i) * 4 * DAY_MS, e, 80.0 + i, 10) }
+private val PreviewWeeks = listOf(7200.0, 7600.0, 7900.0, 8400.0).mapIndexed { i, v -> WeeklyVolumePoint(PreviewNow - (3 - i) * 7 * DAY_MS, v, 12) }
 private val PreviewState = ProgressUiState(
-    exercises = listOf(
-        ProgressExerciseOption("ex_panca_piana", "Panca piana", "chest"),
-        ProgressExerciseOption("ex_squat", "Squat", "quads")
-    ),
+    exercises = listOf(ProgressExerciseOption("ex_panca_piana", "Panca piana", "chest"), ProgressExerciseOption("ex_squat", "Squat", "quads")),
     selectedExerciseId = "ex_panca_piana",
     selectedExerciseName = "Panca piana",
-    e1rmTrend = E1RMTrend(
-        "ex_panca_piana", "Panca piana",
-        currentE1RM = PreviewE1RMPoints.last().e1rm,
-        bestE1RM = PreviewE1RMPoints.maxOf { it.e1rm },
-        change30Days = PreviewE1RMPoints.last().e1rm - PreviewE1RMPoints.first().e1rm,
-        dataPoints = PreviewE1RMPoints
-    ),
-    volumeMetrics = VolumeMetrics("chest", "Petto", PreviewWeeklyVolume.last().volume, 7600.0, PreviewWeeklyVolume),
+    e1rmTrend = E1RMTrend("ex_panca_piana", "Panca piana", 127.0, 127.0, 9.0, PreviewPoints),
+    volumeMetrics = VolumeMetrics("chest", "Petto", 8400.0, 7700.0, PreviewWeeks, weeklySets = 12, targetSets = 16),
     prs = listOf(
-        PR("ex_panca_piana", "Panca piana", 85.0, 10, 85.0 * (1 + 10 / 30.0), PreviewNow - DAY_MS, isNew = true),
-        PR("ex_squat", "Squat", 140.0, 6, 140.0 * (1 + 6 / 30.0), PreviewNow - 9 * DAY_MS, isNew = false)
+        PR("ex_panca_piana", "Panca piana", 100.0, 8, 126.7, PreviewNow - 3 * DAY_MS, isNew = true),
+        PR("ex_squat", "Squat", 140.0, 6, 168.0, PreviewNow - 9 * DAY_MS, isNew = false),
     ),
-    doubleProgression = listOf(
-        DoubleProgressionSuggestion("ex_panca_piana", "Panca piana", 80.0, 10, 6, 82.5, 2),
-        DoubleProgressionSuggestion("ex_squat", "Squat", 140.0, 6, 7, 140.0, 0)
-    ),
-    hasActivePlan = true,
+    doubleProgression = listOf(DoubleProgressionSuggestion("ex_panca_piana", "Panca piana", 80.0, 10, 8, 82.5, 2)),
     weekCompletionPercent = 60,
-    exerciseCompletionPercent = null,
-    muscleCompletionMap = mapOf("chest" to 67)
+    exerciseCompletionPercent = 75,
+    muscleCompletionMap = mapOf("chest" to 67),
+    hasActivePlan = true,
 )
 
+@Preview(name = "Progressi · scuro", widthDp = 380, heightDp = 1100)
 @Composable
-private fun ProgressPreviewBody() = Surface(color = MaterialTheme.colorScheme.background) {
-    ProgressContent(state = PreviewState, onExerciseSelected = {}, now = PreviewNow)
-}
+private fun ProgressDarkPreview() = PlateauTheme(darkTheme = true) { ProgressContent(PreviewState, {}, now = PreviewNow) }
 
-@Preview(name = "Progressi · scuro", showBackground = true, heightDp = 1600)
+@Preview(name = "Progressi · chiaro", widthDp = 380, heightDp = 1100)
 @Composable
-private fun ProgressDarkPreview() = PlateauTheme(darkTheme = true) { ProgressPreviewBody() }
+private fun ProgressLightPreview() = PlateauTheme(darkTheme = false) { ProgressContent(PreviewState, {}, now = PreviewNow) }
 
-@Preview(name = "Progressi · chiaro", showBackground = true, heightDp = 1600)
+@Preview(name = "Progressi · vuoto", widthDp = 380, heightDp = 820)
 @Composable
-private fun ProgressLightPreview() = PlateauTheme(darkTheme = false) { ProgressPreviewBody() }
-
-@Preview(name = "Progressi · vuoto", showBackground = true)
-@Composable
-private fun ProgressEmptyPreview() = PlateauTheme(darkTheme = true) {
-    Surface(color = MaterialTheme.colorScheme.background) { ProgressContent(state = ProgressUiState(), onExerciseSelected = {}) }
-}
+private fun ProgressEmptyPreview() = PlateauTheme(darkTheme = false) { ProgressContent(ProgressUiState(), {}) }

@@ -1,5 +1,7 @@
 package com.plateau.app.ui.plans
 
+import com.plateau.app.domain.usecase.RecommendationsUseCase
+import com.plateau.app.domain.usecase.DiscoverSummary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.local.entity.Plan
@@ -29,8 +31,13 @@ data class PlansUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlansViewModel @Inject constructor(
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    recommendations: RecommendationsUseCase,
 ) : ViewModel() {
+
+    /** Card "Scopri esercizi": quanti esercizi e quanti consigliati (gli stessi di Scopri). */
+    val discoverSummary: StateFlow<DiscoverSummary?> = recommendations.summary()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val reviews = planRepository.observePlansByStatus(PlanRepository.STATUS_DRAFT).mapLatest { drafts ->
         drafts.map { draft -> DraftReview(draft, changesOf(draft)) }
@@ -43,6 +50,10 @@ class PlansViewModel @Inject constructor(
     ) { active, archived, draftReviews ->
         PlansUiState(active, archived, draftReviews.map { it.plan }, draftReviews, isLoading = false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlansUiState())
+
+    /** Schede archiviate con giorni ed esercizi, per le card dell'archivio (numero di giorni, periodo). */
+    val archivedDetails: StateFlow<List<PlanDetail>> = planRepository.observeArchivedPlans()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private suspend fun changesOf(draft: Plan): List<Pair<String, String>> {
         val parentId = draft.parentPlanId ?: return emptyList()

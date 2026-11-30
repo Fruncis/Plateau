@@ -8,11 +8,11 @@ import com.plateau.app.domain.service.KcalAdvice
 
 enum class PhotoError { NO_PERSON, MULTIPLE_PEOPLE, LOW_CONFIDENCE, LOW_QUALITY, STORAGE, CAMERA }
 
-sealed interface PhotoUiState {
-    data object Idle : PhotoUiState
-    data object NeedsConsent : PhotoUiState
-    data class Capturing(val pose: Pose) : PhotoUiState
-    data object Analyzing : PhotoUiState
+sealed interface PhotoReportUiState {
+    data object Idle : PhotoReportUiState
+    data object NeedsConsent : PhotoReportUiState
+    data class Capturing(val pose: Pose) : PhotoReportUiState
+    data object Analyzing : PhotoReportUiState
     data class Report(
         val comparison: ComparisonResult,
         val weakAreas: List<WeakArea>,
@@ -20,8 +20,8 @@ sealed interface PhotoUiState {
         val imagePath: String? = null,
         val boxes: Map<String, Box> = emptyMap(),
         val pose: Pose = Pose.FRONT
-    ) : PhotoUiState
-    data class Error(val reason: PhotoError) : PhotoUiState
+    ) : PhotoReportUiState
+    data class Error(val reason: PhotoError) : PhotoReportUiState
 }
 
 /** Dati della schermata Foto che non dipendono dal passo del flusso. */

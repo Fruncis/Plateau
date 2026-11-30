@@ -24,6 +24,15 @@ interface PlanDayDao {
     @Query("SELECT * FROM plan_days WHERE planId = :planId AND weekday = :weekday")
     suspend fun getByWeekday(planId: String, weekday: Int): PlanDay?
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(day: PlanDay)
+
+    @Query("DELETE FROM plan_days WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("SELECT COUNT(*) FROM plan_days WHERE planId = :planId")
+    suspend fun countByPlanId(planId: String): Int
+
     @Query("DELETE FROM plan_days WHERE planId = :planId")
     suspend fun deleteByPlanId(planId: String)
 }

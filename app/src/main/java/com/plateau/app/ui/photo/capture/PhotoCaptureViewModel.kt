@@ -1,0 +1,213 @@
+package com.plateau.app.ui.photo.capture
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.plateau.app.data.body.LiveBodyChecker
+import com.plateau.app.data.repository.BodyPhotoRepository
+import com.plateau.app.domain.body.CaptureCheck
+import com.plateau.app.domain.body.CapturePose
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+sealed interface CaptureState {
+    data object Idle : CaptureState
+    data class Countdown(val n: Int) : CaptureState
+    data object Analyzing : CaptureState
+    data class Error(val message: String) : CaptureState
+    data object Done : CaptureState
+}
+
+@HiltViewModel
+class PhotoCaptureViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: BodyPhotoRepository,
+    val liveChecker: LiveBodyChecker,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
+
+    /** Posa iniziale: quella scelta nel report (argomento di navigazione "pose"). */
+    private val initialPose = savedStateHandle.get<String>(ARG_POSE)
+        ?.let { name -> CapturePose.entries.firstOrNull { it.name == name } } ?: CapturePose.FRONT
+
+    private val _pose = MutableStateFlow(initialPose)
+    val pose: StateFlow<CapturePose> = _pose.asStateFlow()
+
+    val checks: StateFlow<List<CaptureCheck>> = liveChecker.checks
+
+    private val _state = MutableStateFlow<CaptureState>(CaptureState.Idle)
+    val state: StateFlow<CaptureState> = _state.asStateFlow()
+
+    private val _timerEnabled = MutableStateFlow(false)
+    val timerEnabled: StateFlow<Boolean> = _timerEnabled.asStateFlow()
+
+    /** Ogni elemento chiede alla schermata di scattare adesso con ImageCapture. */
+    private val _shutter = Channel<Unit>(Channel.CONFLATED)
+    val shutter: Flow<Unit> = _shutter.receiveAsFlow()
+
+    /** true da "Scatta" (o dalla scelta in galleria) fino al risultato: impedisce doppi scatti e doppi salvataggi. */
+    private val inFlight = AtomicBoolean(false)
+
+    /** true tra il segnale di scatto e la bitmap consegnata da capture(). */
+    private val awaitingShot = AtomicBoolean(false)
+
+    private var referenceJob: Job? = null
+    private var countdownJob: Job? = null
+
+    init {
+        loadReference(initialPose)
+    }
+
+    fun selectPose(pose: CapturePose) {
+        if (pose == _pose.value) return
+        _pose.value = pose
+        liveChecker.reset()
+        loadReference(pose)
+    }
+
+    fun toggleTimer() {
+        _timerEnabled.value = !_timerEnabled.value
+    }
+
+    /** Bottone "Scatta": subito, oppure dopo 5 secondi se il timer è attivo. */
+    fun requestShot() {
+        if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
+        if (!_timerEnabled.value) {
+            shoot()
+            return
+        }
+        countdownJob = viewModelScope.launch {
+            for (n in TIMER_SECONDS downTo 1) {
+                _state.value = CaptureState.Countdown(n)
+                delay(1_000)
+            }
+            shoot()
+        }
+    }
+
+    /** Da qui in poi la schermata mostra "Analisi in corso…": i bottoni restano spenti fino al risultato. */
+    private fun shoot() {
+        _state.value = CaptureState.Analyzing
+        awaitingShot.set(true)
+        _shutter.trySend(Unit)
+    }
+
+    /** Foto già dritta (e specchiata per la frontale): la analizza e la salva. */
+    fun capture(bitmap: Bitmap, goal: String = DEFAULT_GOAL) {
+        // Accetta la bitmap dello scatto atteso, oppure una chiamata diretta se nulla è in corso.
+        val claimed = awaitingShot.compareAndSet(true, false) || inFlight.compareAndSet(false, true)
+        if (!claimed || _state.value is CaptureState.Done) {
+            bitmap.recycle()
+            return
+        }
+        analyze(bitmap, goal)
+    }
+
+    private fun analyze(bitmap: Bitmap, goal: String) {
+        _state.value = CaptureState.Analyzing
+        viewModelScope.launch {
+            val result = try {
+                repository.saveAndAnalyze(bitmap, _pose.value, goal)
+            } finally {
+                bitmap.recycle()
+            }
+            // Dopo Done inFlight resta true: niente altri scatti mentre la schermata si chiude.
+            result.fold(
+                onSuccess = { _state.value = CaptureState.Done },
+                onFailure = { fail(it.message ?: ANALYSIS_FAILED) },
+            )
+        }
+    }
+
+    fun onCaptureFailed() {
+        if (!awaitingShot.compareAndSet(true, false)) return
+        fail(CAPTURE_FAILED)
+    }
+
+    private fun fail(message: String) {
+        _state.value = CaptureState.Error(message)
+        inFlight.set(false)
+    }
+
+    /** Foto scelta dalla galleria: ImageDecoder applica l'orientamento EXIF; il lato lungo resta entro 2560 px. */
+    fun importFromGallery(uri: Uri, goal: String = DEFAULT_GOAL) {
+        if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
+        _state.value = CaptureState.Analyzing
+        viewModelScope.launch {
+            val bitmap = try {
+                withContext(Dispatchers.IO) { decode(uri) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } catch (e: OutOfMemoryError) {
+                null
+            }
+            if (bitmap == null) fail(IMPORT_FAILED) else analyze(bitmap, goal)
+        }
+    }
+
+    fun dismissError() {
+        if (_state.value is CaptureState.Error) _state.value = CaptureState.Idle
+    }
+
+    private fun decode(uri: Uri): Bitmap {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            // Bitmap software: l'analisi legge i pixel con getPixels.
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val w = info.size.width
+            val h = info.size.height
+            val longSide = max(w, h)
+            if (longSide > MAX_SIDE) {
+                val f = MAX_SIDE.toFloat() / longSide
+                decoder.setTargetSize((w * f).roundToInt().coerceAtLeast(1), (h * f).roundToInt().coerceAtLeast(1))
+            }
+        }
+    }
+
+    private fun loadReference(pose: CapturePose) {
+        referenceJob?.cancel()
+        liveChecker.reference = null
+        referenceJob = viewModelScope.launch {
+            liveChecker.reference = runCatching { repository.latestConditions(pose) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+        }
+    }
+
+    override fun onCleared() {
+        countdownJob?.cancel()
+        liveChecker.close()
+    }
+
+    companion object {
+        const val ARG_POSE = "pose"
+        const val DEFAULT_GOAL = "BULK"
+        const val TIMER_SECONDS = 5
+        const val MAX_SIDE = 2560
+        private const val ANALYSIS_FAILED = "Analisi non riuscita: riprova."
+        private const val CAPTURE_FAILED = "Scatto non riuscito: riprova."
+        private const val IMPORT_FAILED = "Non riesco ad aprire questa foto: scegline un'altra."
+    }
+}

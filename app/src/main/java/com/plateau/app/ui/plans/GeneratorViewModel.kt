@@ -11,7 +11,9 @@ import com.plateau.app.domain.model.GeneratorRequest
 import com.plateau.app.domain.model.GeneratorResult
 import com.plateau.app.domain.model.GeneratorWarning
 import com.plateau.app.domain.model.GoalType
+import com.plateau.app.domain.service.EquipmentAdvisor
 import com.plateau.app.domain.service.PlanGenerator
+import com.plateau.app.ui.profile.EQUIPMENT_OPTIONS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,16 +35,21 @@ data class GeneratorUiState(
     val goal: GoalType = GoalType.MAINTENANCE,
     val preview: GeneratedPlan? = null,
     val warnings: List<GeneratorWarning> = emptyList(),
-    /** Gruppi senza esercizi disponibili (nomi), se il catalogo non basta. */
-    val insufficientMuscles: List<String> = emptyList(),
+    /** Gruppi senza esercizi con gli attrezzi scelti, con l'attrezzo che li sbloccherebbe. */
+    val insufficient: List<InsufficientMuscle> = emptyList(),
     val error: String? = null,
     val exerciseNames: Map<String, String> = emptyMap(),
+    /** Esercizi dell'anteprima: muscolo, attrezzo e multiarticolare per riconoscerli nella lista. */
+    val exercises: Map<String, com.plateau.app.data.local.entity.Exercise> = emptyMap(),
     val muscleNames: Map<String, String> = emptyMap(),
     val savedPlanId: String? = null,
     val isWorking: Boolean = false,
     /** Ultimo step raggiunto: quelli fino a qui si possono riaprire dall'indicatore. */
     val furthestStep: WizardStep = WizardStep.DAYS
 ) {
+    /** Nomi dei gruppi senza esercizi. */
+    val insufficientMuscles: List<String> get() = insufficient.map { it.muscleName }
+
     /** Step da correggere per gli errori dell'anteprima. */
     val errorSteps: Set<WizardStep>
         get() = buildSet {
@@ -54,6 +61,9 @@ data class GeneratorUiState(
         val DEFAULT_MUSCLES = setOf("chest", "back", "quads", "hamstrings", "shoulders", "biceps", "triceps")
     }
 }
+
+/** Un gruppo senza esercizi: [suggestedEquipment] è l'attrezzo da aggiungere, null se nessuno basta. */
+data class InsufficientMuscle(val muscleId: String, val muscleName: String, val suggestedEquipment: String?, val equipmentLabel: String?)
 
 @HiltViewModel
 class GeneratorViewModel @Inject constructor(
@@ -120,18 +130,44 @@ class GeneratorViewModel @Inject constructor(
 
     fun back() = _uiState.update { s -> s.copy(step = WizardStep.entries.getOrNull(s.step.ordinal - 1) ?: s.step, error = null) }
 
+    /** "Aggiungi Macchine": l'attrezzo entra nella scelta e l'anteprima si rigenera. */
+    fun addEquipmentAndRegenerate(id: String) {
+        _uiState.update { it.copy(equipment = it.equipment + id, error = null) }
+        generate()
+    }
+
+    /** "Togli Polpacci": il gruppo esce dalla scelta e l'anteprima si rigenera. */
+    fun removeMuscleAndRegenerate(muscleId: String) {
+        val left = _uiState.value.muscleIds - muscleId
+        if (left.isEmpty()) {
+            // Era l'ultimo gruppo: senza gruppi non c'è niente da generare, si torna a sceglierli
+            _uiState.update { it.copy(muscleIds = left, insufficient = emptyList(), step = WizardStep.MUSCLES, error = "Scegli almeno un gruppo") }
+            return
+        }
+        _uiState.update { it.copy(muscleIds = left, error = null) }
+        generate()
+    }
+
     fun generate() {
         val s = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true) }
             val request = GeneratorRequest(s.daysPerWeek, s.minutesPerSession, s.muscleIds, s.level, s.goal, s.equipment)
-            val names = exerciseRepository.getAllOnce().associate { it.id to it.name }
+            val all = exerciseRepository.getAllOnce()
+            val catalog = all.associateBy { it.id }
+            val names = catalog.mapValues { it.value.name }
             when (val r = generator.generate(request)) {
                 is GeneratorResult.Success -> _uiState.update {
-                    it.copy(preview = r.plan, warnings = r.warnings, insufficientMuscles = emptyList(), exerciseNames = names, isWorking = false)
+                    it.copy(preview = r.plan, warnings = r.warnings, insufficient = emptyList(), exerciseNames = names, exercises = catalog, isWorking = false)
                 }
                 is GeneratorResult.Insufficient -> _uiState.update {
-                    it.copy(preview = null, insufficientMuscles = r.muscleIds.map { id -> it.muscleNames[id] ?: id }.sorted(), isWorking = false)
+                    // solo gli esercizi del livello scelto: un attrezzo che sblocca solo esercizi più difficili non aiuta
+                    val reachable = all.filter { e -> e.difficulty <= s.level }
+                    val missing = r.muscleIds.map { id ->
+                        val eq = EquipmentAdvisor.suggest(id, s.equipment, reachable)
+                        InsufficientMuscle(id, it.muscleNames[id] ?: id, eq, eq?.let { k -> EQUIPMENT_OPTIONS[k] ?: k })
+                    }.sortedBy { m -> m.muscleName }
+                    it.copy(preview = null, insufficient = missing, isWorking = false)
                 }
             }
         }

@@ -246,6 +246,64 @@ class PlanRepository @Inject constructor(
 
     suspend fun getPlanById(id: String): Plan? = planDao.getById(id)
 
+    // --- Archivio e modifica di una scheda esistente (schermate Schede, Dettaglio e Modifica scheda) ---
+
+    /** Schede archiviate, dalla più recente, con giorni ed esercizi. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeArchivedPlans(): Flow<List<PlanDetail>> = planDao.getByStatus(STATUS_ARCHIVED).flatMapLatest { plans ->
+        if (plans.isEmpty()) flowOf(emptyList()) else combine(plans.map { observeDetail(it) }) { it.toList() }
+    }
+
+    /**
+     * Crea una scheda vuota con i giorni indicati (etichetta + giorno ISO, 1 = lunedì); gli esercizi si aggiungono dopo.
+     * Se [activate] la scheda diventa attiva e quella attiva finisce in archivio. Ritorna l'id.
+     */
+    suspend fun createPlan(name: String, goal: String, days: List<Pair<String, Int?>>, activate: Boolean): String {
+        val now = clock.millis()
+        val planId = UUID.randomUUID().toString()
+        database.withTransaction {
+            if (activate) planDao.archiveActive(now)
+            planDao.insert(
+                Plan(
+                    id = planId, name = name.trim().ifBlank { "Nuova scheda" }, level = 2, goal = goal, startDate = now,
+                    status = if (activate) STATUS_ACTIVE else STATUS_DRAFT, origin = "manual", parentPlanId = null,
+                    createdAt = now, updatedAt = now,
+                ),
+            )
+            planDayDao.insertAll(days.mapIndexed { i, (label, weekday) -> PlanDay(UUID.randomUUID().toString(), planId, weekday, label, i) })
+        }
+        return planId
+    }
+
+    /** Rende attiva una scheda qualsiasi: equivale ad [activate]. */
+    suspend fun activatePlan(planId: String) = activate(planId)
+
+    suspend fun archivePlan(planId: String) = planDao.setStatus(planId, STATUS_ARCHIVED, clock.millis())
+
+    suspend fun renamePlan(planId: String, name: String) = planDao.rename(planId, name.trim(), clock.millis())
+
+    suspend fun addDay(planId: String, label: String, weekday: Int?) {
+        val order = planDayDao.countByPlanId(planId)
+        planDayDao.insert(PlanDay(UUID.randomUUID().toString(), planId, weekday, label, order))
+    }
+
+    suspend fun updateDay(day: PlanDay) = planDayDao.insert(day)
+
+    /** Rimuove il giorno e i suoi esercizi. */
+    suspend fun deleteDay(dayId: String) = database.withTransaction {
+        planExerciseDao.deleteByPlanDayId(dayId)
+        planDayDao.deleteById(dayId)
+    }
+
+    suspend fun addExerciseToDay(dayId: String, exerciseId: String, sets: Int, repsMin: Int, repsMax: Int, targetWeight: Double? = null, restSec: Int = 90) {
+        val id = addExercise(dayId, exerciseId, sets, repsMin, repsMax, restSec)
+        if (targetWeight != null) planExerciseDao.updateTargetWeight(id, targetWeight)
+    }
+
+    suspend fun updatePlanExercise(exercise: PlanExercise) = planExerciseDao.insert(exercise)
+
+    suspend fun removePlanExercise(id: String) = removeExercise(id)
+
     companion object {
         const val STATUS_ACTIVE = "active"
         const val STATUS_DRAFT = "draft"

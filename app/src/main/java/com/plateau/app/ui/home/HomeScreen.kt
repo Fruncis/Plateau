@@ -1,326 +1,383 @@
 package com.plateau.app.ui.home
 
-import com.plateau.app.ui.components.GlowBackdrop
-import androidx.compose.foundation.BorderStroke
+import com.plateau.app.ui.components.LocalWorkoutBarInset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.plateau.app.data.local.entity.PlanDay
-import com.plateau.app.data.local.entity.PlanExercise
-import com.plateau.app.domain.model.PR
 import com.plateau.app.domain.model.PlanDayWithExercises
-import com.plateau.app.domain.model.PlanExerciseWithDetails
-import com.plateau.app.domain.service.TodayState
-import com.plateau.app.ui.components.MuscleChip
+import com.plateau.app.ui.components.Chevron
+import com.plateau.app.ui.components.CircleIconButton
+import com.plateau.app.ui.components.EmptyState
+import com.plateau.app.ui.components.GlassCard
+import com.plateau.app.ui.components.GlowBackdrop
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.ui.components.muscleIcon
+import com.plateau.app.ui.components.MetricCard
+import com.plateau.app.ui.components.MuscleCarousel
+import com.plateau.app.ui.components.MuscleSlot
+import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
-import com.plateau.app.ui.components.PlateauMark
-import com.plateau.app.ui.session.formatWeight
-import com.plateau.app.ui.theme.NumberLarge
+import com.plateau.app.ui.components.PlateauConfirmDialog
+import com.plateau.app.ui.components.PlateauSecondaryButton
+import com.plateau.app.ui.components.ProfileAvatar
+import com.plateau.app.ui.components.SectionLabel
+import com.plateau.app.ui.components.WeekRings
+import com.plateau.app.ui.components.muscleName
+import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.ui.plans.WeekdayNames
+import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.plateau.app.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+/** Allenamento di un giorno già pronto per la UI. */
+data class TodayUi(val label: String, val slots: List<MuscleSlot>, val exerciseCount: Int, val minutes: Int, val dayId: String = "")
+
+/**
+ * Settimana della scheda attiva: un allenamento (o null = riposo) per ogni giorno ISO, lunedì → domenica.
+ * [hasPlan] = false quando non c'è nessuna scheda attiva.
+ */
+data class WeekUi(val hasPlan: Boolean, val days: List<TodayUi?>)
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onStartWorkout: (String) -> Unit, onOpenPlans: () -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeContent(state, onStartWorkout, onOpenPlans, HomeHistoryActions(viewModel::selectDay, viewModel::moveWeek, viewModel::backToToday))
-}
-
-/** Navigazione nello storico: giorno della striscia, settimana precedente/successiva, ritorno a oggi. */
-internal data class HomeHistoryActions(
-    val onSelectDay: (LocalDate) -> Unit = {},
-    val onMoveWeek: (Int) -> Unit = {},
-    val onBackToToday: () -> Unit = {}
-)
-
-@Composable
-internal fun HomeContent(
-    state: HomeUiState,
-    onStartWorkout: (String) -> Unit,
-    onOpenPlans: () -> Unit,
-    history: HomeHistoryActions = HomeHistoryActions()
+fun HomeScreen(
+    viewModel: HomeViewModel,
+    onStartSession: (planDayId: String) -> Unit,
+    onNewPlan: () -> Unit,
 ) {
-    GlowBackdrop {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = Spacing.xl, top = Spacing.xl, end = Spacing.xl, bottom = Spacing.xl + Size.tabBarHeight),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                PlateauMark()
-                Column {
-                    Text("Oggi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-                    state.date?.let {
-                        Text(formatDate(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (state.weekStrip.isNotEmpty()) {
-                WeekHeader(state, history)
-                WeekStrip(state.weekStrip, history.onSelectDay)
-            }
-            if (!state.isLoading && !state.isTodaySelected) {
-                state.selectedDate?.let { PastDay(it, state.history) }
-            }
-            if (!state.isLoading && state.isTodaySelected) {
-                if (state.history.isNotEmpty()) {
-                    Text("Fatto oggi", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                    state.history.forEach { SessionCard(it) }
-                }
-                when (val today = state.today) {
-                    is TodayState.Workout -> {
-                        WorkoutCard(today.day)
-                        PlateauButton("Inizia allenamento", onClick = { onStartWorkout(today.day.day.id) }, modifier = Modifier.fillMaxWidth())
-                    }
-                    is TodayState.RestDay -> RestDayCard(today)
-                    TodayState.NoPlan -> {
-                        InfoCard("Nessuna scheda attiva", "Crea una scheda o importane una per vedere qui l'allenamento del giorno.")
-                        PlateauButton("Vai alle schede", onClick = onOpenPlans, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-            state.lastPr?.let { LastPrCard(it) }
-        }
-    }
-}
-
-@Composable
-private fun WeekHeader(state: HomeUiState, actions: HomeHistoryActions) {
-    val monday = state.weekStrip.firstOrNull()?.date
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { actions.onMoveWeek(-1) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Settimana precedente")
-        }
-        Text(
-            when {
-                state.weekOffset == 0 -> "Questa settimana"
-                monday != null -> "Settimana del ${monday.format(ShortDate)}"
-                else -> ""
-            },
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f)
+    val state by viewModel.uiState.collectAsState()
+    val plan = state.plan
+    NotificationPermissionAsk(viewModel)
+    val week = WeekUi(
+        hasPlan = plan != null,
+        days = (1..7).map { iso -> plan?.days?.firstOrNull { it.day.weekday == iso }?.toUi() },
+    )
+    val todayIndex = viewModel.isoWeekday - 1
+    HomeContent(
+        week = week,
+        todayIndex = todayIndex,
+        // anello pieno nei giorni in cui hai registrato un allenamento
+        weekVolume = (0 until 7).map { i -> if (state.weekStrip.getOrNull(i)?.isTrained == true) 1f else 0f },
+        record = state.lastPr?.let { RecordUi("${formatKg(it.weight)} kg × ${it.reps}", "Record ${it.exerciseName.lowercase()}", it.isNew) },
+        history = state.history.map { HistoryUi(it.label, it.totalSets, it.durationSec / 60) },
+        // i giorni passati mostrano gli allenamenti svolti: il ViewModel li carica quando la pagina cambia
+        onPageChange = { page -> state.date?.let { viewModel.selectDay(it.plusDays((page - todayIndex).toLong())) } },
+        // riprende la seduta aperta o ne apre una; se è aperta su un altro giorno chiede prima
+        onStartSession = { id -> viewModel.startOrAsk(id) { onStartSession(id) } },
+        onNewPlan = onNewPlan,
+    )
+    val other by viewModel.askOtherOpen.collectAsState()
+    other?.let { o ->
+        PlateauConfirmDialog(
+            text = "Hai un allenamento aperto (${o.openDayLabel}). Terminarlo e iniziare ${o.newDayLabel}?",
+            confirm = "Torna a ${o.openDayLabel}",
+            onConfirm = { viewModel.dismissOtherOpen(onStartSession) },
+            dismiss = "Termina e inizia",
+            onDismiss = { viewModel.confirmFinishAndOpen { viewModel.activeDayId()?.let(onStartSession) } },
+            onDismissRequest = { viewModel.dismissOtherOpen { } },
         )
-        if (!state.isTodaySelected) {
-            IconButton(onClick = actions.onBackToToday) { Icon(Icons.Filled.Today, contentDescription = "Torna a oggi") }
-        }
-        IconButton(onClick = { actions.onMoveWeek(1) }, enabled = state.weekOffset < 0) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Settimana successiva")
-        }
     }
 }
 
+/** Una sola richiesta del permesso delle notifiche (Android 13+), quando la scheda ha giorni da ricordare. */
 @Composable
-private fun PastDay(date: LocalDate, sessions: List<com.plateau.app.domain.service.SessionSummary>) {
-    Text(formatDate(date), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-    if (sessions.isEmpty()) {
-        InfoCard("Nessun allenamento", "In questo giorno non hai registrato serie.")
-    } else {
-        sessions.forEach { SessionCard(it) }
+private fun NotificationPermissionAsk(viewModel: HomeViewModel) {
+    val ask by viewModel.askNotificationPermission.collectAsState()
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(ask) {
+        if (!ask) return@LaunchedEffect
+        viewModel.onNotificationPermissionAsked()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 
-/** Allenamento svolto: esercizi con le serie fatte (peso × ripetizioni). */
+/** Ultimo record per la card in fondo. */
+data class RecordUi(val value: String, val caption: String, val isNew: Boolean)
+
+/** Allenamento svolto in un giorno passato. */
+data class HistoryUi(val label: String, val sets: Int, val minutes: Int)
+
+private fun formatKg(kg: Double): String = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg).replace('.', ',')
+
+/** Muscoli del giorno ordinati per numero di serie; durata stimata con 40 s per serie più il recupero. */
+private fun PlanDayWithExercises.toUi(): TodayUi {
+    val slots = exercises
+        .groupBy { it.exercise.primaryMuscleId }
+        .map { (id, list) -> MuscleSlot(id, muscleName(id), list.sumOf { it.planExercise.sets }) }
+        .sortedByDescending { it.sets }
+    val seconds = exercises.sumOf { it.planExercise.sets * (it.planExercise.restSec + 40) }
+    return TodayUi(day.label, slots, exercises.size, (seconds / 60).coerceAtLeast(1), day.id)
+}
+
 @Composable
-private fun SessionCard(session: com.plateau.app.domain.service.SessionSummary) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(session.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+private fun HomeContent(
+    week: WeekUi,
+    todayIndex: Int,
+    weekVolume: List<Float>,
+    record: RecordUi?,
+    history: List<HistoryUi>,
+    onPageChange: (Int) -> Unit,
+    onStartSession: (String) -> Unit,
+    onNewPlan: () -> Unit,
+) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val pager = rememberPagerState(initialPage = todayIndex) { 7 }
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect(onPageChange) }
+
+    GlowBackdrop {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    // il profilo e' nella tab bar: qui resta lo spazio, cosi' la data rimane al centro
+                    Box(Modifier.size(Size.avatar))
+                    Text(formatDay(pager.currentPage, todayIndex), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+                    CircleIconButton(PlateauIcons.Plus, contentDescription = "Nuova scheda", onClick = onNewPlan)
+                }
+            }
+            item {
+                WeekRings(
+                    values = weekVolume,
+                    todayIndex = todayIndex,
+                    selectedIndex = pager.currentPage,
+                    onSelect = { i -> scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = Motion.standard(Motion.Duration.long)) } },
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
                 Text(
-                    "${session.totalSets} serie" + if (session.durationSec > 0) " · ${session.durationSec / 60} min" else "",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Ogni anello si riempie con il volume fatto quel giorno",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs, start = Spacing.lg, end = Spacing.lg),
                 )
             }
-            session.exercises.forEach { ex ->
-                Column {
-                    Text(ex.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(
-                        ex.sets.joinToString(" · ") { "${formatWeight(it.weight)} kg × ${it.reps}" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val ShortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
-
-private fun muscleName(id: String) =
-    com.plateau.app.data.local.seed.CatalogSeed.muscleGroups.firstOrNull { it.id == id }?.name ?: id
-
-private val ItalianDate = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
-
-private fun formatDate(date: LocalDate) = date.format(ItalianDate).replaceFirstChar { it.uppercase() }
-
-@Composable
-private fun WeekStrip(days: List<WeekDayStatus>, onSelect: (LocalDate) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        days.forEach { day ->
-            val status = when {
-                day.isTrained -> "allenamento fatto"
-                day.isScheduled -> "allenamento previsto"
-                else -> "riposo"
-            }
-            Surface(
-                modifier = Modifier.weight(1f).heightIn(min = Size.minTouch)
-                    .semantics { contentDescription = "${day.label} ${day.dayOfMonth}, $status${if (day.isToday) ", oggi" else ""}" },
-                color = if (day.isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
-                border = when {
-                    day.isSelected -> BorderStroke(Size.chartLine, MaterialTheme.colorScheme.primary)
-                    day.isToday -> BorderStroke(Size.chartGrid, MaterialTheme.colorScheme.primary)
-                    else -> null
-                },
-                shape = MaterialTheme.shapes.small,
-                enabled = !day.isFuture,
-                onClick = { day.date?.let(onSelect) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(vertical = Spacing.sm),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    Text(day.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    // Simbolo oltre al colore: ✓ fatto, • previsto.
-                    Text(
-                        when {
-                            day.isTrained -> "✓"
-                            day.isScheduled -> "•"
-                            else -> " "
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (day.isTrained) PlateauTheme.extras.progressText else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkoutCard(workout: PlanDayWithExercises) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(workout.day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (workout.exercises.isEmpty()) {
-                Text("Nessun esercizio in questo giorno", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            workout.exercises.forEach { item ->
-                val pe = item.planExercise
-                val last = item.lastSets.firstOrNull()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.exercise.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            "${pe.sets} × ${pe.repsMin}–${pe.repsMax}" + (last?.let { " · ultima ${formatWeight(it.weight)} kg × ${it.reps}" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+            item {
+                if (!week.hasPlan) {
+                    Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        EmptyState("Nessuna scheda attiva", "Crea una scheda dal bottone + per vedere qui la tua settimana.", Modifier.padding(vertical = Spacing.lg))
+                        PlateauButton("Crea una scheda", onClick = onNewPlan, modifier = Modifier.fillMaxWidth())
+                    }
+                } else {
+                    // Scorri a destra e a sinistra tra i giorni della settimana
+                    HorizontalPager(state = pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                        DayPage(
+                            day = week.days[page],
+                            dayIndex = page,
+                            isToday = page == todayIndex,
+                            history = if (page < todayIndex) history else emptyList(),
+                            next = week.nextWorkoutAfter(page),
+                            onStartSession = onStartSession,
+                            onBackToToday = { scope.launch { pager.animateScrollToPage(todayIndex) } },
+                            onOpenDay = { i -> scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = Motion.standard(Motion.Duration.long)) } },
                         )
                     }
-                    MuscleChip(muscleName(item.exercise.primaryMuscleId))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RestDayCard(rest: TodayState.RestDay) {
-    val next = rest.next
-    val days = rest.daysUntilNext
-    InfoCard(
-        "Giorno di riposo",
-        if (next != null && days != null) {
-            "Prossimo allenamento: ${next.day.label} " + if (days == 1) "domani" else "tra $days giorni"
-        } else {
-            "Nessun giorno della scheda ha un giorno della settimana assegnato."
-        }
-    )
-}
-
-@Composable
-private fun InfoCard(title: String, body: String) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun LastPrCard(pr: PR) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-        Row(modifier = Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("Ultimo record", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(pr.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    "${formatWeight(pr.weight)} kg × ${pr.reps} (e1RM ${formatWeight(pr.e1rm)} kg)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (record != null) item {
+                MetricCard(
+                    icon = PlateauIcons.Flame,
+                    value = record.value,
+                    caption = if (record.isNew) "${record.caption} · nuovo" else record.caption,
+                    tone = OrbTone.Ember,
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
             }
-            if (pr.isNew) Text("Nuovo", style = NumberLarge, color = PlateauTheme.extras.progressText)
         }
     }
 }
 
-private val PreviewDay = PlanDayWithExercises(
-    PlanDay("d1", "p1", 4, "Push", 0),
-    listOf(
-        PlanExerciseWithDetails(
-            PlanExercise("x", "d1", "ex", 0, 4, 8, 10, null, 120, null),
-            com.plateau.app.data.local.seed.CatalogSeed.exercises.first(),
-            emptyList()
+/** Prossimo allenamento dopo un giorno di riposo; [nextWeek] = true se cade nella settimana dopo (fuori dalle pagine). */
+private data class NextWorkout(val dayIndex: Int, val day: TodayUi, val nextWeek: Boolean)
+
+/** Il primo giorno con un allenamento dopo [dayIndex]; se la settimana è finita, guarda la prossima. */
+private fun WeekUi.nextWorkoutAfter(dayIndex: Int): NextWorkout? =
+    (1..7).firstNotNullOfOrNull { step ->
+        val i = (dayIndex + step) % 7
+        days[i]?.takeIf { it.exerciseCount > 0 }?.let { NextWorkout(i, it, nextWeek = dayIndex + step > 6) }
+    }
+
+/** Una pagina della settimana: allenamento o riposo di quel giorno. */
+@Composable
+private fun DayPage(
+    day: TodayUi?,
+    dayIndex: Int,
+    isToday: Boolean,
+    history: List<HistoryUi>,
+    next: NextWorkout?,
+    onStartSession: (String) -> Unit,
+    onBackToToday: () -> Unit,
+    onOpenDay: (Int) -> Unit,
+) {
+    val accent = PlateauTheme.extras.accentText
+    val dayName = WeekdayNames[dayIndex]
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        // Giorno passato con allenamenti registrati: mostra cosa hai fatto
+        if (history.isNotEmpty()) {
+            SectionLabel("$dayName · fatto")
+            history.forEach { h ->
+                MetricCard(
+                    icon = PlateauIcons.Check,
+                    value = h.label,
+                    valueStyle = MaterialTheme.typography.titleMedium,
+                    caption = "${h.sets} serie · ${h.minutes} min",
+                    tone = OrbTone.Fresh,
+                )
+            }
+            if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
+            return@Column
+        }
+        if (day == null) {
+            EmptyState(
+                title = if (isToday) "Giorno di riposo" else "$dayName: riposo",
+                body = if (isToday) "Il masso resta in cima. Recupera per la prossima seduta." else "Nessun allenamento in programma.",
+                modifier = Modifier.padding(top = Spacing.sm),
+            )
+            // Il riposo guarda avanti: cosa ti aspetta alla prossima seduta
+            // Nella settimana corrente apre la pagina di quel giorno; nella prossima non c'è una pagina da aprire
+            if (next != null) NextWorkoutCard(next.dayIndex, next.day, next.nextWeek, onClick = if (next.nextWeek) null else { { onOpenDay(next.dayIndex) } })
+            if (!isToday) PlateauSecondaryButton("Torna a oggi", onClick = onBackToToday, modifier = Modifier.align(Alignment.CenterHorizontally))
+            return@Column
+        }
+        Text(
+            buildAnnotatedString {
+                append(if (isToday) "Oggi tocca a ${day.label}.\nIl masso " else "$dayName: ${day.label}.\nIl masso ")
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = accent)) { append(if (isToday) "sale." else "aspetta.") }
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-    )
-)
+        if (day.exerciseCount == 0) {
+            Text(
+                "Nessun esercizio ancora. Aggiungili da Scopri o da Modifica scheda.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            return@Column
+        }
+        MuscleCarousel(day.slots)
+        Text(
+            "${day.label} · ${if (day.exerciseCount == 1) "1 esercizio" else "${day.exerciseCount} esercizi"} · circa ${day.minutes} min",
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Una sola azione piena: oggi si inizia, gli altri giorni si può allenare in anticipo
+        if (isToday) PlateauButton("Inizia allenamento", onClick = { onStartSession(day.dayId) }, modifier = Modifier.fillMaxWidth())
+        else PlateauSecondaryButton("Allena ${day.label} adesso", onClick = { onStartSession(day.dayId) }, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
 
-private val PreviewState = HomeUiState(
-    today = TodayState.Workout(PreviewDay),
-    weekStrip = listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom").mapIndexed { i, l ->
-        WeekDayStatus(i + 1, l, 23 + i, i == 3, i % 2 == 0, i == 0)
-    },
-    lastPr = PR("ex", "Panca piana", 100.0, 8, 126.7, 0, true),
-    date = LocalDate.of(2026, 11, 26),
-    isLoading = false
-)
-
-@Preview(name = "Home scuro")
+/** Anteprima del prossimo allenamento nei giorni di riposo: giorno, nome, muscoli in orb, durata. Tocca per aprirlo. */
 @Composable
-private fun HomeDarkPreview() = PlateauTheme(darkTheme = true) { HomeContent(PreviewState, {}, {}) }
+private fun NextWorkoutCard(dayIndex: Int, day: TodayUi, nextWeek: Boolean, onClick: (() -> Unit)?) {
+    GlassCard(onClick = onClick, onClickLabel = "Vedi ${day.label}", verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text("Prossimo, ${WeekdayNames[dayIndex].lowercase()}${if (nextWeek) " prossimo" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(day.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            if (onClick != null) Chevron()
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            day.slots.take(4).forEach { s ->
+                val (icon, tone) = muscleIcon(s.muscleId)
+                OrbIcon(icon, tone = tone, size = Size.orbSmall, contentDescription = "${s.name}, ${s.sets} serie")
+            }
+            Text(
+                "${if (day.exerciseCount == 1) "1 esercizio" else "${day.exerciseCount} esercizi"}, circa ${day.minutes} min",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Spacing.xs),
+            )
+        }
+    }
+}
 
-@Preview(name = "Home chiaro")
+/** "Sabato 28 nov" per oggi, "Lunedì 30 nov" per gli altri giorni della settimana corrente. */
+private fun formatDay(pageIndex: Int, todayIndex: Int): String {
+    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, pageIndex - todayIndex) }
+    val months = arrayOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+    return "${WeekdayNames[pageIndex]} ${cal.get(Calendar.DAY_OF_MONTH)} ${months[cal.get(Calendar.MONTH)]}"
+}
+
+private val SampleToday = TodayUi(
+    label = "Push A",
+    slots = listOf(MuscleSlot("chest", "Petto", 12), MuscleSlot("shoulders", "Spalle", 6), MuscleSlot("triceps", "Tricipiti", 6)),
+    exerciseCount = 5,
+    minutes = 55,
+)
+private val SampleRecord = RecordUi("100 kg × 8", "Record panca piana", true)
+private val SampleWeek = WeekUi(true, listOf(SampleToday, null, SampleToday.copy(label = "Pull A", slots = listOf(MuscleSlot("back", "Dorso", 12), MuscleSlot("biceps", "Bicipiti", 6))), null, SampleToday, SampleToday, null))
+
+@Preview(name = "Oggi · scuro", widthDp = 380, heightDp = 820)
 @Composable
-private fun HomeLightPreview() = PlateauTheme(darkTheme = false) { HomeContent(PreviewState, {}, {}) }
+private fun HomeDarkPreview() = PlateauTheme(darkTheme = true) {
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
+}
+
+@Preview(name = "Oggi · chiaro", widthDp = 380, heightDp = 820)
+@Composable
+private fun HomeLightPreview() = PlateauTheme(darkTheme = false) {
+    HomeContent(SampleWeek, 5, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
+}
+
+@Preview(name = "Oggi · riposo", widthDp = 380, heightDp = 820)
+@Composable
+private fun HomeRestPreview() = PlateauTheme(darkTheme = false) {
+    HomeContent(SampleWeek, 6, listOf(0.9f, 1f, 0.6f, 1f, 0.3f, 0.5f, 0f), SampleRecord, emptyList(), {}, {}, {})
+}

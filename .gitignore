@@ -24,6 +24,7 @@ Thumbs.db
 *.aab
 *.so
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.class
 *.dex
 *.o

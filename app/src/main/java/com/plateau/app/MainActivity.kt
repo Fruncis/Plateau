@@ -78,17 +78,20 @@ import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 import com.plateau.app.work.RotationScheduler
+import com.plateau.app.notification.WorkoutReminderNotifier
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val shared = mutableStateOf<SharedContent?>(null)
     private val openPlans = mutableStateOf(false)
+    private val openHome = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         SharedContentExtractor.extract(intent)?.let { shared.value = it }
         if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS) openPlans.value = true
+        if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutReminderNotifier.OPEN_HOME) openHome.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             shared.value = SharedContentExtractor.extract(intent)
             openPlans.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS
+            openHome.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutReminderNotifier.OPEN_HOME
         }
         RotationScheduler.ensureScheduled(applicationContext)
         enableEdgeToEdge()
@@ -109,6 +113,8 @@ class MainActivity : ComponentActivity() {
                         onSharedHandled = { shared.value = null },
                         openPlans = openPlans.value,
                         onOpenPlansHandled = { openPlans.value = false },
+                        openHome = openHome.value,
+                        onOpenHomeHandled = { openHome.value = false },
                     )
                     if (showSplash) SplashOverlay(onFinished = { showSplash = false })
                 }
@@ -127,6 +133,8 @@ fun AppNavHost(
     onSharedHandled: () -> Unit = {},
     openPlans: Boolean = false,
     onOpenPlansHandled: () -> Unit = {},
+    openHome: Boolean = false,
+    onOpenHomeHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val lastTab = remember { mutableStateOf<Destination>(Destination.Home) }
@@ -373,6 +381,14 @@ fun AppNavHost(
         if (openPlans && hasProfile == true) {
             goTab(Destination.Plans)
             onOpenPlansHandled()
+        }
+    }
+
+    // Tocco sul promemoria: torna a Oggi, dove la seduta del giorno è la card principale
+    LaunchedEffect(openHome, hasProfile) {
+        if (openHome && hasProfile == true) {
+            goTab(Destination.Home)
+            onOpenHomeHandled()
         }
     }
 

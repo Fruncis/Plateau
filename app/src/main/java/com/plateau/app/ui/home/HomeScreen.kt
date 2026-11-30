@@ -1,6 +1,13 @@
 package com.plateau.app.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -74,6 +81,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val plan = state.plan
+    NotificationPermissionAsk(viewModel)
     val week = WeekUi(
         hasPlan = plan != null,
         days = (1..7).map { iso -> plan?.days?.firstOrNull { it.day.weekday == iso }?.toUi() },
@@ -91,6 +99,21 @@ fun HomeScreen(
         onStartSession = onStartSession,
         onNewPlan = onNewPlan,
     )
+}
+
+/** Una sola richiesta del permesso delle notifiche (Android 13+), quando la scheda ha giorni da ricordare. */
+@Composable
+private fun NotificationPermissionAsk(viewModel: HomeViewModel) {
+    val ask by viewModel.askNotificationPermission.collectAsState()
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(ask) {
+        if (!ask) return@LaunchedEffect
+        viewModel.onNotificationPermissionAsked()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 /** Ultimo record per la card in fondo. */

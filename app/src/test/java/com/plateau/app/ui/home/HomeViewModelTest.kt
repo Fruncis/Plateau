@@ -9,6 +9,9 @@ import com.plateau.app.data.local.PlateauDatabase
 import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.ProgressRepository
 import com.plateau.app.data.repository.SessionRepository
+import com.plateau.app.data.repository.ReminderSettingsRepository
+import com.plateau.app.testDataStore
+import org.junit.Assert.assertFalse
 import com.plateau.app.domain.service.TodayState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,6 +33,7 @@ class HomeViewModelTest {
     private fun at(d: Int, h: Int = 18) = LocalDateTime.of(2026, 11, d, h, 0).atZone(rome).toInstant()
     private val clock = MutableClock(at(26), rome) // giovedì 26
     private lateinit var db: PlateauDatabase
+    private val reminders = ReminderSettingsRepository(testDataStore())
 
     @Before fun setUp() = runBlocking {
         db = TestDb.create()
@@ -45,7 +49,8 @@ class HomeViewModelTest {
         PlanRepository(db).also { it.clock = clock },
         ProgressRepository(db).also { it.clock = clock },
         SessionRepository(db),
-        clock
+        clock,
+        reminders
     )
 
     @Test fun today_isWorkoutOnScheduledWeekday() = runBlocking {
@@ -115,5 +120,25 @@ class HomeViewModelTest {
         assertEquals(1, v.uiState.awaitValue { it.history.isNotEmpty() }.history.size)
         v.selectDay(java.time.LocalDate.of(2026, 11, 30)) // futuro: ignorato
         assertEquals(java.time.LocalDate.of(2026, 11, 17), v.uiState.value.selectedDate)
+    }
+
+    @Test fun askPermission_trueWithScheduledPlanAndNotAsked() = runBlocking {
+        assertTrue(vm().askNotificationPermission.awaitValue { it })
+    }
+
+    @Test fun askPermission_falseWhenAlreadyAsked() = runBlocking {
+        reminders.markPermissionAsked()
+        val v = vm()
+        v.uiState.awaitValue { !it.isLoading }
+        kotlinx.coroutines.delay(200)
+        assertFalse(v.askNotificationPermission.value)
+    }
+
+    @Test fun askPermission_falseWhenPlanHasNoWeekdays() = runBlocking {
+        db.planDayDao().insertAll(listOf(Fx.day("mon", weekday = null), Fx.day("thu", weekday = null, order = 1)))
+        val v = vm()
+        v.uiState.awaitValue { !it.isLoading }
+        kotlinx.coroutines.delay(200)
+        assertFalse(v.askNotificationPermission.value)
     }
 }

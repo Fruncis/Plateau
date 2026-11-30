@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.ProgressRepository
 import com.plateau.app.data.repository.SessionRepository
+import com.plateau.app.data.repository.ReminderSettingsRepository
 import com.plateau.app.domain.model.PR
 import com.plateau.app.domain.model.PlanDetail
 import com.plateau.app.domain.service.SessionSummary
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
@@ -61,8 +63,19 @@ class HomeViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val progressRepository: ProgressRepository,
     private val sessionRepository: SessionRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    private val reminderSettings: ReminderSettingsRepository,
 ) : ViewModel() {
+
+    /** Chiedere il permesso delle notifiche: una volta sola, e solo quando c'è un giorno di allenamento da ricordare. */
+    val askNotificationPermission: StateFlow<Boolean> =
+        combine(reminderSettings.permissionAsked, planRepository.getActivePlanDetail()) { asked, plan ->
+            !asked && plan?.days?.any { it.day.weekday != null } == true
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun onNotificationPermissionAsked() {
+        viewModelScope.launch { reminderSettings.markPermissionAsked() }
+    }
 
     private val today: LocalDate = LocalDate.now(clock)
     private val selection = MutableStateFlow(Selection(0, today))

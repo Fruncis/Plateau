@@ -34,6 +34,7 @@ class HomeViewModelTest {
     private val clock = MutableClock(at(26), rome) // giovedì 26
     private lateinit var db: PlateauDatabase
     private val reminders = ReminderSettingsRepository(testDataStore())
+    private val engine by lazy { com.plateau.app.domain.usecase.SessionEngine(com.plateau.app.data.repository.ActiveSessionStore(testDataStore()), PlanRepository(db).also { it.clock = clock }, SessionRepository(db), com.plateau.app.data.repository.ExerciseRepository(db), clock) }
 
     @Before fun setUp() = runBlocking {
         db = TestDb.create()
@@ -50,7 +51,8 @@ class HomeViewModelTest {
         ProgressRepository(db).also { it.clock = clock },
         SessionRepository(db),
         clock,
-        reminders
+        reminders,
+        engine,
     )
 
     @Test fun today_isWorkoutOnScheduledWeekday() = runBlocking {
@@ -140,5 +142,20 @@ class HomeViewModelTest {
         v.uiState.awaitValue { !it.isLoading }
         kotlinx.coroutines.delay(200)
         assertFalse(v.askNotificationPermission.value)
+    }
+
+    @Test fun start_otherDayOpen_asksConfirmation() = runBlocking {
+        db.planExerciseDao().insertAll(listOf(Fx.pe("m1", "mon", "bench"), Fx.pe("t1", "thu", "bench")))
+        engine.open("mon"); engine.completeSet()
+        val v = vm()
+        var opened = false
+        v.startOrAsk("thu") { opened = true }
+        val ask = v.askOtherOpen.awaitValue { it != null }
+        assertEquals(com.plateau.app.domain.usecase.OpenResult.OtherOpen("mon", "thu"), ask)
+        assertFalse(opened)
+        v.confirmFinishAndOpen { opened = true }
+        kotlinx.coroutines.withTimeout(5_000) { while (!opened) kotlinx.coroutines.delay(20) }
+        assertTrue(opened)
+        assertEquals("thu", engine.active.value!!.planDayId)
     }
 }

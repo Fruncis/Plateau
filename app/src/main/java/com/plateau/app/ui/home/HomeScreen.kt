@@ -49,6 +49,7 @@ import com.plateau.app.ui.components.MuscleCarousel
 import com.plateau.app.ui.components.MuscleSlot
 import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
+import com.plateau.app.ui.components.PlateauConfirmDialog
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.ProfileAvatar
 import com.plateau.app.ui.components.SectionLabel
@@ -96,9 +97,21 @@ fun HomeScreen(
         history = state.history.map { HistoryUi(it.label, it.totalSets, it.durationSec / 60) },
         // i giorni passati mostrano gli allenamenti svolti: il ViewModel li carica quando la pagina cambia
         onPageChange = { page -> state.date?.let { viewModel.selectDay(it.plusDays((page - todayIndex).toLong())) } },
-        onStartSession = onStartSession,
+        // riprende la seduta aperta o ne apre una; se è aperta su un altro giorno chiede prima
+        onStartSession = { id -> viewModel.startOrAsk(id) { onStartSession(id) } },
         onNewPlan = onNewPlan,
     )
+    val other by viewModel.askOtherOpen.collectAsState()
+    other?.let { o ->
+        PlateauConfirmDialog(
+            text = "Hai un allenamento aperto (${o.openDayLabel}). Terminarlo e iniziare ${o.newDayLabel}?",
+            confirm = "Torna a ${o.openDayLabel}",
+            onConfirm = { viewModel.dismissOtherOpen(onStartSession) },
+            dismiss = "Termina e inizia",
+            onDismiss = { viewModel.confirmFinishAndOpen { viewModel.activeDayId()?.let(onStartSession) } },
+            onDismissRequest = { viewModel.dismissOtherOpen { } },
+        )
+    }
 }
 
 /** Una sola richiesta del permesso delle notifiche (Android 13+), quando la scheda ha giorni da ricordare. */

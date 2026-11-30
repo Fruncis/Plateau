@@ -161,4 +161,16 @@ class SessionEngineTest {
         e.open("d1"); e.completeSet()
         assertEquals(4 to 2, e.missingSets())
     }
+
+    @Test fun restore_lastTime_isPreviousSessionNotCurrent() = runBlocking {
+        val old = start.minusSeconds(3 * 86_400).toEpochMilli()
+        db.workoutSessionDao().insert(Fx.session("old", old, "d1"))
+        db.setLogDao().insertAll(listOf(Fx.log("o0", "old", "bench", 0, 40.0, 10, old)))
+        val e = engine()
+        e.open("d1"); e.onWeightChange("60"); e.completeSet()
+        val restored = engine()
+        restored.restore()
+        val s = restored.state.value!!
+        assertEquals(listOf(40.0), s.lastTime.map { it.weight })
+    }
 }

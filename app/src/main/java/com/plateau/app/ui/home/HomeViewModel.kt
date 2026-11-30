@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.plateau.app.domain.usecase.OpenResult
+import com.plateau.app.domain.usecase.SessionEngine
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
@@ -65,7 +67,43 @@ class HomeViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val clock: Clock,
     private val reminderSettings: ReminderSettingsRepository,
+    private val engine: SessionEngine,
 ) : ViewModel() {
+
+    private val _askOtherOpen = MutableStateFlow<OpenResult.OtherOpen?>(null)
+    /** Seduta aperta su un altro giorno: la Home chiede se terminarla prima di iniziare quella nuova. */
+    val askOtherOpen: StateFlow<OpenResult.OtherOpen?> = _askOtherOpen
+    private var pendingDayId: String? = null
+
+    /** "Inizia allenamento": riprende la seduta di quel giorno o ne apre una; se ce n'è una su un altro giorno chiede. */
+    fun startOrAsk(planDayId: String, onOpened: () -> Unit) {
+        viewModelScope.launch {
+            when (val r = engine.open(planDayId)) {
+                is OpenResult.OtherOpen -> { pendingDayId = planDayId; _askOtherOpen.value = r }
+                OpenResult.Opened -> onOpened()
+                OpenResult.NotFound -> onOpened() // la Sessione mostra "Nessun esercizio per oggi"
+            }
+        }
+    }
+
+    fun confirmFinishAndOpen(onOpened: () -> Unit) {
+        val id = pendingDayId ?: return
+        viewModelScope.launch {
+            engine.finishAndOpen(id)
+            _askOtherOpen.value = null
+            pendingDayId = null
+            onOpened()
+        }
+    }
+
+    fun activeDayId(): String? = engine.active.value?.planDayId
+
+    /** "Torna a …": niente di nuovo, si riprende la seduta aperta. */
+    fun dismissOtherOpen(onResume: (planDayId: String) -> Unit) {
+        _askOtherOpen.value = null
+        pendingDayId = null
+        engine.active.value?.let { onResume(it.planDayId) }
+    }
 
     /** Chiedere il permesso delle notifiche: una volta sola, e solo quando c'è un giorno di allenamento da ricordare. */
     val askNotificationPermission: StateFlow<Boolean> =

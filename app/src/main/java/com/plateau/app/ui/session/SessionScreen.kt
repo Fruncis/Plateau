@@ -51,6 +51,7 @@ import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauProgressBar
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.RestTimerRing
+import com.plateau.app.ui.components.PlateauConfirmDialog
 import com.plateau.app.ui.components.RollingNumber
 import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.SetState
@@ -81,6 +82,7 @@ fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
         onDispose { view.keepScreenOn = false }
     }
     ActivityPermissionAsk()
+    var confirmFinish by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     // Indietro (freccia o gesto): la seduta resta aperta in sottofondo
     val leave = { viewModel.onLeave(onExit) }
     BackHandler(onBack = leave)
@@ -93,8 +95,18 @@ fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
         onSkipRest = viewModel::onSkipRest,
         onAddSet = viewModel::onAddSet,
         onNextExercise = viewModel::onNextExercise,
-        onFinish = viewModel::onFinish,
+        // con serie ancora da fare, "Termina" chiede conferma
+        onFinish = { val m = viewModel.missingSets(); if (m.first > 0) confirmFinish = m else viewModel.onFinish() },
     )
+    confirmFinish?.let { (sets, exercises) ->
+        PlateauConfirmDialog(
+            text = "Ti mancano $sets serie su $exercises esercizi. Terminare l'allenamento?",
+            confirm = "Continua",
+            onConfirm = { confirmFinish = null },
+            dismiss = "Termina",
+            onDismiss = { confirmFinish = null; viewModel.onFinish() },
+        )
+    }
 }
 
 /**

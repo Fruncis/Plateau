@@ -63,6 +63,9 @@ class SessionViewModel @Inject constructor(
         }
     }
 
+    /** Serie ancora da fare ed esercizi coinvolti (per la conferma di "Termina"). */
+    fun missingSets(): Pair<Int, Int> = engine.missingSets()
+
     /** Indietro: la seduta resta aperta in sottofondo (senza serie viene scartata). */
     fun onLeave(then: () -> Unit) {
         viewModelScope.launch {

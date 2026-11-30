@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +37,7 @@ import com.plateau.app.notification.RotationNotifier
 import com.plateau.app.ui.components.BottomNavBar
 import com.plateau.app.ui.components.SplashOverlay
 import com.plateau.app.ui.components.TabBarScrim
+import com.plateau.app.ui.components.ActiveWorkoutBar
 import com.plateau.app.ui.components.TabDestinations
 import com.plateau.app.ui.discover.DiscoverScreen
 import com.plateau.app.ui.discover.DiscoverViewModel
@@ -153,6 +156,9 @@ fun AppNavHost(
     val activeTab = Destination.tabFor(route)?.let { tab -> TabDestinations.firstOrNull { it.route == tab.route } } ?: lastTab.value
     val showTabs = route == null || Destination.tabFor(route) != null
     val goTab: (Destination) -> Unit = { dest -> lastTab.value = dest; navController.openTab(dest) }
+    // Seduta aperta in sottofondo (barra sopra la tab bar, ritorno dalla notifica)
+    val activeSession: ActiveSessionViewModel = hiltViewModel()
+    val active by activeSession.active.collectAsState()
 
     // Import da file, da testo incollato o condiviso da un'altra app: un solo foglio, poi la revisione
     val importEntry: ImportEntryViewModel = hiltViewModel()
@@ -381,7 +387,23 @@ fun AppNavHost(
             Box(contentAlignment = Alignment.BottomCenter) {
                 // Velo sotto la tab bar: il contenuto che scorre sfuma invece di passare dietro le icone
                 TabBarScrim(Modifier.fillMaxWidth().height(Size.tabBarHeight + Spacing.xxxl))
-                BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+                Column {
+                    // Seduta aperta in sottofondo: la barra riporta alla Sessione
+                    active?.let { a ->
+                        val item = a.items.getOrNull(a.exerciseIndex)
+                        ActiveWorkoutBar(
+                            dayLabel = a.dayLabel,
+                            exercise = a.exerciseIndex + 1,
+                            total = a.items.size,
+                            exerciseName = item?.exercise?.name ?: "",
+                            muscleId = item?.exercise?.primaryMuscleId ?: "",
+                            restEndsAt = a.restEndsAtMs?.let(java.time.Instant::ofEpochMilli),
+                            onClick = { navController.navigate(Destination.sessionRoute(a.planDayId)) { launchSingleTop = true } },
+                            modifier = Modifier.padding(bottom = Spacing.sm),
+                        )
+                    }
+                    BottomNavBar(currentDestination = activeTab, onDestinationClick = goTab)
+                }
             }
         }
     }
@@ -394,8 +416,6 @@ fun AppNavHost(
     }
 
     // Tocco sulla notifica della seduta: torna alla Sessione aperta
-    val activeSession: ActiveSessionViewModel = hiltViewModel()
-    val active by activeSession.active.collectAsState()
     LaunchedEffect(openSession, hasProfile, active) {
         val open = active
         if (openSession && hasProfile == true) {

@@ -239,7 +239,7 @@ class SessionEngine @Inject constructor(
 
     private suspend fun loadExercise(a: ActiveSession, index: Int) {
         val pe = a.items[index].planExercise
-        lastSessionSets = sessionRepository.getLastSessionSets(a.items[index].exercise.id).sortedBy { it.setIndex }
+        lastSessionSets = sessionRepository.getLastSessionSets(a.items[index].exercise.id, a.sessionId).sortedBy { it.setIndex }
         val rows = List(pe.sets.coerceAtLeast(1)) { SetRow(it, null, null, false) }
         val (weight, reps) = prefill(index, a)
         val next = a.copy(exerciseIndex = index, sets = rows.map { it.snapshot() }, weightInput = weight, repsInput = reps, restEndsAtMs = null)
@@ -257,7 +257,7 @@ class SessionEngine @Inject constructor(
 
     private suspend fun buildState(a: ActiveSession, loadHistory: Boolean = true): SessionUiState {
         val item = a.items[a.exerciseIndex]
-        if (loadHistory) lastSessionSets = sessionRepository.getLastSessionSets(item.exercise.id).sortedBy { it.setIndex }
+        if (loadHistory) lastSessionSets = sessionRepository.getLastSessionSets(item.exercise.id, a.sessionId).sortedBy { it.setIndex }
         val chips = listOfNotNull(item.exercise.primaryMuscleId, item.exercise.secondaryMuscleId)
             .map { exerciseRepository.getMuscleGroupName(it) ?: it }
         val rows = a.sets.map { SetRow(it.index, it.weight, it.reps, it.completed) }

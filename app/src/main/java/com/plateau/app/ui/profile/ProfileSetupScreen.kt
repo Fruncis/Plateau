@@ -33,6 +33,7 @@ import com.plateau.app.domain.service.ProfileValidator
 import com.plateau.app.ui.components.ChoiceTile
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.GlassCard
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.LevelTiles
@@ -75,10 +76,16 @@ private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupView
         override fun save() = vm.save()
     },
     onBack,
+    reminders = { RemindersSection(hiltViewModel()) },
 )
 
 @Composable
-internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileActions, onBack: (() -> Unit)? = null) {
+internal fun ProfileSetupBody(
+    state: ProfileSetupUiState,
+    actions: ProfileActions,
+    onBack: (() -> Unit)? = null,
+    reminders: (@Composable () -> Unit)? = null,
+) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val ember = MaterialTheme.colorScheme.primary
@@ -131,6 +138,7 @@ internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileAction
                         }
                     }
                 }
+                if (reminders != null) item { reminders() }
             }
             PlateauButton(
                 if (state.isEditing) "Salva" else "Inizia",
@@ -142,7 +150,7 @@ internal fun ProfileSetupBody(state: ProfileSetupUiState, actions: ProfileAction
 }
 
 @Composable
-private fun CardTitle(text: String, tone: OrbTone) {
+internal fun CardTitle(text: String, tone: OrbTone) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Box(Modifier.size(Size.iconSmall).orb(tone))
         SectionLabel(text, color = MaterialTheme.colorScheme.onSurface)
@@ -176,10 +184,12 @@ private val NoActions = object : ProfileActions {
     override fun save() {}
 }
 
-@Preview(name = "Profilo · scuro", widthDp = 380, heightDp = 900)
+@Preview(name = "Profilo · scuro", widthDp = 380, heightDp = 1400)
 @Composable
 private fun ProfileDark() = PlateauTheme(darkTheme = true) {
-    ProfileSetupBody(ProfileSetupUiState(sex = "M", level = 2, birthYear = "1995", heightCm = "180", equipment = setOf("bodyweight", "dumbbell")), NoActions)
+    ProfileSetupBody(ProfileSetupUiState(sex = "M", level = 2, birthYear = "1995", heightCm = "180", equipment = setOf("bodyweight", "dumbbell")), NoActions) {
+        RemindersCard(RemindersCardState(), NoReminderActions)
+    }
 }
 
 @Preview(name = "Profilo · chiaro", widthDp = 380, heightDp = 900)
@@ -188,8 +198,10 @@ private fun ProfileLight() = PlateauTheme(darkTheme = false) {
     ProfileSetupBody(ProfileSetupUiState(sex = "F", level = 1, errors = listOf(ProfileError.HEIGHT_OUT_OF_RANGE)), NoActions)
 }
 
-@Preview(name = "Profilo da Progressi · chiaro", widthDp = 380, heightDp = 900)
+@Preview(name = "Profilo da Progressi · chiaro", widthDp = 380, heightDp = 1400)
 @Composable
 private fun ProfileEditLight() = PlateauTheme(darkTheme = false) {
-    ProfileSetupBody(ProfileSetupUiState(sex = "M", level = 3, isEditing = true), NoActions, onBack = {})
+    ProfileSetupBody(ProfileSetupUiState(sex = "M", level = 3, isEditing = true), NoActions, onBack = {}) {
+        RemindersCard(RemindersCardState(), NoReminderActions)
+    }
 }

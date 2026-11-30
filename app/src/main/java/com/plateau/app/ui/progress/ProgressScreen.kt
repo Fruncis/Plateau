@@ -1,5 +1,7 @@
 package com.plateau.app.ui.progress
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.plateau.app.domain.service.vsAverage
 import com.plateau.app.ui.components.LocalWorkoutBarInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -183,29 +185,48 @@ private fun VolumeCard(volume: VolumeMetrics?) {
             Text("Ancora nessun dato per questo muscolo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@GlassCard
         }
-        val vsAverage = if (volume.targetVolume > 0) ((volume.weeklyVolume / volume.targetVolume - 1) * 100).roundToInt() else null
+        val weeks = volume.weeklyData.takeLast(7)
+        // nessuna serie nelle settimane mostrate: una frase al posto di "0 kg" e delle barre vuote
+        if (weeks.none { it.volume > 0 }) {
+            Text("Volume settimanale · ${volume.muscleGroupName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ancora nessun allenamento per ${volume.muscleGroupName}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text("Completa una seduta e qui vedrai il volume di ogni settimana", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@GlassCard
+        }
+        var selected by rememberSaveable(volume.muscleGroupId, weeks.size) { mutableIntStateOf(weeks.lastIndex) }
+        val week = weeks[selected.coerceIn(0, weeks.lastIndex)]
+        val isCurrent = selected == weeks.lastIndex
+        val vsAverage = vsAverage(weeks, selected)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 Text("Volume settimanale · ${volume.muscleGroupName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     buildAnnotatedString {
-                        append(volume.weeklyVolume.roundToInt().it())
+                        append((if (isCurrent) volume.weeklyVolume else week.volume).roundToInt().it())
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)) { append(" kg") }
                     },
                     style = NumberDisplay, color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (volume.targetSets > 0) Text("${volume.weeklySets} di ${volume.targetSets} serie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val sets = if (isCurrent) volume.weeklySets else week.sets
+                Text(
+                    if (isCurrent && volume.targetSets > 0) "${volume.weeklySets} di ${volume.targetSets} serie"
+                    else "settimana del ${shortDate(week.weekStart)} · $sets serie",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (vsAverage != null) StatPill("${if (vsAverage >= 0) "+" else ""}$vsAverage% vs media", positive = vsAverage > 0)
         }
-        // Le ultime settimane, la corrente evidenziata
-        val weeks = volume.weeklyData.takeLast(7)
+        // Le ultime settimane: si tocca (o si scorre) una barra per vederne il volume
         val max = weeks.maxOfOrNull { it.volume }?.takeIf { it > 0 } ?: 1.0
-        if (weeks.isNotEmpty()) VolumeBars(
+        VolumeBars(
             values = weeks.map { (it.volume / max).toFloat() },
             highlight = weeks.lastIndex,
             labels = weeks.map { shortDate(it.weekStart) },
+            selected = selected,
+            onSelect = { selected = it },
+            descriptions = weeks.map { "settimana del ${longDate(it.weekStart)}, ${it.volume.roundToInt().it()} kg" },
         )
+        Text("Tocca una settimana per vederne il volume", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -214,8 +235,9 @@ private fun VolumeCard(volume: VolumeMetrics?) {
 private fun CompletionCard(state: ProgressUiState, exerciseName: String?, musclePercent: Int?) {
     GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Completamento della settimana", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        if (!state.hasActivePlan) {
-            Text("Nessuna scheda attiva: attivane una per vedere il completamento.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // senza scheda attiva o senza serie: una frase invece di tre barre a 0%
+        if (!state.hasActivePlan || (state.weekCompletionPercent ?: 0) == 0) {
+            Text("Inizia una seduta per vedere quanto ti manca questa settimana", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@GlassCard
         }
         CompletionLine("Settimana", state.weekCompletionPercent)
@@ -283,6 +305,8 @@ private fun DoubleProgressionCard(suggestions: List<DoubleProgressionSuggestion>
 }
 
 private fun shortDate(millis: Long): String = SimpleDateFormat("d MMM", Locale.ITALIAN).format(Date(millis))
+
+private fun longDate(millis: Long): String = SimpleDateFormat("d MMMM", Locale.ITALIAN).format(Date(millis))
 
 /** "oggi", "ieri", "N giorni fa", "N settimane fa". */
 internal fun relativeDay(date: Long, now: Long): String {

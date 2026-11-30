@@ -1,5 +1,10 @@
 package com.plateau.app.ui.components
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -150,13 +155,40 @@ fun TrendChart(
  * Crescono dal basso alla prima apparizione (500 ms, decelerate).
  */
 @Composable
-fun VolumeBars(values: List<Float>, highlight: Int, modifier: Modifier = Modifier, labels: List<String> = DayLabels) {
+/**
+ * Barre del volume. Con [onSelect] si possono toccare o scorrere col dito: la barra [selected] è piena, le altre
+ * tenui; [descriptions] dà a ogni barra il testo per TalkBack.
+ */
+fun VolumeBars(
+    values: List<Float>,
+    highlight: Int,
+    modifier: Modifier = Modifier,
+    labels: List<String> = DayLabels,
+    selected: Int = highlight,
+    onSelect: ((Int) -> Unit)? = null,
+    descriptions: List<String> = emptyList(),
+) {
     val primary = MaterialTheme.colorScheme.primary
     val glow1 = PlateauTheme.extras.glow1
     val reduced = rememberReducedMotion()
     val grow = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { if (!reduced) grow.animateTo(1f, tween(Motion.Duration.extraLong, easing = Motion.Easing.decelerate)) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        val pick = Modifier.then(
+            if (onSelect == null) Modifier
+            else Modifier.pointerInput(values.size) {
+                fun indexAt(x: Float) = ((x / size.width) * values.size).toInt().coerceIn(0, values.lastIndex)
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    onSelect(indexAt(down.position.x))
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.firstOrNull()?.let { if (it.pressed) onSelect(indexAt(it.position.x)) }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+        )
+        Box(pick) {
         Canvas(Modifier.fillMaxWidth().height(Size.chartHeight)) {
             val gap = Spacing.sm.toPx()
             val slot = (size.width - gap * (values.size - 1)) / values.size
@@ -166,12 +198,25 @@ fun VolumeBars(values: List<Float>, highlight: Int, modifier: Modifier = Modifie
                 val h = max(v, 0.06f) * size.height * grow.value
                 val left = i * (slot + gap) + (slot - bw) / 2
                 val top = size.height - h
-                val brush = if (i == highlight) Brush.verticalGradient(listOf(glow1, primary), startY = top, endY = size.height)
+                val brush = if (i == selected) Brush.verticalGradient(listOf(glow1, primary), startY = top, endY = size.height)
                 else Brush.verticalGradient(listOf(primary.copy(alpha = if (v == 0f) 0.1f else 0.22f), primary.copy(alpha = if (v == 0f) 0.1f else 0.22f)))
                 // raggio fisso (non metà larghezza): i valori bassi restano barre basse invece di diventare macchie tonde
                 val r = minOf(bw / 2, Spacing.sm.toPx(), h / 2)
                 drawRoundRect(brush, Offset(left, top), GeoSize(bw, h), CornerRadius(r))
             }
+        }
+        // ogni barra è un elemento per TalkBack, selezionabile
+        if (onSelect != null) Row(Modifier.matchParentSize()) {
+            values.indices.forEach { i ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().semantics {
+                        descriptions.getOrNull(i)?.let { contentDescription = it }
+                        this.selected = i == selected
+                        onClick { onSelect(i); true }
+                    },
+                )
+            }
+        }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             labels.forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }

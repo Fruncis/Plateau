@@ -35,6 +35,11 @@ class WorkoutSessionController @Inject constructor(
         engine.active.collect { s -> try { apply(s) } catch (e: Exception) { Log.e(TAG, "Seduta in sottofondo non aggiornata", e) } }
     }
 
+    /** Da chiamare quando cambia un permesso (es. "Attività fisica" appena concesso): ripassa al servizio se ora si può. */
+    fun refresh() {
+        try { apply(engine.active.value) } catch (e: Exception) { Log.e(TAG, "Seduta in sottofondo non aggiornata", e) }
+    }
+
     private fun apply(s: ActiveSession?) {
         if (s == null) {
             context.stopService(Intent(context, WorkoutSessionService::class.java))

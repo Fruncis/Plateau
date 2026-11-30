@@ -79,6 +79,8 @@ import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 import com.plateau.app.work.RotationScheduler
 import com.plateau.app.notification.WorkoutReminderNotifier
+import com.plateau.app.notification.WorkoutNotifier
+import com.plateau.app.ui.session.ActiveSessionViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -86,12 +88,14 @@ class MainActivity : ComponentActivity() {
     private val shared = mutableStateOf<SharedContent?>(null)
     private val openPlans = mutableStateOf(false)
     private val openHome = mutableStateOf(false)
+    private val openSession = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         SharedContentExtractor.extract(intent)?.let { shared.value = it }
         if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS) openPlans.value = true
         if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutReminderNotifier.OPEN_HOME) openHome.value = true
+        if (intent.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutNotifier.OPEN_SESSION) openSession.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +104,7 @@ class MainActivity : ComponentActivity() {
             shared.value = SharedContentExtractor.extract(intent)
             openPlans.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == RotationNotifier.OPEN_PLANS
             openHome.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutReminderNotifier.OPEN_HOME
+            openSession.value = intent?.getStringExtra(RotationNotifier.EXTRA_OPEN) == WorkoutNotifier.OPEN_SESSION
         }
         RotationScheduler.ensureScheduled(applicationContext)
         enableEdgeToEdge()
@@ -115,6 +120,8 @@ class MainActivity : ComponentActivity() {
                         onOpenPlansHandled = { openPlans.value = false },
                         openHome = openHome.value,
                         onOpenHomeHandled = { openHome.value = false },
+                        openSession = openSession.value,
+                        onOpenSessionHandled = { openSession.value = false },
                     )
                     if (showSplash) SplashOverlay(onFinished = { showSplash = false })
                 }
@@ -135,6 +142,8 @@ fun AppNavHost(
     onOpenPlansHandled: () -> Unit = {},
     openHome: Boolean = false,
     onOpenHomeHandled: () -> Unit = {},
+    openSession: Boolean = false,
+    onOpenSessionHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val lastTab = remember { mutableStateOf<Destination>(Destination.Home) }
@@ -381,6 +390,17 @@ fun AppNavHost(
         if (openPlans && hasProfile == true) {
             goTab(Destination.Plans)
             onOpenPlansHandled()
+        }
+    }
+
+    // Tocco sulla notifica della seduta: torna alla Sessione aperta
+    val activeSession: ActiveSessionViewModel = hiltViewModel()
+    val active by activeSession.active.collectAsState()
+    LaunchedEffect(openSession, hasProfile, active) {
+        val open = active
+        if (openSession && hasProfile == true) {
+            if (open != null && route != Destination.SESSION_PATTERN) navController.navigate(Destination.sessionRoute(open.planDayId)) { launchSingleTop = true }
+            onOpenSessionHandled()
         }
     }
 

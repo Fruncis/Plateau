@@ -80,6 +80,7 @@ fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    ActivityPermissionAsk()
     // Indietro (freccia o gesto): la seduta resta aperta in sottofondo
     val leave = { viewModel.onLeave(onExit) }
     BackHandler(onBack = leave)
@@ -94,6 +95,25 @@ fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
         onNextExercise = viewModel::onNextExercise,
         onFinish = viewModel::onFinish,
     )
+}
+
+/**
+ * "Attività fisica" (Android 14+): serve al servizio che tiene viva la seduta a schermo spento. Chiesta una volta;
+ * se rifiutata la seduta continua con il ripiego (notifica e sveglia).
+ */
+@Composable
+private fun ActivityPermissionAsk(vm: ActiveSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+    if (Build.VERSION.SDK_INT < 34) return
+    val asked by vm.activityAsked.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { vm.onActivityPermissionResult() }
+    LaunchedEffect(asked) {
+        if (asked != false) return@LaunchedEffect
+        vm.markActivityAsked()
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            launcher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
 }
 
 /** "80 kg × 10, 9, 8" dall'ultima sessione; carichi diversi separati da un punto. */

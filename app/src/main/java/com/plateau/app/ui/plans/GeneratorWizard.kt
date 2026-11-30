@@ -105,6 +105,8 @@ fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
             onToggleEquipment = viewModel::toggleEquipment,
             onGoal = viewModel::setGoal,
             onSave = viewModel::save,
+            onAddEquipment = viewModel::addEquipmentAndRegenerate,
+            onRemoveMuscle = viewModel::removeMuscleAndRegenerate,
         ),
     )
 }
@@ -120,6 +122,8 @@ internal data class GeneratorActions(
     val onToggleEquipment: (String) -> Unit = {},
     val onGoal: (GoalType) -> Unit = {},
     val onSave: (Boolean) -> Unit = {},
+    val onAddEquipment: (String) -> Unit = {},
+    val onRemoveMuscle: (String) -> Unit = {},
 )
 
 @Composable
@@ -274,13 +278,24 @@ private fun WeekPreview(days: List<Int>) {
 
 private fun androidx.compose.foundation.lazy.LazyListScope.previewItems(s: GeneratorUiState, a: GeneratorActions) {
     if (s.isWorking) { item { SkeletonList(rows = 4) }; return }
-    if (s.insufficientMuscles.isNotEmpty()) {
-        item {
-            GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                AlertLine("Non ci sono esercizi adatti per: ${s.insufficientMuscles.joinToString()}. Togli questi gruppi o aggiungi attrezzatura.")
-                Row {
-                    TextButton(onClick = { a.onGoTo(WizardStep.MUSCLES) }, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Modifica i gruppi", color = PlateauTheme.extras.accentText) }
-                    TextButton(onClick = { a.onGoTo(WizardStep.EQUIPMENT) }, modifier = Modifier.heightIn(min = Size.minTouch)) { Text("Modifica gli attrezzi", color = PlateauTheme.extras.accentText) }
+    if (s.insufficient.isNotEmpty()) {
+        // Un gruppo per card: cosa manca e le due correzioni a un tocco (l'anteprima si rigenera)
+        s.insufficient.forEach { m ->
+            item(key = "missing-${m.muscleId}") {
+                GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    AlertLine(
+                        if (m.equipmentLabel != null) "Con gli attrezzi scelti non ci sono esercizi per ${m.muscleName}: aggiungi ${m.equipmentLabel} o togli ${m.muscleName}"
+                        else "Nel catalogo non ci sono esercizi per ${m.muscleName}: toglilo per continuare"
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        val eq = m.suggestedEquipment
+                        if (eq != null) {
+                            PlateauSecondaryButton("Aggiungi ${m.equipmentLabel}", icon = PlateauIcons.Plus, onClick = { a.onAddEquipment(eq) }, modifier = Modifier.weight(1f))
+                        }
+                        TextButton(onClick = { a.onRemoveMuscle(m.muscleId) }, modifier = Modifier.heightIn(min = Size.minTouch)) {
+                            Text("Togli ${m.muscleName}", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }
@@ -414,3 +429,20 @@ private fun GeneratorPreviewLight() = PlateauTheme(darkTheme = false) { Generato
 @Preview(name = "Generatore · anteprima · scuro", widthDp = 380, heightDp = 1000)
 @Composable
 private fun GeneratorPreviewDark() = PlateauTheme(darkTheme = true) { GeneratorContent(PreviewGenerated, GeneratorActions()) }
+
+private val PreviewInsufficient = GeneratorUiState(
+    step = WizardStep.PREVIEW,
+    furthestStep = WizardStep.PREVIEW,
+    insufficient = listOf(
+        InsufficientMuscle("calves", "Polpacci", "machine", "Macchine"),
+        InsufficientMuscle("forearms", "Avambracci", null, null),
+    ),
+)
+
+@Preview(name = "Generatore · mancano esercizi · chiaro", widthDp = 380, heightDp = 820)
+@Composable
+private fun GeneratorInsufficientLight() = PlateauTheme(darkTheme = false) { GeneratorContent(PreviewInsufficient, GeneratorActions()) }
+
+@Preview(name = "Generatore · mancano esercizi · scuro", widthDp = 380, heightDp = 820)
+@Composable
+private fun GeneratorInsufficientDark() = PlateauTheme(darkTheme = true) { GeneratorContent(PreviewInsufficient, GeneratorActions()) }

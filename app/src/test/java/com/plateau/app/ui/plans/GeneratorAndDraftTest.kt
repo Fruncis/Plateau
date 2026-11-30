@@ -135,6 +135,39 @@ class GeneratorAndDraftTest {
         assertTrue(v.uiState.awaitValue { it.preview != null }.errorSteps.isEmpty())
     }
 
+    private suspend fun insufficientCalves(): GeneratorViewModel {
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = 1, equipment = "[\"bodyweight\"]"))
+        val v = vm()
+        v.uiState.awaitValue { it.muscleNames.isNotEmpty() }
+        v.uiState.value.muscleIds.forEach { v.toggleMuscle(it) }
+        v.toggleMuscle("calves"); v.toggleMuscle("chest")
+        v.generate()
+        v.uiState.awaitValue { it.insufficient.isNotEmpty() }
+        return v
+    }
+
+    @Test fun insufficient_suggestsEquipment() = runBlocking {
+        val m = insufficientCalves().uiState.value.insufficient.single()
+        assertEquals("calves", m.muscleId)
+        assertEquals("machine", m.suggestedEquipment)
+        assertEquals("Macchine", m.equipmentLabel)
+    }
+
+    @Test fun insufficient_addEquipment_regenerates() = runBlocking {
+        val v = insufficientCalves()
+        v.addEquipmentAndRegenerate("machine")
+        val s = v.uiState.awaitValue { it.preview != null }
+        assertTrue("machine" in s.equipment)
+        assertTrue(s.insufficient.isEmpty())
+    }
+
+    @Test fun insufficient_removeMuscle_regenerates() = runBlocking {
+        val v = insufficientCalves()
+        v.removeMuscleAndRegenerate("calves")
+        val s = v.uiState.awaitValue { it.preview != null }
+        assertFalse("calves" in s.muscleIds)
+    }
+
     @Test fun goTo_cannotSkipAheadOfReachedStep() = runBlocking {
         val v = vm()
         v.goTo(WizardStep.PREVIEW)

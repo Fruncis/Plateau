@@ -1,5 +1,9 @@
 package com.plateau.app.ui.importreview
 
+import com.plateau.app.domain.model.ImportWarning
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -117,8 +121,16 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Annulla import", onClick = actions.onCancel)
             }
+            val list = rememberLazyListState()
+            val scope = rememberCoroutineScope()
+            // Elementi della lista prima dei giorni: serve a "tocca l'avviso, vai all'esercizio"
+            val globalErrors = state.errors.distinct().filter { it is ReviewError.UnknownImport || it is ReviewError.SaveFailed }
+            val hasDays = !state.isLoading && state.days.isNotEmpty()
+            val nothing = !state.isLoading && state.days.all { it.items.isEmpty() } && state.errors.isEmpty()
+            val firstDayItem = 1 + (if (state.isLoading) 1 else 0) + globalErrors.size + (if (hasDays) 1 else 0) + (if (nothing) 2 else 0)
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
+                state = list,
                 contentPadding = PaddingValues(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
@@ -136,7 +148,7 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
                 }
                 if (state.isLoading) item { SkeletonList(rows = 4) }
                 // Errori senza un giorno preciso: il testo non è più disponibile o il salvataggio è fallito
-                state.errors.distinct().filter { it is ReviewError.UnknownImport || it is ReviewError.SaveFailed }.forEach { error ->
+                globalErrors.forEach { error ->
                     item {
                         ErrorCard(reviewErrorMessage(error), if (error is ReviewError.UnknownImport) "Torna all'import" else "Riprova") {
                             if (error is ReviewError.UnknownImport) actions.onBackToImport() else actions.onConfirm(activate)
@@ -155,12 +167,26 @@ internal fun ImportReviewContent(state: ImportReviewUiState, actions: ReviewActi
                 itemsIndexed(state.days) { d, day ->
                     DayCard(d, day, actions, state.errors, onPick = { i -> picking = Target(d, i, day.items[i].rawName) }, onCreate = { i -> creating = Target(d, i, day.items[i].rawName) })
                 }
+                // Ogni avviso dice cosa è successo; quelli su un esercizio portano alla sua riga
                 if (state.warnings.isNotEmpty()) item {
-                    Text(
-                        "${state.warnings.size} avvisi: righe non capite o valori predefiniti applicati",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        SectionLabel("Da controllare")
+                        state.warnings.forEach { w ->
+                            val text = importWarningText(w, state.days)
+                            val day = (w as? ImportWarning.DefaultsApplied)
+                                ?.let { d -> state.days.indexOfFirst { day -> day.items.any { it.rawName == d.rawName && it.usedDefaults } } }
+                                ?.takeIf { it >= 0 }
+                            if (day == null) {
+                                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                TextButton(
+                                    onClick = { scope.launch { list.animateScrollToItem(firstDayItem + day) } },
+                                    modifier = Modifier.heightIn(min = Size.minTouch),
+                                    contentPadding = PaddingValues(Size.none),
+                                ) { Text(text, style = MaterialTheme.typography.bodySmall, color = PlateauTheme.extras.accentText) }
+                            }
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
@@ -319,6 +345,7 @@ private val PreviewState = ImportReviewUiState(
             ),
         ),
     ),
+    warnings = listOf(ImportWarning.UnparsedLine(4, "riscaldamento 10 min"), ImportWarning.DefaultsApplied("Esercizio X")),
     canImport = true,
 )
 
@@ -329,3 +356,13 @@ private fun ReviewDark() = PlateauTheme(darkTheme = true) { ImportReviewContent(
 @Preview(name = "Importa · chiaro", widthDp = 380, heightDp = 900)
 @Composable
 private fun ReviewLight() = PlateauTheme(darkTheme = false) { ImportReviewContent(PreviewState, ReviewActions()) }
+
+/** "Riga 4: «xyz» non riconosciuta" o "Panca: usati valori predefiniti 3 × 8–12". */
+internal fun importWarningText(w: ImportWarning, days: List<ReviewDay>): String = when (w) {
+    is ImportWarning.UnparsedLine -> "Riga ${w.number}: «${w.text}» non riconosciuta"
+    is ImportWarning.DefaultsApplied -> {
+        val item = days.flatMap { it.items }.firstOrNull { it.rawName == w.rawName && it.usedDefaults }
+        if (item == null) "${w.rawName}: usati valori predefiniti"
+        else "${w.rawName}: usati valori predefiniti ${item.sets} × ${item.repsMin}–${item.repsMax}"
+    }
+}

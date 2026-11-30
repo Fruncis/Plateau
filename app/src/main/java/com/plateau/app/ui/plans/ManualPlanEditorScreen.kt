@@ -1,5 +1,7 @@
 package com.plateau.app.ui.plans
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,6 +116,16 @@ internal data class EditorActions(
 internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorActions) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val list = rememberLazyListState()
+    // Dopo "Salva scheda" con errori: la lista va al primo da correggere (il nome, o il primo giorno)
+    LaunchedEffect(state.draftErrors) {
+        val target = when {
+            PlanDraftError.BlankName in state.draftErrors -> 1
+            state.firstErrorDay != null -> DAYS_FIRST_ITEM + state.firstErrorDay
+            else -> null
+        }
+        if (target != null) list.animateScrollToItem(target)
+    }
     GlowBackdrop(mood = GlowMood.Day) {
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
@@ -121,6 +133,7 @@ internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorAc
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
+                state = list,
                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
@@ -129,7 +142,7 @@ internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorAc
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         GlassTextField(state.name, actions.onName, placeholder = "Nome della scheda")
                         if (PlanDraftError.BlankName in state.draftErrors) {
-                            Text(PlanDraftValidator.message(PlanDraftError.BlankName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Text(state.errorText(PlanDraftError.BlankName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -137,7 +150,10 @@ internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorAc
                 if (state.days.isEmpty()) {
                     item { EmptyState("Nessun giorno ancora", "Aggiungi il primo giorno, poi scegli gli esercizi dal catalogo.", Modifier.padding(vertical = Spacing.md)) }
                 }
-                itemsIndexed(state.days) { d, day -> DayCard(d, day, dayErrors(state, d, day), actions) }
+                itemsIndexed(state.days) { d, day ->
+                    val errors = PlanDraftValidator.dayErrors(state.draftErrors, d)
+                    DayCard(d, day, errors.map(state::errorText), errors.mapNotNull { PlanDraftValidator.itemOf(it)?.second }.toSet(), actions)
+                }
                 item {
                     PlateauSecondaryButton(
                         if (state.days.isEmpty()) "Aggiungi il primo giorno" else "Aggiungi giorno",
@@ -147,7 +163,7 @@ internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorAc
                 }
                 // Solo gli errori senza un giorno preciso restano qui in fondo
                 state.draftErrors.filter { it is PlanDraftError.NoDays }.forEach { e ->
-                    item { Text(PlanDraftValidator.message(e), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                    item { Text(state.errorText(e), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }
             }
             PlateauButton(
@@ -161,10 +177,12 @@ internal fun ManualPlanEditorContent(state: PlanEditorUiState, actions: EditorAc
 }
 
 @Composable
-private fun DayCard(d: Int, day: EditorDay, errors: List<String>, actions: EditorActions) {
+private fun DayCard(d: Int, day: EditorDay, errors: List<String>, errorItems: Set<Int>, actions: EditorActions) {
     val sets = day.items.sumOf { it.sets }
     val minutes = day.items.sumOf { estimatedMinutes(it.sets, it.restSec) }
-    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    // un giorno da correggere ha il bordo rosso
+    val border = if (errors.isNotEmpty()) Modifier.border(Size.hairline, MaterialTheme.colorScheme.error, MaterialTheme.shapes.medium) else Modifier
+    GlassCard(border, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             GlassTextField(day.label, { actions.onDayLabel(d, it) }, placeholder = "Nome del giorno", modifier = Modifier.weight(1f))
             CircleIconButton(PlateauIcons.Trash, contentDescription = "Togli ${day.label}", onClick = { actions.onRemoveDay(d) })
@@ -177,6 +195,7 @@ private fun DayCard(d: Int, day: EditorDay, errors: List<String>, actions: Edito
                 ExerciseSummaryRow(
                     name = item.exerciseName, muscleId = item.primaryMuscleId, equipment = item.equipment,
                     sets = item.sets, repsMin = item.repsMin, repsMax = item.repsMax, restSec = item.restSec,
+                    isError = i in errorItems,
                     onClick = { actions.onEditItem(d, i) },
                 )
             }
@@ -193,18 +212,8 @@ private fun DayCard(d: Int, day: EditorDay, errors: List<String>, actions: Edito
     }
 }
 
-/** Errori che riguardano il giorno [d]: senza esercizi, prescrizioni non valide, giorno della settimana doppio. */
-private fun dayErrors(state: PlanEditorUiState, d: Int, day: EditorDay): List<String> = state.draftErrors.mapNotNull { e ->
-    when (e) {
-        is PlanDraftError.DayWithoutExercises -> if (e.dayIndex == d) "Aggiungi almeno un esercizio a questo giorno." else null
-        is PlanDraftError.RepsMinGreaterThanMax -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni minime oltre le massime" else null
-        is PlanDraftError.SetsLessThanOne -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: serve almeno una serie" else null
-        is PlanDraftError.InvalidReps -> if (e.dayIndex == d) "${day.items.getOrNull(e.itemIndex)?.exerciseName}: ripetizioni non valide" else null
-        is PlanDraftError.DuplicateWeekday -> if (day.weekday == e.weekday) "Un altro giorno usa lo stesso giorno della settimana" else null
-        is PlanDraftError.InvalidWeekday -> if (e.dayIndex == d) PlanDraftValidator.message(e) else null
-        else -> null
-    }
-}
+/** Nella LazyColumn i giorni vengono dopo titolo, nome e livello. */
+private const val DAYS_FIRST_ITEM = 3
 
 private val PreviewEditor = PlanEditorUiState(
     name = "Upper / Lower",
@@ -212,11 +221,11 @@ private val PreviewEditor = PlanEditorUiState(
         EditorDay(1, "Upper A", listOf(
             EditorItem("ex1", "Panca piana", true, 4, 6, 10, 120, "chest", "barbell"),
             EditorItem("ex2", "Trazioni alla sbarra", true, 3, 8, 12, 90, "back", "bodyweight"),
-            EditorItem("ex3", "Alzate laterali con manubri", false, 3, 12, 15, 60, "shoulders", "dumbbell"),
+            EditorItem("ex3", "Alzate laterali con manubri", false, 3, 15, 12, 60, "shoulders", "dumbbell"),
         )),
         EditorDay(3, "Lower A"),
     ),
-    draftErrors = listOf(PlanDraftError.DayWithoutExercises(1)),
+    draftErrors = listOf(PlanDraftError.DayWithoutExercises(1), PlanDraftError.RepsMinGreaterThanMax(0, 2)),
 )
 
 @Preview(name = "Editor · chiaro", widthDp = 380, heightDp = 900)

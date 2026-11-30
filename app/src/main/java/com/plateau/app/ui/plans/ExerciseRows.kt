@@ -78,6 +78,7 @@ fun ExerciseSummaryRow(
     restSec: Int?,
     modifier: Modifier = Modifier,
     role: Boolean? = null,
+    isError: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val (icon, tone) = muscleIcon(muscleId)
@@ -94,7 +95,7 @@ fun ExerciseSummaryRow(
         OrbIcon(icon, tone = tone, size = Size.orbSmall)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             // Il nome ha tutta la larghezza e va a capo: mai tagliato
-            Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(name, style = MaterialTheme.typography.titleSmall, color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             // Il ruolo sta accanto al nome; sotto "muscolo · attrezzo" ha tutta la riga, mai tagliato
             if (role != null) RoleTag(role)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -102,7 +103,8 @@ fun ExerciseSummaryRow(
                 Text(
                     "$sets × ${repsLabel(repsMin, repsMax)}" + (restSec?.let { " · ${restLabel(it)}" } ?: ""),
                     style = NumberSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    // la prescrizione da correggere è in rosso
+                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

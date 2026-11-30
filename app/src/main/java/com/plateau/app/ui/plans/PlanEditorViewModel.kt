@@ -39,6 +39,8 @@ data class PlanEditorUiState(
     val errors: List<String> = emptyList(),
     /** Errori strutturati, per mostrarli accanto al campo o al giorno da correggere. */
     val draftErrors: List<com.plateau.app.domain.service.PlanDraftError> = emptyList(),
+    /** Il primo giorno con un errore dopo "Salva scheda": la lista ci scorre. */
+    val firstErrorDay: Int? = null,
     val isSaving: Boolean = false,
     val savedPlanId: String? = null,
     val pickerDayIndex: Int? = null,
@@ -75,7 +77,7 @@ class PlanEditorViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    fun onNameChange(name: String) = _uiState.update { it.copy(name = name, errors = emptyList(), draftErrors = emptyList()) }
+    fun onNameChange(name: String) = _uiState.update { it.copy(name = name, errors = emptyList(), draftErrors = emptyList(), firstErrorDay = null) }
 
     fun onLevelChange(level: Int) = _uiState.update { it.copy(level = level.coerceIn(1, 3)) }
 
@@ -132,13 +134,7 @@ class PlanEditorViewModel @Inject constructor(
             })
         }
 
-    fun toDraft(state: PlanEditorUiState = _uiState.value) = ManualPlanDraft(
-        name = state.name,
-        level = state.level,
-        days = state.days.map { day ->
-            ManualDayDraft(day.weekday, day.label, day.items.map { ManualItemDraft(it.exerciseId, it.sets, it.repsMin, it.repsMax, it.restSec) })
-        }
-    )
+    fun toDraft(state: PlanEditorUiState = _uiState.value) = state.toDraft()
 
     /** Valida e salva; un secondo tocco mentre salva (o dopo) non crea un'altra scheda. */
     fun save(activate: Boolean = true) {
@@ -147,10 +143,10 @@ class PlanEditorViewModel @Inject constructor(
         val draft = toDraft(state)
         val errors = PlanDraftValidator.validate(draft)
         if (errors.isNotEmpty()) {
-            _uiState.update { it.copy(errors = errors.map(PlanDraftValidator::message), draftErrors = errors) }
+            _uiState.update { it.copy(errors = errors.map(state::errorText), draftErrors = errors, firstErrorDay = PlanDraftValidator.firstErrorDay(errors)) }
             return
         }
-        _uiState.update { it.copy(isSaving = true, errors = emptyList(), draftErrors = emptyList()) }
+        _uiState.update { it.copy(isSaving = true, errors = emptyList(), draftErrors = emptyList(), firstErrorDay = null) }
         viewModelScope.launch {
             val id = planRepository.createManualPlan(draft, activate)
             _uiState.update { it.copy(isSaving = false, savedPlanId = id) }
@@ -158,7 +154,7 @@ class PlanEditorViewModel @Inject constructor(
     }
 
     private fun updateDays(transform: (List<EditorDay>) -> List<EditorDay>) =
-        _uiState.update { it.copy(days = transform(it.days), errors = emptyList(), draftErrors = emptyList()) }
+        _uiState.update { it.copy(days = transform(it.days), errors = emptyList(), draftErrors = emptyList(), firstErrorDay = null) }
 
     private fun updateDay(index: Int, transform: (EditorDay) -> EditorDay) =
         updateDays { days -> days.mapIndexed { i, d -> if (i == index) transform(d) else d } }
@@ -166,4 +162,18 @@ class PlanEditorViewModel @Inject constructor(
     private companion object {
         const val MAX_RESULTS = 50
     }
+}
+
+fun PlanEditorUiState.toDraft() = ManualPlanDraft(
+    name = name,
+    level = level,
+    days = days.map { day ->
+        ManualDayDraft(day.weekday, day.label, day.items.map { ManualItemDraft(it.exerciseId, it.sets, it.repsMin, it.repsMax, it.restSec) })
+    }
+)
+
+/** Testo dell'errore con i nomi dei giorni e degli esercizi di questa bozza. */
+fun PlanEditorUiState.errorText(error: com.plateau.app.domain.service.PlanDraftError): String {
+    val names = days.flatMap { it.items }.associate { it.exerciseId to it.exerciseName }
+    return PlanDraftValidator.message(error, toDraft()) { id -> names[id] ?: id }
 }

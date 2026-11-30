@@ -8,6 +8,7 @@ import com.plateau.app.data.repository.SeedRepository
 import com.plateau.app.data.repository.ImportDraftStore
 import dagger.hilt.android.HiltAndroidApp
 import com.plateau.app.di.ApplicationScope
+import com.plateau.app.work.ReminderSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -23,6 +24,7 @@ class PlateauApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var seedRepository: SeedRepository
     @Inject lateinit var importDraftStore: ImportDraftStore
+    @Inject lateinit var reminderSync: ReminderSync
 
     private companion object {
         const val TAG = "PlateauApplication"
@@ -32,6 +34,7 @@ class PlateauApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        reminderSync.start(applicationScope)
         applicationScope.launch {
             try {
                 importDraftStore.purgeOlderThan(ImportDraftStore.MAX_AGE_MS)

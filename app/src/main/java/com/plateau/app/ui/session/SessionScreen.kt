@@ -1,5 +1,6 @@
 package com.plateau.app.ui.session
 
+import androidx.activity.compose.BackHandler
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
@@ -79,9 +80,12 @@ fun SessionScreen(viewModel: SessionViewModel, onExit: () -> Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    // Indietro (freccia o gesto): la seduta resta aperta in sottofondo
+    val leave = { viewModel.onLeave(onExit) }
+    BackHandler(onBack = leave)
     SessionContent(
         state = state,
-        onBack = onExit,
+        onBack = leave,
         onWeightChange = viewModel::onWeightChange,
         onRepsChange = viewModel::onRepsChange,
         onCompleteSet = viewModel::onCompleteSet,

@@ -10,6 +10,9 @@ import com.plateau.app.data.local.PlateauDatabase
 import com.plateau.app.data.repository.ExerciseRepository
 import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.SessionRepository
+import com.plateau.app.data.repository.ActiveSessionStore
+import com.plateau.app.domain.usecase.SessionEngine
+import com.plateau.app.testDataStore
 import com.plateau.app.domain.service.RestTimer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -54,10 +57,7 @@ class SessionViewModelTest {
 
     private fun vm(dayId: String = "d1") = SessionViewModel(
         SavedStateHandle(mapOf(SessionViewModel.ARG_PLAN_DAY_ID to dayId)),
-        PlanRepository(db).also { it.clock = clock },
-        SessionRepository(db),
-        ExerciseRepository(db),
-        clock
+        SessionEngine(ActiveSessionStore(testDataStore()), PlanRepository(db).also { it.clock = clock }, SessionRepository(db), ExerciseRepository(db), clock),
     )
 
     private suspend fun SessionViewModel.loaded() = uiState.awaitValue { !it.isLoading }

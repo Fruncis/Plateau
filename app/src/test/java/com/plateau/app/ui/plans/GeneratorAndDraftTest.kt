@@ -168,6 +168,21 @@ class GeneratorAndDraftTest {
         assertFalse("calves" in s.muscleIds)
     }
 
+    @Test fun insufficient_removeLastMuscle_goesBackToMuscles_withoutCrash() = runBlocking {
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = 1, equipment = "[\"bodyweight\"]"))
+        val v = vm()
+        v.uiState.awaitValue { it.muscleNames.isNotEmpty() }
+        v.uiState.value.muscleIds.forEach { v.toggleMuscle(it) }
+        v.toggleMuscle("calves")
+        repeat(5) { v.next() }
+        v.uiState.awaitValue { it.insufficient.isNotEmpty() }
+        v.removeMuscleAndRegenerate("calves")
+        val s = v.uiState.awaitValue { it.step == WizardStep.MUSCLES }
+        assertTrue(s.muscleIds.isEmpty())
+        assertEquals("Scegli almeno un gruppo", s.error)
+        assertFalse(s.isWorking)
+    }
+
     @Test fun goTo_cannotSkipAheadOfReachedStep() = runBlocking {
         val v = vm()
         v.goTo(WizardStep.PREVIEW)

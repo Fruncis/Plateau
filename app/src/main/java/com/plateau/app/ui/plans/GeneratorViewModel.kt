@@ -138,7 +138,13 @@ class GeneratorViewModel @Inject constructor(
 
     /** "Togli Polpacci": il gruppo esce dalla scelta e l'anteprima si rigenera. */
     fun removeMuscleAndRegenerate(muscleId: String) {
-        _uiState.update { it.copy(muscleIds = it.muscleIds - muscleId, error = null) }
+        val left = _uiState.value.muscleIds - muscleId
+        if (left.isEmpty()) {
+            // Era l'ultimo gruppo: senza gruppi non c'è niente da generare, si torna a sceglierli
+            _uiState.update { it.copy(muscleIds = left, insufficient = emptyList(), step = WizardStep.MUSCLES, error = "Scegli almeno un gruppo") }
+            return
+        }
+        _uiState.update { it.copy(muscleIds = left, error = null) }
         generate()
     }
 

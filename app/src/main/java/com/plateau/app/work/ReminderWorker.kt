@@ -22,6 +22,7 @@ import com.plateau.app.notification.WorkoutReminderNotifier
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.Instant
@@ -47,10 +48,10 @@ open class ReminderScheduler @Inject constructor(
 ) {
     open suspend fun reschedule() {
         val now = LocalDateTime.now(clock)
-        enqueue(ReminderPlanner.nextAfter(now, settings.get(), plans.getActivePlanDetail().first(), hasSessionToday()))
+        enqueue(ReminderPlanner.pending(now, settings.get(), plans.getActivePlanDetail().first(), hasSessionToday(), settings.lastSentKey()))
     }
 
-    suspend fun hasSessionToday(): Boolean {
+    open suspend fun hasSessionToday(): Boolean {
         val zone = clock.zone
         val today = LocalDate.now(clock)
         val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -91,15 +92,23 @@ class ReminderWorker @AssistedInject constructor(
         decision.notify?.let { due ->
             val today = TodayResolver.resolve(plan, due.at.toLocalDate())
             if (today is TodayState.Workout) {
-                notifier.notify(due.kind, today.day)
+                // prima segna, poi avvisa: meglio perdere un promemoria che mandarne due
                 settings.markSent(due.key)
+                notifier.notify(due.kind, today.day)
             }
         }
         scheduler.enqueue(decision.next)
         Result.success()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.e(TAG, "Promemoria non riuscito", e)
-        if (runAttemptCount < MAX_ATTEMPTS - 1) Result.retry() else Result.failure()
+        if (runAttemptCount < MAX_ATTEMPTS - 1) Result.retry()
+        else {
+            // ultimo tentativo: la catena dei promemoria non si deve fermare
+            try { scheduler.reschedule() } catch (e2: CancellationException) { throw e2 } catch (_: Exception) { }
+            Result.failure()
+        }
     }
 
     private fun due(): ScheduledReminder? {

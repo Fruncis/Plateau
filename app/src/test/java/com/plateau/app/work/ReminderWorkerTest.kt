@@ -22,6 +22,8 @@ import com.plateau.app.testDataStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import kotlinx.coroutines.CancellationException
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,8 +58,15 @@ class ReminderWorkerTest {
 
     @After fun tearDown() = db.close()
 
-    private fun worker(kind: ReminderKind, at: LocalDateTime) =
+    private fun worker(
+        kind: ReminderKind,
+        at: LocalDateTime,
+        scheduler: ReminderScheduler = this.scheduler,
+        notifier: WorkoutReminderNotifier = this.notifier,
+        attempt: Int = 0,
+    ) =
         TestListenableWorkerBuilder.from(context, ReminderWorker::class.java)
+            .setRunAttemptCount(attempt)
             .setInputData(ReminderWorker.input(kind, at))
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
@@ -87,10 +96,41 @@ class ReminderWorkerTest {
     }
 
     @Test fun reschedule_disabled_cancelsWork() = runBlocking {
+        clock.now = LocalDateTime.of(2026, 11, 30, 7, 0).atZone(zone).toInstant()
         scheduler.reschedule()
         assertEquals(1, enqueued().size)
         settings.setEnabled(false)
         scheduler.reschedule()
         assertEquals(0, enqueued().size)
+    }
+
+    private inner class BrokenScheduler(private val error: Exception) :
+        ReminderScheduler(context, settings, plans, SessionRepository(db), clock) {
+        var reschedules = 0
+        override suspend fun hasSessionToday(): Boolean = throw error
+        override suspend fun reschedule() { reschedules++ }
+    }
+
+    private val at8 = LocalDateTime.of(2026, 11, 30, 8, 0)
+
+    @Test fun worker_lastAttemptFails_stillReschedules() = runBlocking {
+        val broken = BrokenScheduler(IllegalStateException("db"))
+        assertEquals(ListenableWorker.Result.failure(), worker(ReminderKind.MORNING, at8, scheduler = broken, attempt = 2).doWork())
+        assertEquals(1, broken.reschedules)
+    }
+
+    @Test fun worker_cancellation_isRethrown() {
+        val broken = BrokenScheduler(CancellationException("replaced"))
+        assertThrows(CancellationException::class.java) { runBlocking { worker(ReminderKind.MORNING, at8, scheduler = broken).doWork() } }
+    }
+
+    @Test fun worker_crashAfterNotify_doesNotNotifyTwice() = runBlocking {
+        var attempts = 0
+        val crashing = object : WorkoutReminderNotifier(context) {
+            override fun notify(kind: ReminderKind, day: PlanDayWithExercises) { attempts++; throw IllegalStateException("process died") }
+        }
+        worker(ReminderKind.MORNING, at8, notifier = crashing).doWork()
+        worker(ReminderKind.MORNING, at8, notifier = crashing, attempt = 1).doWork()
+        assertEquals(1, attempts)
     }
 }

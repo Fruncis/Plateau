@@ -66,4 +66,13 @@ class ReminderPlannerTest {
 
     @Test fun decide_eveningTurnedOff_doesNotNotifyEvening() =
         assertNull(ReminderPlanner.decide(mon(18, 5), evening(mon(18)), s.copy(eveningEnabled = false), plan(1), false, null).notify)
+
+    @Test fun pending_justAfterDue_keepsUnsentMorning() =
+        assertEquals(morning(mon(8)), ReminderPlanner.pending(mon(8, 1), s, plan(1), false, null))
+
+    @Test fun pending_morningAlreadySent_isEvening() =
+        assertEquals(evening(mon(18)), ReminderPlanner.pending(mon(8, 1), s, plan(1), false, "2026-11-30:MORNING"))
+
+    @Test fun pending_tooLate_isEvening() =
+        assertEquals(evening(mon(18)), ReminderPlanner.pending(mon(10, 5), s, plan(1), false, null))
 }

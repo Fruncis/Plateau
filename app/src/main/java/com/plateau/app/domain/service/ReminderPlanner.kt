@@ -33,6 +33,19 @@ object ReminderPlanner {
         return null
     }
 
+    /**
+     * Il promemoria da tenere in coda adesso: come [nextAfter], ma guardando indietro di [MAX_LATENESS_MIN] così un
+     * avviso scaduto da poco e non ancora inviato (es. app aperta mentre il lavoro delle 8 aspetta) resta in coda.
+     */
+    fun pending(now: LocalDateTime, settings: ReminderSettings, plan: PlanDetail?, sessionToday: Boolean, lastSentKey: String?): ScheduledReminder? {
+        var from = now.minusMinutes(MAX_LATENESS_MIN)
+        while (true) {
+            val next = nextAfter(from, settings, plan, sessionToday && from.toLocalDate() == now.toLocalDate()) ?: return null
+            if (next.key != lastSentKey) return next
+            from = next.at
+        }
+    }
+
     fun decide(
         now: LocalDateTime,
         due: ScheduledReminder?,

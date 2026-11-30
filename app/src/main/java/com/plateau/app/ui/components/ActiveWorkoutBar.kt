@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.domain.service.RestTimer
 import com.plateau.app.ui.theme.NumberSmall
@@ -27,6 +28,9 @@ import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import java.time.Instant
+
+/** Spazio in più in fondo alle schermate con la tab bar quando la barra "Allenamento in corso" è visibile. */
+val LocalWorkoutBarInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
  * Barra "Allenamento in corso" sopra la tab bar: orb del muscolo, giorno ed esercizio, a destra il recupero che

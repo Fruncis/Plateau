@@ -1,5 +1,7 @@
 package com.plateau.app.ui.profile
 
+import com.plateau.app.ui.components.LocalWorkoutBarInset
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,12 +52,12 @@ import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
 
 @Composable
-fun ProfileSetupScreen(viewModel: ProfileSetupViewModel, onDone: () -> Unit, onBack: (() -> Unit)? = null) {
+fun ProfileSetupScreen(viewModel: ProfileSetupViewModel, onDone: () -> Unit, onBack: (() -> Unit)? = null, asTab: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
     // Al primo avvio non si torna indietro: il profilo serve per tutto il resto
     if (onBack != null && state.isEditing) BackHandler(onBack = onBack)
-    ProfileSetupContent(state, viewModel, if (state.isEditing) onBack else null)
+    ProfileSetupContent(state, viewModel, if (state.isEditing && !asTab) onBack else null, asTab)
 }
 
 internal interface ProfileActions {
@@ -64,7 +66,7 @@ internal interface ProfileActions {
 }
 
 @Composable
-private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupViewModel, onBack: (() -> Unit)?) = ProfileSetupBody(
+private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupViewModel, onBack: (() -> Unit)?, asTab: Boolean) = ProfileSetupBody(
     state,
     object : ProfileActions {
         override fun onSex(sex: String) = vm.onSex(sex)
@@ -77,6 +79,7 @@ private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupView
     },
     onBack,
     reminders = { RemindersSection(hiltViewModel()) },
+    asTab = asTab,
 )
 
 @Composable
@@ -84,13 +87,16 @@ internal fun ProfileSetupBody(
     state: ProfileSetupUiState,
     actions: ProfileActions,
     onBack: (() -> Unit)? = null,
+    asTab: Boolean = false,
     reminders: (@Composable () -> Unit)? = null,
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val ember = MaterialTheme.colorScheme.primary
     GlowBackdrop {
-        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
+        // come tab, "Salva" resta sopra la tab bar (e sopra la barra dell'allenamento, se c'è)
+        val tabInset = if (asTab) Size.tabBarHeight + LocalWorkoutBarInset.current else 0.dp
+        Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = maxOf(bottom + Spacing.lg, tabInset))) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
@@ -103,6 +109,7 @@ internal fun ProfileSetupBody(
                         if (state.isEditing) ScreenHeader(title = "Il tuo", accent = "profilo")
                         else ScreenHeader(title = "Benvenuto in", accent = "Plateau")
                         Text("Bastano pochi dati per adattare consigli e schede.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (asTab && state.saved) Text("Profilo salvato", style = MaterialTheme.typography.labelLarge, color = PlateauTheme.extras.progressText)
                     }
                 }
                 item {

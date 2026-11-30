@@ -1,5 +1,6 @@
 package com.plateau.app.ui.progress
 
+import com.plateau.app.ui.components.LocalWorkoutBarInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,16 +71,15 @@ import kotlin.math.roundToInt
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
 @Composable
-fun ProgressScreen(viewModel: ProgressViewModel, onOpenProfile: () -> Unit = {}, goal: GoalType? = null, onGoal: (GoalType) -> Unit = {}) {
+fun ProgressScreen(viewModel: ProgressViewModel, goal: GoalType? = null, onGoal: (GoalType) -> Unit = {}) {
     val state by viewModel.uiState.collectAsState()
-    ProgressContent(state, onExerciseSelected = viewModel::onExerciseSelected, onOpenProfile = onOpenProfile, goal = goal, onGoal = onGoal)
+    ProgressContent(state, onExerciseSelected = viewModel::onExerciseSelected, goal = goal, onGoal = onGoal)
 }
 
 @Composable
 internal fun ProgressContent(
     state: ProgressUiState,
     onExerciseSelected: (String) -> Unit,
-    onOpenProfile: () -> Unit = {},
     now: Long = System.currentTimeMillis(),
     goal: GoalType? = null,
     onGoal: (GoalType) -> Unit = {},
@@ -92,14 +92,13 @@ internal fun ProgressContent(
     GlowBackdrop(mood = GlowMood.Evening) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
                 ScreenHeader(title = "Il tuo altopiano") {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (state.exercises.size > 1) CircleIconButton(PlateauIcons.Filter, contentDescription = "Scegli esercizio", onClick = { showPicker = true })
-                        CircleIconButton(PlateauIcons.User, contentDescription = "Profilo", onClick = onOpenProfile)
                     }
                 }
             }

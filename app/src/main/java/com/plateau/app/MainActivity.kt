@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -154,7 +155,9 @@ fun AppNavHost(
     val route = backStack?.destination?.route
     // La tab attiva segue la rotta reale (anche col tasto indietro); sulle schermate figlie resta l'ultima tab.
     val activeTab = Destination.tabFor(route)?.let { tab -> TabDestinations.firstOrNull { it.route == tab.route } } ?: lastTab.value
-    val showTabs = route == null || Destination.tabFor(route) != null
+    val gate: ProfileGateViewModel = hiltViewModel()
+    val hasProfile by gate.hasProfile.collectAsState()
+    val showTabs = (route == null || Destination.tabFor(route) != null) && !(route == Destination.Profile.route && hasProfile == false)
     val goTab: (Destination) -> Unit = { dest -> lastTab.value = dest; navController.openTab(dest) }
     // Seduta aperta in sottofondo (barra sopra la tab bar, ritorno dalla notifica)
     val activeSession: ActiveSessionViewModel = hiltViewModel()
@@ -185,8 +188,6 @@ fun AppNavHost(
     val openImport = { importEntry.clearError(); showImportSheet = true }
 
     // Primo avvio senza profilo: si apre il setup
-    val gate: ProfileGateViewModel = hiltViewModel()
-    val hasProfile by gate.hasProfile.collectAsState()
     LaunchedEffect(hasProfile) {
         if (hasProfile == false && navController.currentDestination?.route != Destination.Profile.route) {
             navController.navigate(Destination.Profile.route) { popUpTo(Destination.Home.route) { inclusive = true } }
@@ -200,6 +201,8 @@ fun AppNavHost(
         onImport = openImport,
     )
 
+    // con la barra dell'allenamento visibile, le schermate con la tab bar lasciano più spazio in fondo
+    androidx.compose.runtime.CompositionLocalProvider(com.plateau.app.ui.components.LocalWorkoutBarInset provides if (active != null) Size.workoutBarInset else 0.dp) {
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -222,6 +225,7 @@ fun AppNavHost(
                     onOpenPlan = { id -> navController.navigate(Destination.PlanDetail(id).route) },
                     onEditPlan = { id -> navController.navigate(Destination.PlanEdit(id).route) },
                     newPlan = newPlan,
+                    onOpenDiscover = { navController.navigate(Destination.Discover.route) },
                 )
             }
             composable(
@@ -231,6 +235,7 @@ fun AppNavHost(
                 DiscoverScreen(
                     viewModel = hiltViewModel<DiscoverViewModel>(),
                     onOpenExercise = { id -> navController.navigate(Destination.ExerciseDetail(id).route) },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Destination.Progress.route) {
@@ -238,7 +243,6 @@ fun AppNavHost(
                 val goal by goalVm.goal.collectAsState()
                 ProgressScreen(
                     viewModel = hiltViewModel<ProgressViewModel>(),
-                    onOpenProfile = { navController.navigate(Destination.Profile.route) },
                     goal = goal,
                     onGoal = goalVm::select,
                 )
@@ -256,7 +260,7 @@ fun AppNavHost(
                 PhotoScreen(
                     viewModel = photoViewModel,
                     // "Allena in Scopri" dal dettaglio di una regione: Scopri già filtrato su quel muscolo
-                    onOpenDiscover = { muscle -> lastTab.value = Destination.Discover; navController.navigate(Destination.discoverRoute(muscle)) { launchSingleTop = true } },
+                    onOpenDiscover = { muscle -> navController.navigate(Destination.discoverRoute(muscle)) { launchSingleTop = true } },
                     onTakePhoto = { pose -> navController.navigate(Destination.PhotoCapture(pose).route) },
                 )
             }
@@ -332,15 +336,15 @@ fun AppNavHost(
             ) {
                 ManualPlanEditorScreen(viewModel = hiltViewModel<PlanEditorViewModel>(), onDone = { navController.popBackStack() })
             }
-            composable(
-                route = Destination.Profile.route,
-                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
-                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
-            ) {
+            composable(Destination.Profile.route) {
+                // Primo avvio: a tutto schermo con "Inizia", poi alla Home. Dopo: è una tab, "Salva" resta qui.
+                val firstLaunch = remember { hasProfile == false }
                 ProfileSetupScreen(
                     viewModel = hiltViewModel<ProfileSetupViewModel>(),
-                    onDone = { if (!navController.popBackStack()) navController.navigate(Destination.Home.route) },
-                    onBack = { navController.popBackStack() },
+                    onDone = {
+                        if (firstLaunch) navController.navigate(Destination.Home.route) { popUpTo(Destination.Profile.route) { inclusive = true } }
+                    },
+                    asTab = !firstLaunch,
                 )
             }
             composable(
@@ -408,6 +412,7 @@ fun AppNavHost(
                 }
             }
         }
+    }
     }
 
     LaunchedEffect(openPlans, hasProfile) {

@@ -1,5 +1,11 @@
 package com.plateau.app.ui.plans
 
+import com.plateau.app.ui.components.LocalWorkoutBarInset
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Column
+import com.plateau.app.ui.components.Chevron
+import com.plateau.app.ui.components.OrbIcon
+import com.plateau.app.domain.usecase.DiscoverSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,12 +69,16 @@ fun PlansScreen(
     onOpenPlan: (String) -> Unit,
     onEditPlan: (String) -> Unit,
     newPlan: NewPlanActions,
+    onOpenDiscover: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val archived by viewModel.archivedDetails.collectAsState()
+    val discover by viewModel.discoverSummary.collectAsState()
     PlansContent(
         state = state,
         archived = archived,
+        discover = discover,
+        onOpenDiscover = onOpenDiscover,
         onOpenPlan = onOpenPlan,
         onEditPlan = onEditPlan,
         newPlan = newPlan,
@@ -81,6 +91,8 @@ fun PlansScreen(
 private fun PlansContent(
     state: PlansUiState,
     archived: List<PlanDetail>,
+    discover: DiscoverSummary?,
+    onOpenDiscover: () -> Unit,
     onOpenPlan: (String) -> Unit,
     onEditPlan: (String) -> Unit,
     newPlan: NewPlanActions,
@@ -94,7 +106,7 @@ private fun PlansContent(
     GlowBackdrop(mood = GlowMood.Day) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
@@ -128,6 +140,8 @@ private fun PlansContent(
                     item { PlateauSecondaryButton("Modifica scheda", icon = PlateauIcons.Plan, onClick = { onEditPlan(plan.plan.id) }) }
                 }
             }
+            // Scopri non e' piu' una tab: si apre da qui, con quanti esercizi ci sono e quanti ne consigliamo
+            if (!state.isLoading) item { DiscoverCard(discover, onOpenDiscover) }
             if (archived.isNotEmpty()) {
                 item { SectionLabel("Archivio", Modifier.padding(top = Spacing.sm)) }
                 itemsIndexed(archived, key = { _, p -> p.plan.id }) { i, p ->
@@ -208,17 +222,35 @@ private val PreviewDraft = DraftReview(
 @Preview(name = "Schede · chiaro", widthDp = 380, heightDp = 900)
 @Composable
 private fun PlansLightPreview() = PlateauTheme(darkTheme = false) {
-    PlansContent(PlansUiState(active = previewPlan(), draftReviews = listOf(PreviewDraft), isLoading = false), listOf(previewPlan("p2", "Upper/Lower", "archived")), {}, {}, NewPlanActions(), {}, {})
+    PlansContent(PlansUiState(active = previewPlan(), draftReviews = listOf(PreviewDraft), isLoading = false), listOf(previewPlan("p2", "Upper/Lower", "archived")), DiscoverSummary(67, 2), {}, {}, {}, NewPlanActions(), {}, {})
 }
 
 @Preview(name = "Schede · scuro", widthDp = 380, heightDp = 900)
 @Composable
 private fun PlansDarkPreview() = PlateauTheme(darkTheme = true) {
-    PlansContent(PlansUiState(active = previewPlan(), isLoading = false), listOf(previewPlan("p2", "Upper/Lower", "archived")), {}, {}, NewPlanActions(), {}, {})
+    PlansContent(PlansUiState(active = previewPlan(), isLoading = false), listOf(previewPlan("p2", "Upper/Lower", "archived")), DiscoverSummary(67, 2), {}, {}, {}, NewPlanActions(), {}, {})
 }
 
 @Preview(name = "Schede · vuota", widthDp = 380, heightDp = 820)
 @Composable
 private fun PlansEmptyPreview() = PlateauTheme(darkTheme = false) {
-    PlansContent(PlansUiState(isLoading = false), emptyList(), {}, {}, NewPlanActions(), {}, {})
+    PlansContent(PlansUiState(isLoading = false), emptyList(), DiscoverSummary(67, 2), {}, {}, {}, NewPlanActions(), {}, {})
+}
+
+/** Card che apre Scopri: orb con la lente, "67 esercizi · 2 consigliati per te", chevron. */
+@Composable
+private fun DiscoverCard(summary: DiscoverSummary?, onOpen: () -> Unit) {
+    GlassCard(onClick = onOpen, onClickLabel = "Apri Scopri") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            OrbIcon(PlateauIcons.Search, tone = OrbTone.Fresh)
+            Column(Modifier.weight(1f)) {
+                Text("Scopri esercizi", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                if (summary != null) {
+                    val recs = if (summary.recommended > 0) " · ${summary.recommended} consigliati per te" else ""
+                    Text("${summary.catalogCount} esercizi$recs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Chevron()
+        }
+    }
 }

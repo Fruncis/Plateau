@@ -9,6 +9,7 @@ import com.plateau.app.data.repository.ExerciseRepository
 import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.UserProfileRepository
 import com.plateau.app.domain.service.RecommendationEngine
+import com.plateau.app.domain.usecase.RecommendationsUseCase
 import com.plateau.app.domain.service.RecommendationReason
 import com.plateau.app.domain.service.RestDefaults
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -61,7 +62,8 @@ class DiscoverViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val exerciseRepository: ExerciseRepository,
     private val planRepository: PlanRepository,
-    profileRepository: UserProfileRepository
+    private val profileRepository: UserProfileRepository,
+    private val recommendations: RecommendationsUseCase,
 ) : ViewModel() {
     /** Filtro iniziale da un link (es. zone carenti del report foto). */
     private val filters = MutableStateFlow(DiscoverFilters(muscleId = savedStateHandle.get<String>(ARG_MUSCLE)))
@@ -91,9 +93,7 @@ class DiscoverViewModel @Inject constructor(
         val names = muscles.associate { it.id to it.name }
         val inPlan = plan?.days?.flatMap { d -> d.exercises.map { it.exercise.id } }?.toSet().orEmpty()
         fun card(ex: Exercise) = ExerciseCardModel(ex, names[ex.primaryMuscleId] ?: ex.primaryMuscleId, ex.secondaryMuscleId?.let { names[it] ?: it }, ex.id in inPlan)
-        val level = profile?.level ?: 1
-        val equipment = profileRepository.equipmentOf(profile).ifEmpty { setOf(RecommendationEngine.BODYWEIGHT) }
-        val recs = RecommendationEngine.recommend(catalog, RecommendationEngine.context(plan, level, equipment), limit = MAX_RECOMMENDATIONS)
+        val recs = recommendations.recommend(plan, profile, catalog)
         DiscoverUiState(
             filteredExercises = list.map(::card),
             recommendations = recs.map { RecommendationCard(card(it.exercise), it.reasons, it.score) },
@@ -134,7 +134,7 @@ class DiscoverViewModel @Inject constructor(
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
     companion object {
-        const val MAX_RECOMMENDATIONS = 10
+        const val MAX_RECOMMENDATIONS = RecommendationsUseCase.MAX_RECOMMENDATIONS
         const val ARG_MUSCLE = "muscle"
 
         /** Valori proposti nel foglio "Aggiungi alla scheda". */

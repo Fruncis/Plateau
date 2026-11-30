@@ -60,8 +60,8 @@ import kotlin.math.sin
 
 /** Voci della tab bar. La Sessione non c'è: si apre a tutto schermo da "Inizia allenamento". */
 val TabDestinations = listOf(
-    Destination.Home, Destination.Plans, Destination.Discover,
-    Destination.Progress, Destination.Photo,
+    Destination.Home, Destination.Plans, Destination.Progress,
+    Destination.Photo, Destination.Profile,
 )
 
 /**
@@ -252,6 +252,7 @@ private fun Destination.icon(): ImageVector = when (this) {
     Destination.Discover -> PlateauIcons.Search
     Destination.Progress -> PlateauIcons.Trend
     Destination.Photo -> PlateauIcons.Camera
+    Destination.Profile -> PlateauIcons.User
     else -> PlateauIcons.Plan
 }
 

@@ -65,9 +65,10 @@ import com.plateau.app.ui.theme.Spacing
 import com.plateau.app.domain.service.RecommendationReason
 
 @Composable
-fun DiscoverScreen(viewModel: DiscoverViewModel, onOpenExercise: (String) -> Unit) {
+fun DiscoverScreen(viewModel: DiscoverViewModel, onOpenExercise: (String) -> Unit, onBack: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsState()
     DiscoverContent(
+        onBack = onBack,
         state = state,
         muscles = state.muscles,
         equipmentOptions = viewModel.equipmentOptions,
@@ -93,6 +94,7 @@ private fun DiscoverContent(
     onMovement: (String?) -> Unit,
     onClear: () -> Unit,
     onOpenExercise: (String) -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val f = state.activeFilters
@@ -102,9 +104,11 @@ private fun DiscoverContent(
     GlowBackdrop(mood = GlowMood.Dusk) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Spacing.xxxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            // Scopri si apre da Schede (o da Foto): tasto indietro in alto
+            if (onBack != null) item { CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack) }
             item { ScreenHeader(title = "Cosa ti", accent = "manca") }
             item {
                 SearchPill(value = f.searchQuery, onValueChange = onSearch, placeholder = "Cerca esercizio") {

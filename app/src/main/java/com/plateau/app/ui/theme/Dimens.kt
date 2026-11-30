@@ -23,6 +23,7 @@ object Size {
     val glowSmall = 6.dp     // ombra dell'orb
     val minTouch = 44.dp
     val buttonHeight = 52.dp
+    val workoutBarInset = 72.dp // spazio in più quando c'è la barra "Allenamento in corso" sopra la tab bar
     val tabBarHeight = 96.dp // spazio riservato in fondo alle schermate per la tab bar flottante (pillola + margini)
     val tabBarPill = 64.dp   // altezza della pillola di vetro
     val tabBarItem = 48.dp   // cerchio di ogni voce

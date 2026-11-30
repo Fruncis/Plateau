@@ -113,7 +113,7 @@ class GeneratorAndDraftTest {
             draft.copy(days = listOf(ManualDayDraft(1, "G", listOf(ManualItemDraft("ex_front_squat", 3, 5, 5, 120))))),
             activate = false, origin = PlanRepository.ORIGIN_ROTATED, parentPlanId = parent, statusIfInactive = PlanRepository.STATUS_DRAFT
         )
-        val s = PlansViewModel(plans).uiState.awaitValue { it.draftReviews.isNotEmpty() }
+        val s = PlansViewModel(plans, com.plateau.app.domain.usecase.RecommendationsUseCase(plans, com.plateau.app.data.repository.UserProfileRepository(db), com.plateau.app.data.repository.ExerciseRepository(db))).uiState.awaitValue { it.draftReviews.isNotEmpty() }
         assertEquals(listOf("Squat" to "Front squat"), s.draftReviews.single().changes)
         assertEquals(Fx.muscles.size, Fx.muscles.size)
     }

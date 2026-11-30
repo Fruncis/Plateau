@@ -1,5 +1,8 @@
 package com.plateau.app.ui.home
 
+import com.plateau.app.ui.components.LocalWorkoutBarInset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -167,7 +170,7 @@ private fun HomeContent(
     GlowBackdrop {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = Size.tabBarHeight + Spacing.lg),
+            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
@@ -176,7 +179,8 @@ private fun HomeContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    ProfileAvatar(initial = null) // TODO: iniziale dal profilo utente
+                    // il profilo e' nella tab bar: qui resta lo spazio, cosi' la data rimane al centro
+                    Box(Modifier.size(Size.avatar))
                     Text(formatDay(pager.currentPage, todayIndex), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
                     CircleIconButton(PlateauIcons.Plus, contentDescription = "Nuova scheda", onClick = onNewPlan)
                 }

@@ -32,7 +32,7 @@ sealed class Destination(val route: String, val label: String) {
         const val importReviewPattern = "import-review/{importId}"
 
         /** Le cinque voci della barra inferiore, in ordine. */
-        val tabs: List<Destination> get() = listOf(Home, Plans, Discover, Progress, Photo)
+        val tabs: List<Destination> get() = listOf(Home, Plans, Progress, Photo, Profile)
 
         /** Rotta della sessione per un giorno della scheda (id codificato). */
         fun sessionRoute(planDayId: String): String = "session/${Uri.encode(planDayId)}"

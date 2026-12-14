@@ -36,3 +36,7 @@
 
 # Kotlinx Datetime
 -keep class kotlinx.datetime.** { *; }
+
+# ML Kit (posa e segmentazione) carica i componenti per riflessione: R8 li toglierebbe
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }

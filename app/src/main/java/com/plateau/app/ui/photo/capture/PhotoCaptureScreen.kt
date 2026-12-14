@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,12 +78,9 @@ import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.RollingNumber
-import com.plateau.app.ui.components.ScreenHeader
-import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.SegmentedPill
 import com.plateau.app.ui.components.glass
 import com.plateau.app.ui.icons.PlateauIcons
-import com.plateau.app.ui.photo.CaptureCheckRow
 import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.NumberDisplay
 import com.plateau.app.ui.theme.PillShape
@@ -100,14 +96,7 @@ enum class CameraPermission { Unknown, Granted, Denied }
 
 private val Poses = listOf(CapturePose.FRONT, CapturePose.SIDE, CapturePose.BACK)
 private val PoseLabels = listOf("Fronte", "Lato", "Schiena")
-private val Tips = listOf(
-    "Luce frontale e uniforme: evita ombre dure, falsano la definizione.",
-    "Stessa distanza, posa, orario e luce a ogni controllo.",
-    "Braccia leggermente staccate dal corpo, piedi alla larghezza delle anche.",
-)
-
-/** Anteprima, analisi e scatto in 3:4 verticale: quello che vedi è quello che viene analizzato. */
-private const val PreviewAspect = 3f / 4f
+/** Analisi e scatto in 3:4; l'anteprima a tutto schermo taglia solo i lati, testa e piedi restano visibili. */
 private const val OutlineHeightFraction = 0.8f
 private const val OutlineAlpha = 0.5f
 private const val OutlineAspect = 60f / 90f // viewport di PlateauIcons.BodyOutline
@@ -203,6 +192,14 @@ fun PhotoCaptureContent(
     val busy = state is CaptureState.Countdown || state is CaptureState.Analyzing || state is CaptureState.Done
 
     GlowBackdrop {
+        if (permission != CameraPermission.Denied) {
+            // anteprima a tutto schermo: i controlli ci stanno sopra, così ti vedi mentre li sistemi
+            Viewfinder(
+                countdown = (state as? CaptureState.Countdown)?.n,
+                showCamera = permission == CameraPermission.Granted,
+                cameraPreview = cameraPreview,
+            )
+        }
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = bottom + Spacing.lg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 CircleIconButton(PlateauIcons.Back, contentDescription = "Indietro", onClick = onBack)
@@ -226,40 +223,27 @@ fun PhotoCaptureContent(
                     }
                 }
                 else -> {
-                    LazyColumn(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(Spacing.lg),
+                    CheckHeadline(checks, Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md))
+                    CheckOverlay(checks, Modifier.weight(1f).fillMaxWidth().padding(Spacing.lg))
+                    ErrorCard(state, onDismissError)
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
-                        item { ScreenHeader(eyebrow = "Foto guidata", title = "Scatta la", accent = "foto") }
-                        item {
-                            Viewfinder(
-                                countdown = (state as? CaptureState.Countdown)?.n,
-                                showCamera = permission == CameraPermission.Granted,
-                                cameraPreview = cameraPreview,
+                        SegmentedPill(PoseLabels, Poses.indexOf(pose), onSelect = { if (!busy) onSelectPose(Poses[it]) })
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            MuscleChip("Timer 5 s", emphasized = timerEnabled, onClick = { if (!busy) onToggleTimer() })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            PlateauSecondaryButton("Dalla galleria", onClick = onGallery, enabled = !busy, modifier = Modifier.weight(1f))
+                            PlateauButton(
+                                "Scatta",
+                                onClick = onShoot,
+                                enabled = !busy && permission == CameraPermission.Granted,
+                                icon = PlateauIcons.Camera,
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        item {
-                            SegmentedPill(PoseLabels, Poses.indexOf(pose), onSelect = { if (!busy) onSelectPose(Poses[it]) })
-                        }
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                MuscleChip("Timer 5 s", emphasized = timerEnabled, onClick = { if (!busy) onToggleTimer() })
-                            }
-                        }
-                        item { LiveChecksCard(checks) }
-                        item { TipsCard() }
-                    }
-                    ErrorCard(state, onDismissError)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        PlateauSecondaryButton("Dalla galleria", onClick = onGallery, enabled = !busy, modifier = Modifier.weight(1f))
-                        PlateauButton(
-                            "Scatta",
-                            onClick = onShoot,
-                            enabled = !busy && permission == CameraPermission.Granted,
-                            icon = PlateauIcons.Camera,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                 }
             }
@@ -275,11 +259,7 @@ fun PhotoCaptureContent(
 
 @Composable
 private fun Viewfinder(countdown: Int?, showCamera: Boolean, cameraPreview: @Composable BoxScope.() -> Unit) {
-    val shape = MaterialTheme.shapes.large
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(PreviewAspect).clip(shape).glass(shape),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (showCamera) cameraPreview()
         Icon(
             PlateauIcons.BodyOutline,
@@ -292,32 +272,6 @@ private fun Viewfinder(countdown: Int?, showCamera: Boolean, cameraPreview: @Com
                 RollingNumber(countdown.toDouble(), countdown.toString(), NumberDisplay, MaterialTheme.colorScheme.onSurface)
             }
         }
-    }
-}
-
-@Composable
-private fun LiveChecksCard(checks: List<CaptureCheck>) {
-    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionLabel("Controlli dal vivo")
-        if (checks.isEmpty()) {
-            Text(
-                "Non ti vedo ancora: mettiti a figura intera davanti alla fotocamera.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        checks.forEach { CaptureCheckRow(it) }
-    }
-}
-
-@Composable
-private fun TipsCard() {
-    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Icon(PlateauIcons.Bulb, contentDescription = null, tint = PlateauTheme.extras.accentText, modifier = Modifier.size(Size.iconSmall))
-            SectionLabel("Consigli")
-        }
-        Tips.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
@@ -489,10 +443,10 @@ private fun SamplePhotoCapture(state: CaptureState = CaptureState.Countdown(3)) 
     onSelectPose = {}, onToggleTimer = {}, onShoot = {}, onGallery = {}, onRetryPermission = {}, onDismissError = {},
 )
 
-@Preview(name = "Scatta foto · scuro", widthDp = 380, heightDp = 1400)
+@Preview(name = "Scatta foto · scuro", widthDp = 380, heightDp = 820)
 @Composable
 private fun PhotoCaptureDarkPreview() = PlateauTheme(darkTheme = true) { SamplePhotoCapture() }
 
-@Preview(name = "Scatta foto · chiaro", widthDp = 380, heightDp = 1400)
+@Preview(name = "Scatta foto · chiaro", widthDp = 380, heightDp = 820)
 @Composable
 private fun PhotoCaptureLightPreview() = PlateauTheme(darkTheme = false) { SamplePhotoCapture(CaptureState.Idle) }

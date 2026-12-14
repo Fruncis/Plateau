@@ -37,6 +37,15 @@ object PlateauIcons {
     val User by lazy { line("User", circle(12f, 8f, 4f) + "M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6") }
     val CameraSwitch by lazy { line("CameraSwitch", "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4") }
     val Close by lazy { line("Close", "M6 6l12 12M18 6L6 18") }
+    val Exclaim by lazy { line("Exclaim", "M12 6v8M12 18h.01") }
+
+    // Controlli dello scatto (id di CaptureQuality.checks)
+    val Framing by lazy { line("Framing", "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" + circle(12f, 9f, 2f) + "M9 17v-1a3 3 0 0 1 6 0v1") }
+    val Distance by lazy { line("Distance", "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4") }
+    val Sun by lazy { line("Sun", circle(12f, 12f, 4f) + "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4") }
+    val Exposure by lazy { line("Exposure", "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM3 21L21 3M6 8h4M8 6v4M14 16h4") }
+    val Shadow by lazy { line("Shadow", circle(12f, 12f, 8f) + "M12 4v16M12 8l4-3M12 12l7-4M12 16l7-2") }
+    val Clock by lazy { line("Clock", circle(12f, 12f, 9f) + "M12 7v5l3 2") }
 
     // Muscoli: sagome semplici da mettere dentro l'OrbIcon
     val Chest by lazy { line("Chest", "M3 7.5C5 5 9 5 12 7c3-2 7-2 9 .5v4.5c-1 3-4 4.5-7 3.5-1-.3-1.6-1-2-1.8-.4.8-1 1.5-2 1.8-3 1-6-.5-7-3.5zM12 7v7") }

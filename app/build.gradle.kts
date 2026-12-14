@@ -81,7 +81,14 @@ android {
     kapt {
         correctErrorTypes = true
         includeCompileClasspath = true
+        arguments {
+            arg("room.schemaLocation", "$projectDir/schemas")
+            arg("room.incremental", "true")
+        }
     }
+
+    // MigrationTestHelper legge gli schemi come asset: Robolectric vede solo quelli della variante debug, non del set test
+    sourceSets["debug"].assets.srcDir("$projectDir/schemas")
 }
 
 dependencies {

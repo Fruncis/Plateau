@@ -45,7 +45,7 @@ import com.plateau.app.data.local.converter.Converters
         UserProfile::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class PlateauDatabase : RoomDatabase() {

@@ -70,7 +70,7 @@ Codice: `ui/theme/Motion.kt`. Usa solo `Motion.Duration.*`, `Motion.Easing.*` e 
 ### Interazioni
 | Interazione | Transizione | Specifica |
 |---|---|---|
-| Cambio tab | Dissolvenza incrociata, la nuova schermata cresce da 0.97 a 1. Nessuno scorrimento. | `Motion.tabEnter` / `tabExit` (uscita 90 ms, entrata 210 ms dopo 90 ms) |
+| Cambio tab | La nuova tab arriva e si posa come il masso: sale di poco, cresce da 0.97 a 1 e dissolve, sovrapposta alla vecchia che svanisce. Mai un vuoto tra le due; dietro c'è sempre `GlowBackdrop`, quindi niente lampi bianchi. | `Motion.tabEnter` / `tabExit` (uscita 150 ms, entrata 250–350 ms, nessun ritardo) |
 | Tab bar, voce selezionata | **L'orb rotola** da una voce all'altra: una sola pallina (la stessa sfumatura del logo) che durante il tragitto si allunga nella direzione del moto, si schiaccia un poco e si posa con una molla; la luce sull'orb scivola col movimento. | molla damping 0.72, stiffness medium-low; allungamento = velocità / 900 dp/s, max +45% |
 | Tab bar, icona attiva | Ogni icona ha il suo gesto (560 ms, `Easing.standard`): **Oggi** due saltelli · **Sessione** il manubrio oscilla · **Schede** la pagina gira su se stessa · **Scopri** la lente fa un giro e si ingrandisce · **Progressi** la freccia scatta in diagonale verso l'alto · **Foto** l'otturatore si chiude e si riapre. | `tabIconMotion()` in `BottomNavBar.kt` |
 | Tab bar, pressione | La voce scende a 0.92, senza ripple. | `pressScale(0.92f)` |

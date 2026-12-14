@@ -78,12 +78,17 @@ object Motion {
 
     // --- Navigazione ---------------------------------------------------------------------------
 
-    /** Tab -> tab: dissolvenza con leggero ingrandimento (fade through). Nessuno scorrimento: le tab sono pari livello. */
+    /**
+     * Tab -> tab: la nuova tab arriva e si posa come il masso (sale di poco, cresce da 0.97, dissolve) mentre la vecchia
+     * svanisce. Le due si sovrappongono senza pausa: un vuoto tra uscita ed entrata faceva lampeggiare il fondo.
+     */
     val tabEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        fadeIn(tween(210, 90, Easing.decelerate)) + scaleIn(tween(210, 90, Easing.decelerate), initialScale = 0.97f)
+        fadeIn(tween(Duration.medium, 0, Easing.decelerate)) +
+            scaleIn(tween(Duration.long, 0, Easing.decelerate), initialScale = 0.97f) +
+            slideInVertically(tween(Duration.long, 0, Easing.decelerate)) { it / 40 }
     }
     val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        fadeOut(tween(90, 0, Easing.accelerate))
+        fadeOut(tween(Duration.short, 0, Easing.accelerate))
     }
 
     /** Schermata figlia (dettaglio, import): asse orizzontale, avanti da destra, indietro verso destra. */

@@ -203,7 +203,8 @@ fun AppNavHost(
 
     // con la barra dell'allenamento visibile, le schermate con la tab bar lasciano più spazio in fondo
     androidx.compose.runtime.CompositionLocalProvider(com.plateau.app.ui.components.LocalWorkoutBarInset provides if (active != null) Size.workoutBarInset else 0.dp) {
-    Box(Modifier.fillMaxSize()) {
+    // Fondo del brand dietro le schermate: durante le transizioni non si vede mai il bianco della finestra
+    com.plateau.app.ui.components.GlowBackdrop {
         NavHost(
             navController = navController,
             startDestination = Destination.Home.route,

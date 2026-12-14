@@ -54,3 +54,5 @@ val NumberLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.B
 val NumberSmall = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum")
 val NumberMedium = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum")
 val NumberDisplay = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp, fontFeatureSettings = "tnum")
+/** Conto alla rovescia sulla fotocamera: leggibile a 2–3 metri. */
+val NumberCountdown = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 160.sp, lineHeight = 160.sp, fontFeatureSettings = "tnum")

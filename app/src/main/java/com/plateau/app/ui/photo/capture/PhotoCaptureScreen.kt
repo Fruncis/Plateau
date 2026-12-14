@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.os.SystemClock
 import android.util.Size as AndroidSize
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,20 +71,18 @@ import com.plateau.app.data.body.LiveBodyChecker
 import com.plateau.app.domain.body.CaptureCheck
 import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.domain.body.CheckStatus
+import com.plateau.app.domain.body.ShutterMode
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
-import com.plateau.app.ui.components.MuscleChip
 import com.plateau.app.ui.components.PlateauButton
 import com.plateau.app.ui.components.PlateauSecondaryButton
-import com.plateau.app.ui.components.RollingNumber
 import com.plateau.app.ui.components.SegmentedPill
 import com.plateau.app.ui.components.glass
 import com.plateau.app.ui.icons.PlateauIcons
 import com.plateau.app.ui.theme.Motion
-import com.plateau.app.ui.theme.NumberDisplay
-import com.plateau.app.ui.theme.PillShape
+import com.plateau.app.ui.theme.NumberCountdown
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
 import com.plateau.app.ui.theme.Spacing
@@ -96,6 +95,8 @@ enum class CameraPermission { Unknown, Granted, Denied }
 
 private val Poses = listOf(CapturePose.FRONT, CapturePose.SIDE, CapturePose.BACK)
 private val PoseLabels = listOf("Fronte", "Lato", "Schiena")
+private val Modes = listOf(ShutterMode.MANUAL, ShutterMode.WHEN_READY, ShutterMode.PALM)
+private val ModeLabels = listOf("Manuale", "Tutto a posto", "Con la mano")
 /** Analisi e scatto in 3:4; l'anteprima a tutto schermo taglia solo i lati, testa e piedi restano visibili. */
 private const val OutlineHeightFraction = 0.8f
 private const val OutlineAlpha = 0.5f
@@ -109,7 +110,7 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
     val pose by viewModel.pose.collectAsState()
     val checks by viewModel.checks.collectAsState()
     val state by viewModel.state.collectAsState()
-    val timerEnabled by viewModel.timerEnabled.collectAsState()
+    val shutterMode by viewModel.shutterMode.collectAsState()
 
     var permission by remember {
         mutableStateOf(if (hasCameraPermission(context)) CameraPermission.Granted else CameraPermission.Unknown)
@@ -137,6 +138,7 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
             takePhoto(imageCapture, mirror = currentLens == CameraSelector.LENS_FACING_FRONT, viewModel)
         }
     }
+    LaunchedEffect(checks) { viewModel.onChecks(checks, SystemClock.elapsedRealtime()) }
     val captured by rememberUpdatedState(onCaptured)
     LaunchedEffect(state) {
         if (state is CaptureState.Done) captured(viewModel.pose.value)
@@ -148,16 +150,18 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
         pose = pose,
         checks = checks,
         state = state,
-        timerEnabled = timerEnabled,
+        shutterMode = shutterMode,
         permission = permission,
         onBack = onBack,
         onSwitchCamera = {
             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT
+            viewModel.cancelCountdown()
             viewModel.liveChecker.reset()
         },
         switchLabel = if (lensFacing == CameraSelector.LENS_FACING_FRONT) "Usa la fotocamera posteriore" else "Usa la fotocamera frontale",
         onSelectPose = viewModel::selectPose,
-        onToggleTimer = viewModel::toggleTimer,
+        onSelectMode = viewModel::selectMode,
+        onCancelCountdown = viewModel::cancelCountdown,
         onShoot = viewModel::requestShot,
         onGallery = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onRetryPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -174,13 +178,14 @@ fun PhotoCaptureContent(
     pose: CapturePose,
     checks: List<CaptureCheck>,
     state: CaptureState,
-    timerEnabled: Boolean,
+    shutterMode: ShutterMode,
     permission: CameraPermission,
     onBack: () -> Unit,
     onSwitchCamera: () -> Unit,
     switchLabel: String,
     onSelectPose: (CapturePose) -> Unit,
-    onToggleTimer: () -> Unit,
+    onSelectMode: (ShutterMode) -> Unit,
+    onCancelCountdown: () -> Unit,
     onShoot: () -> Unit,
     onGallery: () -> Unit,
     onRetryPermission: () -> Unit,
@@ -197,6 +202,7 @@ fun PhotoCaptureContent(
             Viewfinder(
                 countdown = (state as? CaptureState.Countdown)?.n,
                 showCamera = permission == CameraPermission.Granted,
+                onCancelCountdown = onCancelCountdown,
                 cameraPreview = cameraPreview,
             )
         }
@@ -231,9 +237,7 @@ fun PhotoCaptureContent(
                         verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
                         SegmentedPill(PoseLabels, Poses.indexOf(pose), onSelect = { if (!busy) onSelectPose(Poses[it]) })
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            MuscleChip("Timer 5 s", emphasized = timerEnabled, onClick = { if (!busy) onToggleTimer() })
-                        }
+                        SegmentedPill(ModeLabels, Modes.indexOf(shutterMode), onSelect = { if (!busy) onSelectMode(Modes[it]) })
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             PlateauSecondaryButton("Dalla galleria", onClick = onGallery, enabled = !busy, modifier = Modifier.weight(1f))
                             PlateauButton(
@@ -258,8 +262,12 @@ fun PhotoCaptureContent(
 }
 
 @Composable
-private fun Viewfinder(countdown: Int?, showCamera: Boolean, cameraPreview: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun Viewfinder(countdown: Int?, showCamera: Boolean, onCancelCountdown: () -> Unit, cameraPreview: @Composable BoxScope.() -> Unit) {
+    // durante il conto un tocco ovunque sull'anteprima lo annulla
+    val cancel = if (countdown != null) {
+        Modifier.clickable(onClickLabel = "Annulla il conto alla rovescia", onClick = onCancelCountdown)
+    } else Modifier
+    Box(Modifier.fillMaxSize().then(cancel), contentAlignment = Alignment.Center) {
         if (showCamera) cameraPreview()
         Icon(
             PlateauIcons.BodyOutline,
@@ -268,9 +276,12 @@ private fun Viewfinder(countdown: Int?, showCamera: Boolean, cameraPreview: @Com
             modifier = Modifier.fillMaxHeight(OutlineHeightFraction).aspectRatio(OutlineAspect),
         )
         if (countdown != null) {
-            Box(Modifier.size(Size.countdown).glass(PillShape), contentAlignment = Alignment.Center) {
-                RollingNumber(countdown.toDouble(), countdown.toString(), NumberDisplay, MaterialTheme.colorScheme.onSurface)
-            }
+            Text(
+                countdown.toString(),
+                style = NumberCountdown,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.glass(MaterialTheme.shapes.extraLarge).padding(horizontal = Spacing.xxxl),
+            )
         }
     }
 }
@@ -437,10 +448,10 @@ private fun SamplePhotoCapture(state: CaptureState = CaptureState.Countdown(3)) 
     pose = CapturePose.FRONT,
     checks = SampleChecks,
     state = state,
-    timerEnabled = true,
+    shutterMode = ShutterMode.WHEN_READY,
     permission = CameraPermission.Granted,
     onBack = {}, onSwitchCamera = {}, switchLabel = "Usa la fotocamera posteriore",
-    onSelectPose = {}, onToggleTimer = {}, onShoot = {}, onGallery = {}, onRetryPermission = {}, onDismissError = {},
+    onSelectPose = {}, onSelectMode = {}, onCancelCountdown = {}, onShoot = {}, onGallery = {}, onRetryPermission = {}, onDismissError = {},
 )
 
 @Preview(name = "Scatta foto · scuro", widthDp = 380, heightDp = 820)

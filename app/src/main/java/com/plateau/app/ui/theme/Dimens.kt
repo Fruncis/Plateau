@@ -74,7 +74,6 @@ object Size {
     val reliabilityDot = 6.dp     // pallino dell'affidabilità
     val compareCompact = 160.dp   // confronto prima/dopo nel report compatto
     val regionTile = 76.dp        // riquadro di una regione nella griglia Muscoli
-    val countdown = 96.dp    // cerchio del conto alla rovescia sulla fotocamera
     val checkChip = 48.dp    // icona di un controllo sopra l'anteprima
     val statusBadge = 18.dp  // segno di stato (spunta, rombo, croce) sull'icona del controllo
     val tooltipWidth = 240.dp // larghezza massima del fumetto di un controllo

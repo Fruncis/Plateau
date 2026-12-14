@@ -9,8 +9,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.body.LiveBodyChecker
 import com.plateau.app.data.repository.BodyPhotoRepository
+import com.plateau.app.data.repository.ShutterModeStore
 import com.plateau.app.domain.body.CaptureCheck
 import com.plateau.app.domain.body.CapturePose
+import com.plateau.app.domain.body.CheckStatus
+import com.plateau.app.domain.body.ShutterMode
+import com.plateau.app.domain.service.CheckAdvice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -22,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,6 +38,8 @@ import kotlin.math.roundToInt
 sealed interface CaptureState {
     data object Idle : CaptureState
     data class Countdown(val n: Int) : CaptureState
+    /** Conto fermato in "Quando è tutto a posto": [reason] è cosa sistemare. */
+    data class Paused(val reason: String) : CaptureState
     data object Analyzing : CaptureState
     data class Error(val message: String) : CaptureState
     data object Done : CaptureState
@@ -44,6 +51,8 @@ class PhotoCaptureViewModel @Inject constructor(
     private val repository: BodyPhotoRepository,
     val liveChecker: LiveBodyChecker,
     savedStateHandle: SavedStateHandle,
+    private val modeStore: ShutterModeStore,
+    private val beeper: CountdownBeeper,
 ) : ViewModel() {
 
     /** Posa iniziale: quella scelta nel report (argomento di navigazione "pose"). */
@@ -58,8 +67,12 @@ class PhotoCaptureViewModel @Inject constructor(
     private val _state = MutableStateFlow<CaptureState>(CaptureState.Idle)
     val state: StateFlow<CaptureState> = _state.asStateFlow()
 
-    private val _timerEnabled = MutableStateFlow(false)
-    val timerEnabled: StateFlow<Boolean> = _timerEnabled.asStateFlow()
+    private val _shutterMode = MutableStateFlow(ShutterMode.MANUAL)
+    val shutterMode: StateFlow<ShutterMode> = _shutterMode.asStateFlow()
+
+    /** Da quando (ms) i controlli sono tutti OK di fila; null se ora non lo sono. */
+    private var allOkSince: Long? = null
+    private var modeChosen = false
 
     /** Ogni elemento chiede alla schermata di scattare adesso con ImageCapture. */
     private val _shutter = Channel<Unit>(Channel.CONFLATED)
@@ -76,29 +89,80 @@ class PhotoCaptureViewModel @Inject constructor(
 
     init {
         loadReference(initialPose)
+        viewModelScope.launch {
+            val saved = runCatching { modeStore.mode.first() }.getOrNull() ?: return@launch
+            if (!modeChosen) _shutterMode.value = saved
+        }
     }
 
     fun selectPose(pose: CapturePose) {
         if (pose == _pose.value) return
+        cancelCountdown()
         _pose.value = pose
         liveChecker.reset()
         loadReference(pose)
     }
 
-    fun toggleTimer() {
-        _timerEnabled.value = !_timerEnabled.value
+    fun selectMode(mode: ShutterMode) {
+        modeChosen = true
+        if (mode == _shutterMode.value) return
+        cancelCountdown()
+        _shutterMode.value = mode
+        allOkSince = null
+        viewModelScope.launch(Dispatchers.IO) { runCatching { modeStore.set(mode) } }
     }
 
-    /** Bottone "Scatta": subito, oppure dopo 5 secondi se il timer è attivo. */
+    /** Bottone "Scatta": subito, in ogni modo (annulla un conto in corso). */
     fun requestShot() {
-        if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
-        if (!_timerEnabled.value) {
-            shoot()
+        val s = _state.value
+        if (s is CaptureState.Analyzing || s is CaptureState.Done) return
+        val counting = countdownJob?.isActive == true
+        countdownJob?.cancel()
+        if (!counting && !inFlight.compareAndSet(false, true)) return
+        shoot()
+    }
+
+    /** Ogni nuovo esito dei controlli dal vivo, con l'ora del fotogramma ([nowMs], orologio monotono). */
+    fun onChecks(checks: List<CaptureCheck>, nowMs: Long) {
+        if (_shutterMode.value != ShutterMode.WHEN_READY) return
+        val allOk = checks.isNotEmpty() && checks.all { it.status == CheckStatus.OK }
+        if (!allOk) {
+            allOkSince = null
+            if (_state.value is CaptureState.Countdown && checks.any { it.status == CheckStatus.FAIL }) {
+                stopCountdown(CaptureState.Paused(CheckAdvice.headline(checks)))
+            }
             return
         }
+        val since = allOkSince ?: nowMs.also { allOkSince = it }
+        val s = _state.value
+        if (nowMs - since >= READY_MS && (s is CaptureState.Idle || s is CaptureState.Paused)) startCountdown()
+    }
+
+    /** Palmo aperto visto dalla fotocamera: parte il conto, solo nel modo "Con la mano". */
+    @Suppress("UNUSED_PARAMETER")
+    fun onPalm(nowMs: Long) {
+        if (_shutterMode.value != ShutterMode.PALM || _state.value !is CaptureState.Idle) return
+        startCountdown()
+    }
+
+    /** Ferma il conto (tocco sull'anteprima, cambio di posa o di fotocamera) e torna in attesa. */
+    fun cancelCountdown() {
+        if (_state.value is CaptureState.Countdown || _state.value is CaptureState.Paused) stopCountdown(CaptureState.Idle)
+    }
+
+    private fun stopCountdown(next: CaptureState) {
+        countdownJob?.cancel()
+        countdownJob = null
+        inFlight.set(false)
+        _state.value = next
+    }
+
+    private fun startCountdown() {
+        if (!inFlight.compareAndSet(false, true)) return
         countdownJob = viewModelScope.launch {
             for (n in TIMER_SECONDS downTo 1) {
                 _state.value = CaptureState.Countdown(n)
+                beeper.tick()
                 delay(1_000)
             }
             shoot()
@@ -107,6 +171,7 @@ class PhotoCaptureViewModel @Inject constructor(
 
     /** Da qui in poi la schermata mostra "Analisi in corso…": i bottoni restano spenti fino al risultato. */
     private fun shoot() {
+        beeper.shutter()
         _state.value = CaptureState.Analyzing
         awaitingShot.set(true)
         _shutter.trySend(Unit)
@@ -205,6 +270,8 @@ class PhotoCaptureViewModel @Inject constructor(
         const val ARG_POSE = "pose"
         const val DEFAULT_GOAL = "BULK"
         const val TIMER_SECONDS = 5
+        /** Tutto a posto per almeno 1 s di fila prima di far partire il conto. */
+        const val READY_MS = 1_000L
         const val MAX_SIDE = 2560
         private const val ANALYSIS_FAILED = "Analisi non riuscita: riprova."
         private const val CAPTURE_FAILED = "Scatto non riuscito: riprova."

@@ -14,8 +14,10 @@ android {
         applicationId = "com.plateau.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Sale a ogni commit: Android accetta un aggiornamento solo con versionCode più alto
+        versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+            .standardOutput.asText.get().trim().toInt()
+        versionName = providers.gradleProperty("versionName").getOrElse("1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -32,8 +34,20 @@ android {
         }
     }
 
+    // Chiave e password in ~/.gradle/gradle.properties, mai nel repo. Senza, la release resta non firmata.
+    val keystore = providers.gradleProperty("PLATEAU_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = providers.gradleProperty("PLATEAU_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("PLATEAU_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("PLATEAU_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

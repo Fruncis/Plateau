@@ -52,6 +52,9 @@ import com.plateau.app.ui.navigation.Destination
 import com.plateau.app.ui.photo.PhotoScreen
 import com.plateau.app.ui.photo.PhotoViewModel
 import com.plateau.app.ui.photo.capture.PhotoCaptureScreen
+import com.plateau.app.ui.photo.gallery.PhotoGalleryScreen
+import com.plateau.app.ui.photo.gallery.PhotoGalleryViewModel
+import com.plateau.app.ui.photo.gallery.PhotoViewerScreen
 import com.plateau.app.ui.photo.capture.PhotoCaptureViewModel
 import com.plateau.app.ui.plans.GeneratorViewModel
 import com.plateau.app.ui.plans.GeneratorWizard
@@ -263,6 +266,40 @@ fun AppNavHost(
                     // "Allena in Scopri" dal dettaglio di una regione: Scopri già filtrato su quel muscolo
                     onOpenDiscover = { muscle -> navController.navigate(Destination.discoverRoute(muscle)) { launchSingleTop = true } },
                     onTakePhoto = { pose -> navController.navigate(Destination.PhotoCapture(pose).route) },
+                    onOpenGallery = { navController.navigate(Destination.PhotoGallery.route) { launchSingleTop = true } },
+                    onReplacePhoto = { id -> navController.navigate(Destination.PhotoViewer(id, replace = true).route) },
+                )
+            }
+            composable(
+                route = Destination.PhotoGallery.route,
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) {
+                PhotoGalleryScreen(
+                    viewModel = hiltViewModel<PhotoGalleryViewModel>(),
+                    onBack = { navController.popBackStack() },
+                    onOpen = { id -> navController.navigate(Destination.PhotoViewer(id).route) },
+                )
+            }
+            composable(
+                route = Destination.photoViewerPattern,
+                arguments = listOf(
+                    navArgument(Destination.PHOTO_ID) { type = NavType.StringType },
+                    navArgument(Destination.PHOTO_EDIT) { type = NavType.BoolType; defaultValue = false },
+                ),
+                enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
+                popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,
+            ) { entry ->
+                val photoId = entry.arguments?.getString(Destination.PHOTO_ID).orEmpty()
+                PhotoViewerScreen(
+                    viewModel = hiltViewModel<PhotoGalleryViewModel>(),
+                    photoId = photoId,
+                    openReplace = entry.arguments?.getBoolean(Destination.PHOTO_EDIT) == true,
+                    onBack = { navController.popBackStack() },
+                    onRetake = { id ->
+                        // posa letta dal ViewModel di scatto: qui basta l'id
+                        navController.navigate(Destination.PhotoCapture(CapturePose.FRONT, replaceId = id).route)
+                    },
                 )
             }
             // Schermate figlie: entrano da destra, la tab bar scende.
@@ -352,6 +389,7 @@ fun AppNavHost(
                 route = Destination.photoCapturePattern,
                 arguments = listOf(
                     navArgument(PhotoCaptureViewModel.ARG_POSE) { type = NavType.StringType; defaultValue = CapturePose.FRONT.name },
+                    navArgument(PhotoCaptureViewModel.ARG_REPLACE) { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
                 enterTransition = Motion.pushEnter, exitTransition = Motion.pushExit,
                 popEnterTransition = Motion.popEnter, popExitTransition = Motion.popExit,

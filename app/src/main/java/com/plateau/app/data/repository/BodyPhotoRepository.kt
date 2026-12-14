@@ -63,6 +63,8 @@ class BodyPhotoRepository @Inject constructor(
             }
         }
 
+    suspend fun photo(photoId: String): BodyPhoto? = photoDao.getById(photoId)
+
     suspend fun latestConditions(pose: CapturePose): CaptureConditions? {
         return conditionsOf(photoDao.getLatestByPoseOnce(pose.name.lowercase()))
     }

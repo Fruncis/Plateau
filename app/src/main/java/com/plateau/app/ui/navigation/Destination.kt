@@ -21,7 +21,12 @@ sealed class Destination(val route: String, val label: String) {
     data class PlanEdit(val planId: String) : Destination("plan/${Uri.encode(planId)}/edit", "Modifica scheda")
     data object NewPlan : Destination("plan-new", "Nuova scheda")
     /** Si apre sulla posa scelta nel report. */
-    data class PhotoCapture(val pose: CapturePose) : Destination("photo-capture?pose=${pose.name}", "Scatta foto")
+    data class PhotoCapture(val pose: CapturePose, val replaceId: String? = null) :
+        Destination("photo-capture?pose=${pose.name}" + (replaceId?.let { "&replace=${Uri.encode(it)}" } ?: ""), "Scatta foto")
+    data object PhotoGallery : Destination("photo-gallery", "Tutte le foto")
+    /** [replace]: si apre già sul foglio "Sostituisci la foto" (dal report dopo lo scatto). */
+    data class PhotoViewer(val photoId: String, val replace: Boolean = false) :
+        Destination("photo/${Uri.encode(photoId)}" + if (replace) "?edit=true" else "", "Foto")
 
     companion object {
         const val SESSION_PATTERN = "session/{planDayId}"
@@ -50,7 +55,10 @@ sealed class Destination(val route: String, val label: String) {
         const val exerciseDetailPattern = "exercise/{exerciseId}"
         const val planDetailPattern = "plan/{planId}"
         const val planEditPattern = "plan/{planId}/edit"
-        const val photoCapturePattern = "photo-capture?pose={pose}"
+        const val photoCapturePattern = "photo-capture?pose={pose}&replace={replace}"
+        const val PHOTO_ID = "photoId"
+        const val PHOTO_EDIT = "edit"
+        const val photoViewerPattern = "photo/{photoId}?edit={edit}"
 
         /** Chiave del savedStateHandle del report: la posa dell'ultimo scatto salvato. */
         const val capturedPoseKey = "capturedPose"

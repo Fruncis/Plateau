@@ -101,6 +101,7 @@ import com.plateau.app.ui.components.ScreenHeader
 import com.plateau.app.ui.components.SectionLabel
 import com.plateau.app.ui.components.SegmentedPill
 import com.plateau.app.ui.components.TabBarScrim
+import com.plateau.app.ui.photo.gallery.deleteQuestion
 import com.plateau.app.ui.photo.components.blockMessage
 import com.plateau.app.ui.components.glass
 import com.plateau.app.ui.components.it
@@ -151,10 +152,18 @@ internal data class PhotoActions(
     val onCompareWith: (String) -> Unit = {},
     val onGoal: (GoalType) -> Unit = {},
     val onTrainMuscle: (String) -> Unit = {},
+    val onOpenGallery: () -> Unit = {},
+    val onReplacePhoto: (String) -> Unit = {},
 )
 
 @Composable
-fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: (muscleId: String) -> Unit, onTakePhoto: (CapturePose) -> Unit) {
+fun PhotoScreen(
+    viewModel: PhotoViewModel,
+    onOpenDiscover: (muscleId: String) -> Unit,
+    onTakePhoto: (CapturePose) -> Unit,
+    onOpenGallery: () -> Unit = {},
+    onReplacePhoto: (photoId: String) -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
     val goal by viewModel.goal.collectAsState()
     val kcal by viewModel.kcal.collectAsState()
@@ -186,6 +195,8 @@ fun PhotoScreen(viewModel: PhotoViewModel, onOpenDiscover: (muscleId: String) ->
             onCompareWith = viewModel::compareWith,
             onGoal = viewModel::selectGoal,
             onTrainMuscle = onOpenDiscover,
+            onOpenGallery = onOpenGallery,
+            onReplacePhoto = onReplacePhoto,
         ),
     )
 }
@@ -208,6 +219,7 @@ internal fun PhotoContent(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?
         ) {
             item {
                 ScreenHeader(title = "Come stai cambiando") {
+                    CircleIconButton(PlateauIcons.Gallery, contentDescription = "Tutte le foto", onClick = actions.onOpenGallery)
                     CircleIconButton(PlateauIcons.Info, contentDescription = "Come leggere il report", onClick = { showInfo = true })
                 }
             }
@@ -217,6 +229,14 @@ internal fun PhotoContent(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?
                 item { EmptyState("Nessuna foto ancora", "Scatta la prima foto guidata: servirà da riferimento per i prossimi controlli.", Modifier.padding(vertical = Spacing.lg)) }
             } else {
                 item { CompareCard(state, onCompareWith = actions.onCompareWith, onLongPress = { pendingDelete = it }, onShowChecks = { showChecks = true }) }
+                // l'ultima foto della posa: si sostituisce o si elimina da qui
+                item {
+                    val newest = state.history.first().photo
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PlateauSecondaryButton("Sostituisci", icon = PlateauIcons.Swap, onClick = { actions.onReplacePhoto(newest.id) }, modifier = Modifier.weight(1f))
+                        PlateauSecondaryButton("Elimina", icon = PlateauIcons.Trash, onClick = { pendingDelete = newest }, modifier = Modifier.weight(1f))
+                    }
+                }
             }
             if (latest != null) {
                 item { SummaryRow(latest, state) }
@@ -276,11 +296,11 @@ internal fun PhotoContent(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?
         }
     }
     pendingDelete?.let { photo ->
-        FilterSheet(title = "Eliminare la foto del ${longDate(photo.date)}?", onDismiss = { pendingDelete = null }) {
-            Text("La foto e la sua analisi vengono cancellate dal telefono. Non si può annullare.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilterSheet(title = "Eliminare la foto?", onDismiss = { pendingDelete = null }) {
+            Text(deleteQuestion(photo.date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PlateauSecondaryButton("Annulla", onClick = { pendingDelete = null }, modifier = Modifier.weight(1f))
-                PlateauSecondaryButton("Elimina foto", icon = PlateauIcons.Trash, onClick = { actions.onDeletePhoto(photo.id); pendingDelete = null }, modifier = Modifier.weight(1f))
+                PlateauSecondaryButton("Elimina", icon = PlateauIcons.Trash, onClick = { actions.onDeletePhoto(photo.id); pendingDelete = null }, modifier = Modifier.weight(1f))
             }
         }
     }

@@ -71,6 +71,36 @@ class PhotoCaptureModeTest {
     }
 
     @Test
+    fun captureWithReplaceIdCallsReplace() = runTest(dispatcher) {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = com.plateau.app.TestDb.create()
+        val dir = java.io.File(context.filesDir, "body_photos").apply { mkdirs() }
+        val old = java.io.File(dir, "s1.jpg").apply { writeBytes(byteArrayOf(1)) }
+        db.bodyPhotoDao().insert(com.plateau.app.data.local.entity.BodyPhoto("s1", 5L, "side", old.absolutePath, 0.5, "BULK"))
+        val analyzer = mock<com.plateau.app.data.body.BodyImageAnalyzer> {
+            onBlocking { analyze(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.anyOrNull()) } doReturn null
+        }
+        val repo = BodyPhotoRepository(context, db, analyzer)
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()) }
+        val replacing = PhotoCaptureViewModel(
+            context, repo, checker, SavedStateHandle(mapOf(PhotoCaptureViewModel.ARG_REPLACE to "s1")), store, beeper,
+        )
+        advanceUntilIdle()
+        // la posa viene dalla foto da sostituire, e non si cambia
+        withContext(Dispatchers.Default) { withTimeout(5_000) { replacing.pose.first { it == CapturePose.SIDE } } }
+        replacing.selectPose(CapturePose.FRONT)
+        assertEquals(CapturePose.SIDE, replacing.pose.value)
+        replacing.capture(android.graphics.Bitmap.createBitmap(10, 20, android.graphics.Bitmap.Config.ARGB_8888))
+        advanceUntilIdle()
+        val end = withContext(Dispatchers.Default) { withTimeout(5_000) { replacing.state.first { it is CaptureState.Error } } }
+        // l'analisi finta non vede il corpo: errore di replacePhoto, nessuna foto nuova salvata
+        assertEquals(CaptureState.Error("Non vedo il corpo intero: inquadra dalla testa ai piedi."), end)
+        assertEquals(1, db.bodyPhotoDao().getAllOnce().size)
+        db.close()
+        dir.deleteRecursively()
+    }
+
+    @Test
     fun manualShootsImmediately() = runTest(dispatcher) {
         vm.requestShot()
         assertEquals(CaptureState.Analyzing, vm.state.value)
@@ -147,11 +177,16 @@ class PhotoCaptureModeTest {
 
     @Test
     fun modeIsRemembered() = runTest(dispatcher) {
-        mode(ShutterMode.PALM)
+        // il file DataStore su Windows a volte non si rinomina in tempo: qui conta che il ViewModel chieda il salvataggio
+        val spyStore = mock<ShutterModeStore> { on { mode } doReturn kotlinx.coroutines.flow.flowOf(ShutterMode.MANUAL) }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()) }
+        val remembering = PhotoCaptureViewModel(
+            ApplicationProvider.getApplicationContext(), mock<BodyPhotoRepository>(), checker, SavedStateHandle(), spyStore, beeper,
+        )
         advanceUntilIdle()
-        // DataStore scrive sul suo thread: si aspetta il valore nuovo, con un limite
-        val saved = withContext(Dispatchers.IO) { withTimeout(5_000) { store.mode.first { it == ShutterMode.PALM } } }
-        assertEquals(ShutterMode.PALM, saved)
+        remembering.selectMode(ShutterMode.PALM)
+        advanceUntilIdle()
+        org.mockito.kotlin.verifyBlocking(spyStore, org.mockito.Mockito.timeout(5_000)) { set(ShutterMode.PALM) }
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.plateau.app.ui.photo.capture
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -15,6 +14,7 @@ import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.domain.body.CheckStatus
 import com.plateau.app.domain.body.ShutterMode
 import com.plateau.app.domain.service.CheckAdvice
+import com.plateau.app.ui.photo.gallery.GalleryImageDecoder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -32,8 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 sealed interface CaptureState {
     data object Idle : CaptureState
@@ -58,6 +56,11 @@ class PhotoCaptureViewModel @Inject constructor(
     /** Posa iniziale: quella scelta nel report (argomento di navigazione "pose"). */
     private val initialPose = savedStateHandle.get<String>(ARG_POSE)
         ?.let { name -> CapturePose.entries.firstOrNull { it.name == name } } ?: CapturePose.FRONT
+
+    /** Foto da sostituire (argomento "replace"): la posa resta la sua, lo scatto la rimpiazza. */
+    private val replaceId: String? = savedStateHandle.get<String>(ARG_REPLACE)?.takeIf { it.isNotEmpty() }
+
+    private val decoder = GalleryImageDecoder(context)
 
     private val _pose = MutableStateFlow(initialPose)
     val pose: StateFlow<CapturePose> = _pose.asStateFlow()
@@ -88,7 +91,17 @@ class PhotoCaptureViewModel @Inject constructor(
     private var countdownJob: Job? = null
 
     init {
-        loadReference(initialPose)
+        if (replaceId != null) {
+            viewModelScope.launch {
+                val photo = runCatching { repository.photo(replaceId) }.getOrNull() ?: return@launch
+                val pose = CapturePose.entries.firstOrNull { it.name.equals(photo.pose, ignoreCase = true) } ?: return@launch
+                _pose.value = pose
+                liveChecker.reset()
+                loadReference(pose)
+            }
+        } else {
+            loadReference(initialPose)
+        }
         viewModelScope.launch {
             val saved = runCatching { modeStore.mode.first() }.getOrNull() ?: return@launch
             if (!modeChosen) _shutterMode.value = saved
@@ -96,7 +109,7 @@ class PhotoCaptureViewModel @Inject constructor(
     }
 
     fun selectPose(pose: CapturePose) {
-        if (pose == _pose.value) return
+        if (pose == _pose.value || replaceId != null) return
         cancelCountdown()
         _pose.value = pose
         liveChecker.reset()
@@ -192,7 +205,8 @@ class PhotoCaptureViewModel @Inject constructor(
         _state.value = CaptureState.Analyzing
         viewModelScope.launch {
             val result = try {
-                repository.saveAndAnalyze(bitmap, _pose.value, goal)
+                if (replaceId != null) repository.replacePhoto(replaceId, bitmap)
+                else repository.saveAndAnalyze(bitmap, _pose.value, goal)
             } finally {
                 bitmap.recycle()
             }
@@ -219,36 +233,13 @@ class PhotoCaptureViewModel @Inject constructor(
         if (_state.value is CaptureState.Done || !inFlight.compareAndSet(false, true)) return
         _state.value = CaptureState.Analyzing
         viewModelScope.launch {
-            val bitmap = try {
-                withContext(Dispatchers.IO) { decode(uri) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            } catch (e: OutOfMemoryError) {
-                null
-            }
-            if (bitmap == null) fail(IMPORT_FAILED) else analyze(bitmap, goal)
+            val bitmap = withContext(Dispatchers.IO) { decoder.decode(uri) }
+            if (bitmap == null) fail(GalleryImageDecoder.IMPORT_FAILED) else analyze(bitmap, goal)
         }
     }
 
     fun dismissError() {
         if (_state.value is CaptureState.Error) _state.value = CaptureState.Idle
-    }
-
-    private fun decode(uri: Uri): Bitmap {
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            // Bitmap software: l'analisi legge i pixel con getPixels.
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val w = info.size.width
-            val h = info.size.height
-            val longSide = max(w, h)
-            if (longSide > MAX_SIDE) {
-                val f = MAX_SIDE.toFloat() / longSide
-                decoder.setTargetSize((w * f).roundToInt().coerceAtLeast(1), (h * f).roundToInt().coerceAtLeast(1))
-            }
-        }
     }
 
     private fun loadReference(pose: CapturePose) {
@@ -268,13 +259,12 @@ class PhotoCaptureViewModel @Inject constructor(
 
     companion object {
         const val ARG_POSE = "pose"
+        const val ARG_REPLACE = "replace"
         const val DEFAULT_GOAL = "BULK"
         const val TIMER_SECONDS = 5
         /** Tutto a posto per almeno 1 s di fila prima di far partire il conto. */
         const val READY_MS = 1_000L
-        const val MAX_SIDE = 2560
         private const val ANALYSIS_FAILED = "Analisi non riuscita: riprova."
         private const val CAPTURE_FAILED = "Scatto non riuscito: riprova."
-        private const val IMPORT_FAILED = "Non riesco ad aprire questa foto: scegline un'altra."
     }
 }

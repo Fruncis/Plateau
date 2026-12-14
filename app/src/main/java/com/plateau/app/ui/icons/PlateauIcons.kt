@@ -46,6 +46,8 @@ object PlateauIcons {
     val Exposure by lazy { line("Exposure", "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM3 21L21 3M6 8h4M8 6v4M14 16h4") }
     val Shadow by lazy { line("Shadow", circle(12f, 12f, 8f) + "M12 4v16M12 8l4-3M12 12l7-4M12 16l7-2") }
     val Clock by lazy { line("Clock", circle(12f, 12f, 9f) + "M12 7v5l3 2") }
+    val Gallery by lazy { line("Gallery", "M4 5h16v14H4z" + circle(9f, 10f, 1.5f) + "M4 17l5-5 4 4 3-3 4 4") }
+    val Swap by lazy { line("Swap", "M5 8h13l-3-3M19 16H6l3 3") }
 
     // Muscoli: sagome semplici da mettere dentro l'OrbIcon
     val Chest by lazy { line("Chest", "M3 7.5C5 5 9 5 12 7c3-2 7-2 9 .5v4.5c-1 3-4 4.5-7 3.5-1-.3-1.6-1-2-1.8-.4.8-1 1.5-2 1.8-3 1-6-.5-7-3.5zM12 7v7") }

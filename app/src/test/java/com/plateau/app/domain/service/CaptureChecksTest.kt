@@ -1,9 +1,5 @@
 package com.plateau.app.domain.service
 
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,12 +48,4 @@ class PhotoQualityTest {
 
     @Test fun badFraming_scoreBelowThreshold() =
         assertTrue(PhotoQuality.score(LightingResult.OK, FramingResult.TOO_FAR, true, 1.0) < PhotoQuality.COMPARISON_MIN_QUALITY)
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-class CaptureTimerTest {
-    @Test fun countdown_emits10To0() = runTest {
-        assertEquals((10 downTo 0).toList(), CaptureTimer.countdown(10).toList())
-        assertEquals(10_000L, currentTime)
-    }
 }

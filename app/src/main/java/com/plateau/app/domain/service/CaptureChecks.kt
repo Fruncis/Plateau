@@ -1,8 +1,5 @@
 package com.plateau.app.domain.service
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlin.math.abs
 import kotlin.math.atan2
 
@@ -21,7 +18,6 @@ object PhotoThresholds {
     /** Con luce o inquadratura non OK il punteggio non supera questo valore (blocco rigido). */
     const val HARD_CAP = 0.5
     const val GHOST_ALPHA = 0.35f
-    const val TIMER_SECONDS = 10
 }
 
 enum class LightingResult { OK, TOO_DARK, TOO_BRIGHT }
@@ -59,16 +55,6 @@ object TiltChecker {
 object TiltSensorMath {
     /** Rollio del telefono in verticale dal vettore gravità (accelerometro): 0 con il telefono dritto. */
     fun rollDegrees(gx: Double, gy: Double, gz: Double): Double = Math.toDegrees(atan2(gx, gy))
-}
-
-object CaptureTimer {
-    /** Emette da [seconds] a 0, uno al secondo. */
-    fun countdown(seconds: Int = PhotoThresholds.TIMER_SECONDS): Flow<Int> = flow {
-        for (s in seconds downTo 0) {
-            emit(s)
-            if (s > 0) delay(1_000)
-        }
-    }
 }
 
 object PhotoQuality {

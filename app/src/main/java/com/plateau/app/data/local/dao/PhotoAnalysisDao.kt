@@ -27,4 +27,7 @@ interface PhotoAnalysisDao {
 
     @Query("SELECT * FROM photo_analyses")
     fun observeAll(): Flow<List<PhotoAnalysis>>
+
+    @Query("DELETE FROM photo_analyses WHERE photoId = :photoId")
+    suspend fun deleteByPhotoId(photoId: String)
 }

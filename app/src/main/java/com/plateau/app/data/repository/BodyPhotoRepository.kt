@@ -2,6 +2,7 @@ package com.plateau.app.data.repository
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.room.withTransaction
 import com.plateau.app.data.body.BodyImageAnalyzer
 import com.plateau.app.data.local.PlateauDatabase
@@ -63,34 +64,18 @@ class BodyPhotoRepository @Inject constructor(
         }
 
     suspend fun latestConditions(pose: CapturePose): CaptureConditions? {
-        val last = photoDao.getLatestByPoseOnce(pose.name.lowercase()) ?: return null
-        val analysis = analysisDao.getByPhotoId(last.id) ?: return null
-        return runCatching { json.decodeFromString<BodyAnalysisResult>(analysis.regionMetrics).conditions }.getOrNull()
+        return conditionsOf(photoDao.getLatestByPoseOnce(pose.name.lowercase()))
     }
 
     suspend fun saveAndAnalyze(bitmap: Bitmap, pose: CapturePose, goal: String): Result<PhotoReport> {
         val now = System.currentTimeMillis()
-        val result = try {
-            val reference = latestConditions(pose)
-            analyzer.analyze(bitmap, pose, now, reference)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
-        } catch (e: OutOfMemoryError) {
-            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
-        } ?: return Result.failure(IllegalStateException("Non vedo il corpo intero: inquadra dalla testa ai piedi."))
+        val result = analyze(bitmap, pose, now) { latestConditions(pose) }.getOrElse { return Result.failure(it) }
         // Da qui l'analisi è fatta: file e righe si scrivono fino in fondo anche se l'utente esce dalla schermata.
         return withContext(NonCancellable) {
             val id = UUID.randomUUID().toString()
             var file: File? = null
             try {
-                file = withContext(Dispatchers.IO) {
-                    val dir = File(context.filesDir, "body_photos").apply { mkdirs() }
-                    File(dir, "$id.jpg").also { f ->
-                        FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                    }
-                }
+                file = writeJpeg("$id.jpg", bitmap)
                 val photo = BodyPhoto(
                     id = id,
                     date = now,
@@ -122,11 +107,94 @@ class BodyPhotoRepository @Inject constructor(
         }
     }
 
+    /**
+     * Cambia l'immagine di una foto: data, posa e obiettivo restano. L'analisi si rifà contro la foto precedente
+     * per data della stessa posa, poi si rifà quella della foto successiva, che la usa come riferimento.
+     */
+    suspend fun replacePhoto(photoId: String, bitmap: Bitmap): Result<PhotoReport> {
+        val old = photoDao.getById(photoId) ?: return Result.failure(IllegalStateException(SAVE_FAILED))
+        val pose = CapturePose.valueOf(old.pose.uppercase())
+        val previous = photoDao.getPreviousByPose(old.pose, old.date)
+        val result = analyze(bitmap, pose, old.date) { conditionsOf(previous) }.getOrElse { return Result.failure(it) }
+        return withContext(NonCancellable) {
+            var file: File? = null
+            val updated = try {
+                file = writeJpeg("$photoId-${UUID.randomUUID()}.jpg", bitmap)
+                val photo = old.copy(filePath = file.absolutePath, qualityScore = result.conditions.quality)
+                database.withTransaction {
+                    photoDao.update(photo)
+                    replaceAnalysis(photo.id, previous?.id, result)
+                }
+                photo
+            } catch (e: Exception) {
+                file?.let { f -> runCatching { withContext(Dispatchers.IO) { f.delete() } } }
+                return@withContext Result.failure(IllegalStateException(SAVE_FAILED, e))
+            }
+            photoDao.getNextByPose(old.pose, old.date)?.let { reanalyze(it) }
+            // il file vecchio può già mancare: delete() allora torna false e va bene così
+            withContext(Dispatchers.IO) { File(old.filePath).delete() }
+            Result.success(PhotoReport(updated, result))
+        }
+    }
+
     suspend fun deletePhoto(photoId: String) {
         val photo = photoDao.getById(photoId) ?: return
         // prima la riga (l'analisi va via in cascata), poi il file: mai una riga che punta a un file sparito
         photoDao.deleteById(photoId)
         withContext(Dispatchers.IO) { File(photo.filePath).delete() }
+        // la successiva della stessa posa perde il suo riferimento: si confronta con la nuova precedente
+        photoDao.getNextByPose(photo.pose, photo.date)?.let { reanalyze(it) }
+    }
+
+    /** Rifà l'analisi di una foto già salvata. Se il file non si legge o l'analisi fallisce, resta quella vecchia. */
+    private suspend fun reanalyze(photo: BodyPhoto) {
+        val bitmap = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(photo.filePath) } ?: return
+        val previous = photoDao.getPreviousByPose(photo.pose, photo.date)
+        val pose = CapturePose.valueOf(photo.pose.uppercase())
+        val result = analyze(bitmap, pose, photo.date) { conditionsOf(previous) }.getOrNull() ?: return
+        database.withTransaction { replaceAnalysis(photo.id, previous?.id, result) }
+    }
+
+    private suspend fun replaceAnalysis(photoId: String, comparedTo: String?, result: BodyAnalysisResult) {
+        analysisDao.deleteByPhotoId(photoId)
+        analysisDao.insert(
+            PhotoAnalysis(
+                id = UUID.randomUUID().toString(),
+                photoId = photoId,
+                comparedToPhotoId = comparedTo,
+                regionMetrics = json.encodeToString(result),
+                confidence = result.overallReliability / 100.0,
+                modelVersion = result.modelVersion,
+            )
+        )
+    }
+
+    private suspend fun conditionsOf(photo: BodyPhoto?): CaptureConditions? {
+        val analysis = photo?.let { analysisDao.getByPhotoId(it.id) } ?: return null
+        return runCatching { json.decodeFromString<BodyAnalysisResult>(analysis.regionMetrics).conditions }.getOrNull()
+    }
+
+    private suspend fun analyze(
+        bitmap: Bitmap,
+        pose: CapturePose,
+        at: Long,
+        reference: suspend () -> CaptureConditions?,
+    ): Result<BodyAnalysisResult> {
+        val result = try {
+            analyzer.analyze(bitmap, pose, at, reference())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
+        } catch (e: OutOfMemoryError) {
+            return Result.failure(IllegalStateException(ANALYSIS_FAILED, e))
+        } ?: return Result.failure(IllegalStateException("Non vedo il corpo intero: inquadra dalla testa ai piedi."))
+        return Result.success(result)
+    }
+
+    private suspend fun writeJpeg(name: String, bitmap: Bitmap): File = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, "body_photos").apply { mkdirs() }
+        File(dir, name).also { f -> FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
     }
 
     fun observeProfile(): Flow<BodyProfile?> =

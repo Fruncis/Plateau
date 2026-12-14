@@ -23,7 +23,7 @@ In più, negli orari il setup chiede di scrivere con la tastiera, mentre l'utent
 
 - Backup su cloud o ripristino dopo una disinstallazione: `allowBackup` resta `false` (le foto del corpo restano sul telefono). Si può riprendere in seguito.
 - Ritocco delle foto (ritaglio, filtri, rotazione manuale).
-- Riconoscimento di gesti diversi dalla mano alzata.
+- Riconoscimento di gesti diversi dal palmo aperto.
 - Comandi vocali o voce che legge i controlli (scartata, opzione B).
 
 ## Anti-obiettivi
@@ -37,7 +37,7 @@ In più, negli orari il setup chiede di scrivere con la tastiera, mentre l'utent
 
 - `CLAUDE.md`, `DESIGN.md` e `design/tokens.json`: solo token del tema e componenti in `ui/components/`, `@Preview` chiaro e scuro per ogni schermata nuova, un solo `PlateauButton` per schermata, movimento da `Motion.*`, rispetto di `rememberReducedMotion()`.
 - **Prima di scrivere codice UI**, ogni schermata nuova o cambiata si mostra come prima/dopo sulla tela "Plateau redesign" e aspetta l'approvazione dell'utente: è una regola fissa del progetto.
-- Nessuna dipendenza nuova: il riconoscimento della mano usa il rilevatore di posa ML Kit già attivo in `LiveBodyChecker`.
+- Una sola dipendenza nuova, decisa dall'utente: MediaPipe Tasks Vision (Gesture Recognizer) per riconoscere il palmo aperto. Nient'altro di nuovo.
 - I test strumentati non girano sull'emulatore API 37 (`InputManager.getInstance` mancante): i test vanno nei test unitari con Robolectric.
 - La build release passa da R8: ogni libreria caricata per riflessione va verificata nella release (vedi il fix ML Kit in `proguard-rules.pro`).
 
@@ -49,8 +49,8 @@ In più, negli orari il setup chiede di scrivere con la tastiera, mentre l'utent
 - C. La lista attuale messa in sovrimpressione. Scartato: da lontano resta illeggibile.
 
 **Gesto per avviare il timer.**
-- **Mano alzata sopra la testa, dai punti della posa già calcolati.** *Mia scelta:* nessuna libreria nuova e gira sugli stessi fotogrammi dei controlli.
-- Palmo aperto verso la fotocamera (MediaPipe Hands). Scartato: libreria nuova, più peso e più lavoro per R8.
+- **Palmo aperto verso la fotocamera, con MediaPipe Gesture Recognizer (gesto `Open_Palm`).** *Scelto dall'utente.* È il gesto che vuole; costa una libreria nuova e un modello di circa 8 MB, più le regole R8 da verificare nella release.
+- Mano alzata sopra la testa, dai punti della posa ML Kit. Scartato dall'utente.
 
 **Dati che restano.** Una sola strada sensata: schema esportato e migrazioni esplicite, senza cancellazione automatica. Mantenere il fallback distruttivo è esattamente il problema; spostare tutto in file o DataStore significherebbe riscrivere l'archivio.
 
@@ -82,7 +82,12 @@ Il chip "Timer 5 s" diventa un selettore a tre voci, ricordato tra una volta e l
 |---|---|
 | **Manuale** | "Scatta" scatta subito. Comportamento attuale senza timer. |
 | **Quando è tutto a posto** | Appena tutti i controlli sono a posto da 1 s di fila, parte il conto alla rovescia di 5 s. Se durante il conto un controllo diventa rosso, il conto si ferma, la frase grande dice perché e riparte da solo quando torna tutto a posto. |
-| **Con la mano** | Alzi una mano sopra la testa (polso più in alto del naso, per 0,5 s) e parte il conto di 5 s: hai il tempo di abbassarla e metterti in posa. Il conto non si ferma per i controlli, ma la frase grande continua a segnalarli. |
+| **Con la mano** | Mostri il palmo aperto alla fotocamera (riconosciuto come `Open_Palm` in almeno 3 fotogrammi su 5 consecutivi) e parte il conto di 5 s: hai il tempo di abbassare la mano e metterti in posa. Il conto non si ferma per i controlli, ma la frase grande continua a segnalarli. |
+
+- Il riconoscimento del palmo gira solo in questo modo, a frequenza ridotta (circa 5 fotogrammi al secondo), sugli stessi fotogrammi di `LiveBodyChecker`, e si ferma durante il conto e l'analisi.
+- La sagoma di una mano sull'anteprima conferma che il palmo è stato visto, prima che parta il conto.
+- Da verificare sull'S25 a 2–3 m: se a quella distanza il palmo non viene riconosciuto in modo affidabile, si torna dall'utente prima di cambiare approccio.
+- Il modello `.task` sta in `assets/` e il recognizer si apre solo in questo modo, così non pesa all'avvio dell'app.
 
 - Il conto alla rovescia è un numero enorme al centro dell'anteprima, leggibile da lontano, con un breve bip a ogni secondo e uno diverso allo scatto. Il bip è una mia scelta: dal fondo della stanza la vibrazione non si sente.
 - In tutti i modi "Scatta" resta attivo e scatta subito. Toccando l'anteprima durante il conto, il conto si annulla.

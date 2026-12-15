@@ -300,9 +300,8 @@ fun AppNavHost(
                     photoId = photoId,
                     openReplace = entry.arguments?.getBoolean(Destination.PHOTO_EDIT) == true,
                     onBack = { navController.popBackStack() },
-                    onRetake = { id ->
-                        // posa letta dal ViewModel di scatto: qui basta l'id
-                        navController.navigate(Destination.PhotoCapture(CapturePose.FRONT, replaceId = id).route)
+                    onRetake = { id, pose ->
+                        navController.navigate(Destination.PhotoCapture(pose, replaceId = id).route)
                     },
                 )
             }

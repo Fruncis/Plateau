@@ -54,11 +54,14 @@ class PhotoCaptureModeTest {
     private val fail = listOf(CaptureCheck("light", "Luce", CheckStatus.FAIL, ""), CaptureCheck("framing", "Corpo", CheckStatus.OK, ""))
 
     private val palmEvents = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val palmFailed = MutableStateFlow(false)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn palmEvents }
+        val checker = mock<LiveBodyChecker> {
+            on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn palmEvents; on { palmFailed } doReturn palmFailed
+        }
         vm = PhotoCaptureViewModel(
             ApplicationProvider.getApplicationContext(), mock<BodyPhotoRepository>(), checker, SavedStateHandle(), store, beeper,
         )
@@ -83,7 +86,7 @@ class PhotoCaptureModeTest {
             onBlocking { analyze(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.anyOrNull()) } doReturn null
         }
         val repo = BodyPhotoRepository(context, db, analyzer)
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow() }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow(); on { palmFailed } doReturn MutableStateFlow(false) }
         val replacing = PhotoCaptureViewModel(
             context, repo, checker, SavedStateHandle(mapOf(PhotoCaptureViewModel.ARG_REPLACE to "s1")), store, beeper,
         )
@@ -181,7 +184,7 @@ class PhotoCaptureModeTest {
     fun modeIsRemembered() = runTest(dispatcher) {
         // il file DataStore su Windows a volte non si rinomina in tempo: qui conta che il ViewModel chieda il salvataggio
         val spyStore = mock<ShutterModeStore> { on { mode } doReturn kotlinx.coroutines.flow.flowOf(ShutterMode.MANUAL) }
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow() }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow(); on { palmFailed } doReturn MutableStateFlow(false) }
         val remembering = PhotoCaptureViewModel(
             ApplicationProvider.getApplicationContext(), mock<BodyPhotoRepository>(), checker, SavedStateHandle(), spyStore, beeper,
         )
@@ -208,6 +211,44 @@ class PhotoCaptureModeTest {
         vm.onChecks(offHours, 1_000)
         runCurrent()
         assertEquals(CaptureState.Countdown(5), vm.state.value)
+    }
+
+    @Test
+    fun whenReadyPausesWhenBodyLeavesFrame() = runTest(dispatcher) {
+        mode(ShutterMode.WHEN_READY)
+        vm.onChecks(ok, 0)
+        vm.onChecks(ok, 1000)
+        runCurrent()
+        vm.onChecks(emptyList(), 2000)
+        advanceUntilIdle()
+        assertEquals(CaptureState.Paused("Entra nell'inquadratura"), vm.state.value)
+    }
+
+    @Test
+    fun errorClearsByItselfInAutomaticModes() = runTest(dispatcher) {
+        mode(ShutterMode.PALM)
+        vm.requestShot()
+        vm.onCaptureFailed()
+        assertTrue(vm.state.value is CaptureState.Error)
+        advanceTimeBy(PhotoCaptureViewModel.ERROR_RESET_MS + 1)
+        assertEquals(CaptureState.Idle, vm.state.value)
+    }
+
+    @Test
+    fun errorStaysInManualMode() = runTest(dispatcher) {
+        vm.requestShot()
+        vm.onCaptureFailed()
+        advanceTimeBy(PhotoCaptureViewModel.ERROR_RESET_MS + 1)
+        assertTrue(vm.state.value is CaptureState.Error)
+    }
+
+    @Test
+    fun brokenPalmFallsBackToManualWithMessage() = runTest(dispatcher) {
+        mode(ShutterMode.PALM)
+        palmFailed.value = true
+        runCurrent()
+        assertEquals(ShutterMode.MANUAL, vm.shutterMode.value)
+        assertEquals(CaptureState.Error(PhotoCaptureViewModel.PALM_UNAVAILABLE), vm.state.value)
     }
 
     @Test

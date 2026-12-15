@@ -12,12 +12,15 @@ import javax.inject.Inject
 /** Palmo aperto verso la fotocamera, con il modello MediaPipe in assets. Si apre al primo uso, tutto sul telefono. */
 class PalmDetector @Inject constructor(@ApplicationContext private val context: Context) {
     private var recognizer: GestureRecognizer? = null
+    private var closed = false
 
     /** [score] del gesto migliore e il suo nome, per la build di prova. */
     data class Result(val open: Boolean, val score: Float, val gesture: String?)
 
     @Synchronized
     fun detect(bitmap: Bitmap): Result {
+        // un fotogramma arrivato dopo close() non riapre il modello (resterebbe in memoria fino alla chiusura dell'app)
+        if (closed) return Result(false, 0f, null)
         val r = recognizer ?: GestureRecognizer.createFromOptions(
             context,
             GestureRecognizer.GestureRecognizerOptions.builder()
@@ -36,6 +39,7 @@ class PalmDetector @Inject constructor(@ApplicationContext private val context: 
 
     @Synchronized
     fun close() {
+        closed = true
         recognizer?.close()
         recognizer = null
     }

@@ -84,6 +84,10 @@ class LiveBodyChecker @Inject constructor(private val palmDetector: PalmDetector
     /** Un evento ogni volta che il palmo è visto in 3 degli ultimi 5 controlli. */
     val palm: SharedFlow<Unit> = _palm.asSharedFlow()
 
+    private val _palmFailed = MutableStateFlow(false)
+    /** true se il riconoscitore del palmo non funziona su questo telefono. */
+    val palmFailed: StateFlow<Boolean> = _palmFailed.asStateFlow()
+
     private val _palmProbe = MutableStateFlow<String?>(null)
     /** Solo nella build di prova ([BuildConfig.PALM_PROBE]): cosa vede il riconoscitore. */
     val palmProbe: StateFlow<String?> = _palmProbe.asStateFlow()
@@ -149,6 +153,7 @@ class LiveBodyChecker @Inject constructor(private val palmDetector: PalmDetector
         } catch (e: Throwable) {
             // anche gli errori della libreria nativa (es. inizializzazione fallita): il palmo si spegne, la fotocamera resta
             palmBroken = true
+            _palmFailed.value = true
             if (BuildConfig.PALM_PROBE) _palmProbe.value = "Palmo: errore ${e.javaClass.simpleName}"
             return
         }

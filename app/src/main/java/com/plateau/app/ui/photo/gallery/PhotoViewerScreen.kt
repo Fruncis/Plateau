@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import coil.compose.AsyncImage
 import com.plateau.app.data.local.entity.BodyPhoto
 import com.plateau.app.data.repository.PhotoReport
+import com.plateau.app.domain.body.CapturePose
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.PlateauSecondaryButton
@@ -66,7 +67,7 @@ fun PhotoViewerScreen(
     viewModel: PhotoGalleryViewModel,
     photoId: String,
     onBack: () -> Unit,
-    onRetake: (photoId: String) -> Unit,
+    onRetake: (photoId: String, pose: CapturePose) -> Unit,
     openReplace: Boolean = false,
 ) {
     val groups by viewModel.groups.collectAsState()
@@ -103,7 +104,7 @@ internal fun ViewerContent(
     busy: Boolean,
     error: String?,
     onBack: () -> Unit,
-    onRetake: (String) -> Unit,
+    onRetake: (String, CapturePose) -> Unit,
     onPickFromGallery: (String) -> Unit,
     onDelete: (String) -> Unit,
     onDismissError: () -> Unit,
@@ -118,7 +119,14 @@ internal fun ViewerContent(
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }
-    val start = remember(photos.isEmpty()) { photos.indexOfFirst { it.photo.id == startId }.coerceAtLeast(0) }
+    val found = remember(photos.isEmpty()) { photos.indexOfFirst { it.photo.id == startId } }
+    // foto già eliminata (es. da un'altra schermata): si torna indietro invece di mostrarne un'altra
+    if (found < 0) {
+        LaunchedEffect(Unit) { onBack() }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    val start = found
     val pager = rememberPagerState(initialPage = start) { photos.size }
     val current = photos[pager.currentPage.coerceIn(0, photos.lastIndex)].photo
     var sheet by rememberSaveable { mutableStateOf(if (openReplace) "replace" else null) } // "replace" | "delete"
@@ -167,7 +175,7 @@ internal fun ViewerContent(
                 "Data e posa restano quelle di ${longDay(current.date)}. L'analisi si rifà sulla foto nuova.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PlateauSecondaryButton("Scatta adesso", icon = PlateauIcons.Camera, onClick = { sheet = null; onRetake(current.id) }, modifier = Modifier.fillMaxWidth())
+            PlateauSecondaryButton("Scatta adesso", icon = PlateauIcons.Camera, onClick = { sheet = null; onRetake(current.id, CapturePose.entries.firstOrNull { it.name.equals(current.pose, ignoreCase = true) } ?: CapturePose.FRONT) }, modifier = Modifier.fillMaxWidth())
             PlateauSecondaryButton("Dalla galleria", icon = PlateauIcons.Gallery, onClick = { sheet = null; onPickFromGallery(current.id) }, modifier = Modifier.fillMaxWidth())
         }
         "delete" -> FilterSheet(title = "Eliminare la foto?", onDismiss = { sheet = null }) {
@@ -196,8 +204,8 @@ private val SamplePhotos = listOf(
 
 @Preview(name = "Foto chiaro")
 @Composable
-private fun ViewerLightPreview() = PlateauTheme(darkTheme = false) { ViewerContent(SamplePhotos, "a", false, null, {}, {}, {}, {}, {}) }
+private fun ViewerLightPreview() = PlateauTheme(darkTheme = false) { ViewerContent(SamplePhotos, "a", false, null, {}, { _, _ -> }, {}, {}, {}) }
 
 @Preview(name = "Foto scuro")
 @Composable
-private fun ViewerDarkPreview() = PlateauTheme(darkTheme = true) { ViewerContent(SamplePhotos, "a", false, null, {}, {}, {}, {}, {}) }
+private fun ViewerDarkPreview() = PlateauTheme(darkTheme = true) { ViewerContent(SamplePhotos, "a", false, null, {}, { _, _ -> }, {}, {}, {}) }

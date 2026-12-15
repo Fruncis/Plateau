@@ -139,7 +139,13 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
             takePhoto(imageCapture, mirror = currentLens == CameraSelector.LENS_FACING_FRONT, viewModel)
         }
     }
-    LaunchedEffect(checks) { viewModel.onChecks(checks, SystemClock.elapsedRealtime()) }
+    // anche con valori identici (utente immobile) il tempo passa: si ricontrolla ogni 250 ms
+    LaunchedEffect(checks) {
+        while (true) {
+            viewModel.onChecks(checks, SystemClock.elapsedRealtime())
+            kotlinx.coroutines.delay(250)
+        }
+    }
     val palmProbe by viewModel.liveChecker.palmProbe.collectAsState()
     val captured by rememberUpdatedState(onCaptured)
     LaunchedEffect(state) {

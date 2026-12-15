@@ -114,6 +114,16 @@ class PhotoCaptureViewModel @Inject constructor(
                 .collect { liveChecker.palmEnabled = it }
         }
         viewModelScope.launch { liveChecker.palm.collect { onPalm(SystemClock.elapsedRealtime()) } }
+        // riconoscitore guasto: si torna a Manuale (senza salvarlo) e lo si dice
+        viewModelScope.launch {
+            liveChecker.palmFailed.collect { failed ->
+                if (failed && _shutterMode.value == ShutterMode.PALM) {
+                    cancelCountdown()
+                    _shutterMode.value = ShutterMode.MANUAL
+                    _state.value = CaptureState.Error(PALM_UNAVAILABLE)
+                }
+            }
+        }
     }
 
     fun selectPose(pose: CapturePose) {
@@ -151,7 +161,8 @@ class PhotoCaptureViewModel @Inject constructor(
         val allOk = checks.isNotEmpty() && checks.all { it.status == CheckStatus.OK }
         if (!allOk) {
             allOkSince = null
-            if (_state.value is CaptureState.Countdown && checks.any { it.status == CheckStatus.FAIL }) {
+            // uscire dall'inquadratura ferma il conto come un controllo rosso: altrimenti lo scatto non vede il corpo
+            if (_state.value is CaptureState.Countdown && (checks.isEmpty() || checks.any { it.status == CheckStatus.FAIL })) {
                 stopCountdown(CaptureState.Paused(CheckAdvice.headline(checks)))
             }
             return
@@ -234,8 +245,13 @@ class PhotoCaptureViewModel @Inject constructor(
     }
 
     private fun fail(message: String) {
-        _state.value = CaptureState.Error(message)
+        val error = CaptureState.Error(message)
+        _state.value = error
         inFlight.set(false)
+        if (_shutterMode.value != ShutterMode.MANUAL) viewModelScope.launch {
+            delay(ERROR_RESET_MS)
+            if (_state.value == error) _state.value = CaptureState.Idle
+        }
     }
 
     /** Foto scelta dalla galleria: ImageDecoder applica l'orientamento EXIF; il lato lungo resta entro 2560 px. */
@@ -275,6 +291,9 @@ class PhotoCaptureViewModel @Inject constructor(
         const val TIMER_SECONDS = 5
         /** Tutto a posto per almeno 1 s di fila prima di far partire il conto. */
         const val READY_MS = 1_000L
+        /** Nei modi automatici l'errore si toglie da solo: chi è a 3 m non deve tornare al telefono. */
+        const val ERROR_RESET_MS = 4_000L
+        const val PALM_UNAVAILABLE = "Su questo telefono la mano non si riconosce: usa Scatta o Tutto a posto."
         private const val ANALYSIS_FAILED = "Analisi non riuscita: riprova."
         private const val CAPTURE_FAILED = "Scatto non riuscito: riprova."
     }

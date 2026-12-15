@@ -113,7 +113,7 @@ class GeneratorAndDraftTest {
             draft.copy(days = listOf(ManualDayDraft(1, "G", listOf(ManualItemDraft("ex_front_squat", 3, 5, 5, 120))))),
             activate = false, origin = PlanRepository.ORIGIN_ROTATED, parentPlanId = parent, statusIfInactive = PlanRepository.STATUS_DRAFT
         )
-        val s = PlansViewModel(plans).uiState.awaitValue { it.draftReviews.isNotEmpty() }
+        val s = PlansViewModel(plans, com.plateau.app.domain.usecase.RecommendationsUseCase(plans, com.plateau.app.data.repository.UserProfileRepository(db), com.plateau.app.data.repository.ExerciseRepository(db))).uiState.awaitValue { it.draftReviews.isNotEmpty() }
         assertEquals(listOf("Squat" to "Front squat"), s.draftReviews.single().changes)
         assertEquals(Fx.muscles.size, Fx.muscles.size)
     }
@@ -133,6 +133,54 @@ class GeneratorAndDraftTest {
         v.toggleMuscle("calves"); v.toggleMuscle("chest")
         v.goTo(WizardStep.PREVIEW)
         assertTrue(v.uiState.awaitValue { it.preview != null }.errorSteps.isEmpty())
+    }
+
+    private suspend fun insufficientCalves(): GeneratorViewModel {
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = 1, equipment = "[\"bodyweight\"]"))
+        val v = vm()
+        v.uiState.awaitValue { it.muscleNames.isNotEmpty() }
+        v.uiState.value.muscleIds.forEach { v.toggleMuscle(it) }
+        v.toggleMuscle("calves"); v.toggleMuscle("chest")
+        v.generate()
+        v.uiState.awaitValue { it.insufficient.isNotEmpty() }
+        return v
+    }
+
+    @Test fun insufficient_suggestsEquipment() = runBlocking {
+        val m = insufficientCalves().uiState.value.insufficient.single()
+        assertEquals("calves", m.muscleId)
+        assertEquals("machine", m.suggestedEquipment)
+        assertEquals("Macchine", m.equipmentLabel)
+    }
+
+    @Test fun insufficient_addEquipment_regenerates() = runBlocking {
+        val v = insufficientCalves()
+        v.addEquipmentAndRegenerate("machine")
+        val s = v.uiState.awaitValue { it.preview != null }
+        assertTrue("machine" in s.equipment)
+        assertTrue(s.insufficient.isEmpty())
+    }
+
+    @Test fun insufficient_removeMuscle_regenerates() = runBlocking {
+        val v = insufficientCalves()
+        v.removeMuscleAndRegenerate("calves")
+        val s = v.uiState.awaitValue { it.preview != null }
+        assertFalse("calves" in s.muscleIds)
+    }
+
+    @Test fun insufficient_removeLastMuscle_goesBackToMuscles_withoutCrash() = runBlocking {
+        db.userProfileDao().insert(UserProfile(sex = "M", birthYear = 1990, heightCm = 180.0, level = 1, equipment = "[\"bodyweight\"]"))
+        val v = vm()
+        v.uiState.awaitValue { it.muscleNames.isNotEmpty() }
+        v.uiState.value.muscleIds.forEach { v.toggleMuscle(it) }
+        v.toggleMuscle("calves")
+        repeat(5) { v.next() }
+        v.uiState.awaitValue { it.insufficient.isNotEmpty() }
+        v.removeMuscleAndRegenerate("calves")
+        val s = v.uiState.awaitValue { it.step == WizardStep.MUSCLES }
+        assertTrue(s.muscleIds.isEmpty())
+        assertEquals("Scegli almeno un gruppo", s.error)
+        assertFalse(s.isWorking)
     }
 
     @Test fun goTo_cannotSkipAheadOfReachedStep() = runBlocking {

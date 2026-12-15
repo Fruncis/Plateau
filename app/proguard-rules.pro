@@ -36,3 +36,19 @@
 
 # Kotlinx Datetime
 -keep class kotlinx.datetime.** { *; }
+
+# ML Kit (posa e segmentazione) carica i componenti per riflessione: R8 li toglierebbe
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+
+# MediaPipe (palmo): JNI e protobuf letti per riflessione
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+# Flogger (log di MediaPipe) cerca il chiamante nello stack: senza i nomi originali va in crash all'avvio del grafo
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
+# WorkManager crea per nome l'InputMerger e i Worker: senza questi costruttori R8 li toglie
+# e in release ogni lavoro fallisce ("Could not create Input Merger"), quindi niente promemoria.
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }

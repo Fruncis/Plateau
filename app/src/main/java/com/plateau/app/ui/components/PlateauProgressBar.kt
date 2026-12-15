@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as GeoSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -109,7 +110,7 @@ fun PlateauProgressBar(progress: Float, modifier: Modifier = Modifier) {
             drawCircle(Color.Black.copy(alpha = 0.10f), r, Offset(tipX, cy + 2.dp.toPx())) // ombra di contatto
             drawCircle(
                 brush = Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.95f), 0.25f to extras.glow1, 0.7f to primary, 1f to extras.glow2,
+                    0f to lerp(extras.glow1, Color.White, 0.95f), 0.25f to extras.glow1, 0.7f to primary, 1f to extras.glow2,
                     center = Offset(tipX - r * 0.3f, cy - r * 0.35f), radius = r * 1.5f,
                 ),
                 radius = r, center = Offset(tipX, cy),

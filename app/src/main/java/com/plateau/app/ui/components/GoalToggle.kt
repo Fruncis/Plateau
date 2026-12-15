@@ -17,17 +17,14 @@ import com.plateau.app.ui.theme.PlateauTheme
  */
 @Composable
 fun GoalToggle(selected: GoalType, onSelect: (GoalType) -> Unit, modifier: Modifier = Modifier) {
+    // Pillola di vetro del brand: Volume o Definizione (mantenimento = nessuna delle due)
     val options = listOf(GoalType.BULK to "Volume", GoalType.CUT to "Definizione")
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        options.forEachIndexed { index, (type, label) ->
-            SegmentedButton(
-                selected = selected == type,
-                onClick = { onSelect(type) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                label = { Text(label, style = MaterialTheme.typography.labelLarge) }
-            )
-        }
-    }
+    SegmentedPill(
+        options = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == selected },
+        onSelect = { i -> onSelect(options[i].first) },
+        modifier = modifier,
+    )
 }
 
 @Preview(name = "Obiettivo scuro")

@@ -56,9 +56,17 @@ class SessionRepository @Inject constructor(
 
     suspend fun getLastSetForExercise(exerciseId: String): LastSet? = setLogDao.getLastSet(exerciseId)
 
-    /** Serie dell'ultima sessione in cui l'esercizio è stato registrato, per setIndex. */
-    suspend fun getLastSessionSets(exerciseId: String): List<SetLog> {
-        val last = setLogDao.getByExerciseIdOnce(exerciseId, 1).firstOrNull() ?: return emptyList()
+    /**
+     * Serie dell'ultima sessione in cui l'esercizio è stato registrato, per setIndex; [excludeSessionId] (la seduta in
+     * corso) non conta, così "Ultima volta" resta la volta precedente anche dopo un ripristino.
+     */
+    suspend fun getLastSessionSets(exerciseId: String, excludeSessionId: String? = null): List<SetLog> {
+        val last = setLogDao.getByExerciseIdOnce(exerciseId, RECENT_LOGS).firstOrNull { it.sessionId != excludeSessionId } ?: return emptyList()
         return setLogDao.getBySessionAndExercise(last.sessionId, exerciseId)
+    }
+
+    private companion object {
+        /** Basta a superare le serie della seduta in corso (anche con molte serie aggiunte). */
+        const val RECENT_LOGS = 100
     }
 }

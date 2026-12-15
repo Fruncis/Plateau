@@ -51,4 +51,10 @@ interface PlanExerciseDao {
 
     @Query("DELETE FROM plan_exercises WHERE planDayId = :planDayId")
     suspend fun deleteByPlanDayId(planDayId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(exercise: PlanExercise)
+
+    @Query("SELECT COUNT(*) FROM plan_exercises WHERE planDayId = :planDayId")
+    suspend fun countByPlanDayId(planDayId: String): Int
 }

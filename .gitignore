@@ -24,6 +24,7 @@ Thumbs.db
 *.aab
 *.so
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.class
 *.dex
 *.o
@@ -46,3 +47,6 @@ out/
 # Test reports
 **/test-results/
 **/coverage/
+
+# Build di prova (mai nel repo)
+build-prova/

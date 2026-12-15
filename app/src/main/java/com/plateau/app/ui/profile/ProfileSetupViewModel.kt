@@ -73,13 +73,13 @@ class ProfileSetupViewModel @Inject constructor(
         }
     }
 
-    fun onSex(sex: String) = _uiState.update { it.copy(sex = sex) }
-    fun onBirthYear(text: String) = _uiState.update { it.copy(birthYear = text.filter(Char::isDigit).take(4)) }
-    fun onHeight(text: String) = _uiState.update { it.copy(heightCm = text.take(6)) }
-    fun onLevel(level: Int) = _uiState.update { it.copy(level = level) }
-    fun onWeight(text: String) = _uiState.update { it.copy(weightKg = text.take(6)) }
+    fun onSex(sex: String) = _uiState.update { it.copy(sex = sex, saved = false) }
+    fun onBirthYear(text: String) = _uiState.update { it.copy(birthYear = text.filter(Char::isDigit).take(4), saved = false) }
+    fun onHeight(text: String) = _uiState.update { it.copy(heightCm = text.take(6), saved = false) }
+    fun onLevel(level: Int) = _uiState.update { it.copy(level = level, saved = false) }
+    fun onWeight(text: String) = _uiState.update { it.copy(weightKg = text.take(6), saved = false) }
     fun onToggleEquipment(id: String) = _uiState.update {
-        it.copy(equipment = if (id in it.equipment) it.equipment - id else it.equipment + id)
+        it.copy(equipment = if (id in it.equipment) it.equipment - id else it.equipment + id, saved = false)
     }
 
     fun save() {

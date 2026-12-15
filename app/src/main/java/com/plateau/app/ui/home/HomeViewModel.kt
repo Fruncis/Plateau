@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.repository.PlanRepository
 import com.plateau.app.data.repository.ProgressRepository
 import com.plateau.app.data.repository.SessionRepository
+import com.plateau.app.data.repository.ReminderSettingsRepository
 import com.plateau.app.domain.model.PR
 import com.plateau.app.domain.model.PlanDetail
 import com.plateau.app.domain.service.SessionSummary
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import com.plateau.app.domain.usecase.OpenResult
+import com.plateau.app.domain.usecase.SessionEngine
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
@@ -48,7 +52,9 @@ data class HomeUiState(
     /** Allenamenti svolti nel giorno scelto. */
     val history: List<SessionSummary> = emptyList(),
     /** 0 = settimana corrente, −1 = precedente... */
-    val weekOffset: Int = 0
+    val weekOffset: Int = 0,
+    /** Scheda attiva completa: le pagine dei giorni della settimana. */
+    val plan: PlanDetail? = null
 ) {
     val isTodaySelected: Boolean get() = selectedDate == null || selectedDate == date
 }
@@ -59,8 +65,55 @@ class HomeViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val progressRepository: ProgressRepository,
     private val sessionRepository: SessionRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    private val reminderSettings: ReminderSettingsRepository,
+    private val engine: SessionEngine,
 ) : ViewModel() {
+
+    private val _askOtherOpen = MutableStateFlow<OpenResult.OtherOpen?>(null)
+    /** Seduta aperta su un altro giorno: la Home chiede se terminarla prima di iniziare quella nuova. */
+    val askOtherOpen: StateFlow<OpenResult.OtherOpen?> = _askOtherOpen
+    private var pendingDayId: String? = null
+
+    /** "Inizia allenamento": riprende la seduta di quel giorno o ne apre una; se ce n'è una su un altro giorno chiede. */
+    fun startOrAsk(planDayId: String, onOpened: () -> Unit) {
+        viewModelScope.launch {
+            when (val r = engine.open(planDayId)) {
+                is OpenResult.OtherOpen -> { pendingDayId = planDayId; _askOtherOpen.value = r }
+                OpenResult.Opened -> onOpened()
+                OpenResult.NotFound -> onOpened() // la Sessione mostra "Nessun esercizio per oggi"
+            }
+        }
+    }
+
+    fun confirmFinishAndOpen(onOpened: () -> Unit) {
+        val id = pendingDayId ?: return
+        viewModelScope.launch {
+            engine.finishAndOpen(id)
+            _askOtherOpen.value = null
+            pendingDayId = null
+            onOpened()
+        }
+    }
+
+    fun activeDayId(): String? = engine.active.value?.planDayId
+
+    /** "Torna a …": niente di nuovo, si riprende la seduta aperta. */
+    fun dismissOtherOpen(onResume: (planDayId: String) -> Unit) {
+        _askOtherOpen.value = null
+        pendingDayId = null
+        engine.active.value?.let { onResume(it.planDayId) }
+    }
+
+    /** Chiedere il permesso delle notifiche: una volta sola, e solo quando c'è un giorno di allenamento da ricordare. */
+    val askNotificationPermission: StateFlow<Boolean> =
+        combine(reminderSettings.permissionAsked, planRepository.getActivePlanDetail()) { asked, plan ->
+            !asked && plan?.days?.any { it.day.weekday != null } == true
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun onNotificationPermissionAsked() {
+        viewModelScope.launch { reminderSettings.markPermissionAsked() }
+    }
 
     private val today: LocalDate = LocalDate.now(clock)
     private val selection = MutableStateFlow(Selection(0, today))
@@ -85,7 +138,8 @@ class HomeViewModel @Inject constructor(
                 isLoading = false,
                 selectedDate = sel.date,
                 history = byDate[sel.date].orEmpty(),
-                weekOffset = sel.weekOffset
+                weekOffset = sel.weekOffset,
+                plan = plan
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -104,6 +158,9 @@ class HomeViewModel @Inject constructor(
         val date = monday.plusDays((s.date.dayOfWeek.value - 1).toLong()).let { if (it.isAfter(today)) today else it }
         Selection(offset, date)
     }
+
+    /** Giorno ISO di oggi come in PlanDay.weekday: 1 = lunedì … 7 = domenica. */
+    val isoWeekday: Int get() = today.dayOfWeek.value
 
     fun backToToday() { selection.value = Selection(0, today) }
 

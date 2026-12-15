@@ -17,17 +17,19 @@ class DestinationTest {
         assertFalse(encoded.contains('?'))
     }
 
-    @Test fun bottomBarSelection_followsRoute() {
+    @Test fun tabFor_newTabs() {
         assertEquals(Destination.Home, Destination.tabFor("home"))
         assertEquals(Destination.Plans, Destination.tabFor("plans"))
         assertNull(Destination.tabFor("plans/new"))
         assertNull(Destination.tabFor("plans/generate"))
-        assertEquals(Destination.Discover, Destination.tabFor(Destination.DISCOVER_PATTERN))
+        assertNull(Destination.tabFor(Destination.DISCOVER_PATTERN))
+        assertNull(Destination.tabFor("discover?muscle=x"))
+        assertEquals(Destination.Profile, Destination.tabFor("profile"))
         assertNull(Destination.tabFor(Destination.SESSION_PATTERN))
         assertNull(Destination.tabFor(null))
     }
 
     @Test fun tabs_areFiveInOrder() {
-        assertEquals(listOf("home", "plans", "discover", "progress", "photo"), Destination.tabs.map { it.route })
+        assertEquals(listOf("home", "plans", "progress", "photo", "profile"), Destination.tabs.map { it.route })
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.plateau.app.ui.icons.PlateauIcons
@@ -28,9 +29,10 @@ fun OrbTone.colors(): List<Color> {
     val x = PlateauTheme.extras
     val p = MaterialTheme.colorScheme.primary
     return when (this) {
-        OrbTone.Ember -> listOf(Color.White.copy(alpha = 0.6f), x.glow1, p, x.glow2)
-        OrbTone.Dusk -> listOf(Color.White.copy(alpha = 0.55f), x.glow3, x.glow2, x.glow2)
-        OrbTone.Fresh -> listOf(Color.White.copy(alpha = 0.55f), x.progress, x.glow3, x.glow3)
+        // punto luce pieno (non trasparente): sul tema scuro un bianco trasparente lasciava passare il nero e sembrava bruciato
+        OrbTone.Ember -> listOf(lerp(x.glow1, Color.White, 0.6f), x.glow1, p, x.glow2)
+        OrbTone.Dusk -> listOf(lerp(x.glow3, Color.White, 0.55f), x.glow3, x.glow2, x.glow2)
+        OrbTone.Fresh -> listOf(lerp(x.progress, Color.White, 0.55f), x.progress, x.glow3, x.glow3)
     }
 }
 

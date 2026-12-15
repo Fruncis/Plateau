@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -168,7 +169,7 @@ private fun TabOrb(modifier: Modifier, highlightShift: Float) {
         val r = size.minDimension / 2f
         drawCircle(
             brush = Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.9f), 0.25f to extras.glow1, 0.7f to primary, 1f to extras.glow2,
+                0f to lerp(extras.glow1, Color.White, 0.9f), 0.25f to extras.glow1, 0.7f to primary, 1f to extras.glow2,
                 center = Offset(size.width * (0.36f - highlightShift * 0.3f), size.height * 0.32f),
                 radius = r * 1.5f,
             ),

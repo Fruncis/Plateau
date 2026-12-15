@@ -16,7 +16,14 @@ import com.plateau.app.domain.body.Landmark
 import com.plateau.app.domain.body.LumaImage
 import com.plateau.app.domain.body.Point
 import com.plateau.app.domain.body.PoseLandmarks
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import com.plateau.app.BuildConfig
+import com.plateau.app.domain.body.PalmVote
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Calendar
@@ -41,7 +48,7 @@ import javax.inject.Inject
  *
  * Va chiuso con [close] (detector ed executor).
  */
-class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
+class LiveBodyChecker @Inject constructor(private val palmDetector: PalmDetector) : ImageAnalysis.Analyzer {
 
     /** Executor su cui CameraX deve chiamare [analyze]; anche i risultati di ML Kit arrivano qui. */
     val executor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -64,6 +71,22 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
     /** Condizioni dell'ultimo scatto della posa scelta (impostate dal ViewModel). */
     @Volatile var reference: CaptureConditions? = null
 
+    /** Cerca il palmo aperto (modo "Con la mano", in attesa). Spento: nessun costo. */
+    @Volatile var palmEnabled: Boolean = false
+        set(value) { field = value; if (!value) palmVote.reset() }
+
+    private val palmVote = PalmVote()
+    @Volatile private var palmBroken = false
+    private var lastPalm = 0L
+    private val _palm = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Un evento ogni volta che il palmo è visto in 3 degli ultimi 5 controlli. */
+    val palm: SharedFlow<Unit> = _palm.asSharedFlow()
+
+    private val _palmProbe = MutableStateFlow<String?>(null)
+    /** Solo nella build di prova ([BuildConfig.PALM_PROBE]): cosa vede il riconoscitore. */
+    val palmProbe: StateFlow<String?> = _palmProbe.asStateFlow()
+    private val probeVote = ArrayDeque<Boolean>()
+
     /** true con la fotocamera frontale: i dati vengono specchiati come l'anteprima. */
     @Volatile var mirrored: Boolean = false
 
@@ -75,6 +98,10 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
     @OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
         val now = SystemClock.elapsedRealtime()
+        if (!closed.get() && !palmBroken && (palmEnabled || BuildConfig.PALM_PROBE) && now - lastPalm >= PALM_INTERVAL_MS && !busy.get()) {
+            lastPalm = now
+            checkPalm(image)
+        }
         val media = image.image
         if (closed.get() || media == null || now - lastStart < MIN_INTERVAL_MS || !busy.compareAndSet(false, true)) {
             image.close()
@@ -110,8 +137,34 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
             }
     }
 
+    /** Sul thread dell'analisi, prima del pose detector: l'immagine è ancora aperta. */
+    private fun checkPalm(image: ImageProxy) {
+        val result = try {
+            val raw = image.toBitmap()
+            val upright = if (image.imageInfo.rotationDegrees == 0) raw
+            else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true)
+            palmDetector.detect(upright).also { if (upright !== raw) upright.recycle(); raw.recycle() }
+        } catch (e: Throwable) {
+            // anche gli errori della libreria nativa (es. inizializzazione fallita): il palmo si spegne, la fotocamera resta
+            palmBroken = true
+            if (BuildConfig.PALM_PROBE) _palmProbe.value = "Palmo: errore ${e.javaClass.simpleName}"
+            return
+        }
+        if (palmEnabled && palmVote.add(result.open)) {
+            palmVote.reset()
+            _palm.tryEmit(Unit)
+        }
+        if (BuildConfig.PALM_PROBE) {
+            probeVote.addLast(result.open)
+            if (probeVote.size > 5) probeVote.removeFirst()
+            _palmProbe.value = (if (result.open) "Palmo: SÌ" else "Palmo: no") +
+                " · ${result.gesture ?: "nessuna mano"} ${"%.2f".format(result.score)} · ${probeVote.count { it }}/5"
+        }
+    }
+
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        palmDetector.close()
         detector.close()
         executor.shutdown()
     }
@@ -120,6 +173,7 @@ class LiveBodyChecker @Inject constructor() : ImageAnalysis.Analyzer {
 
     internal companion object {
         const val MIN_INTERVAL_MS = 500L
+        const val PALM_INTERVAL_MS = 200L
         const val SUBSAMPLE = 2
         const val MASK_GROW = 0.15 // TARABILE: allargamento totale del rettangolo dei landmark (metà per lato)
         const val LIVE_SHADOW_NOTE = " (stima dal vivo: conta anche il contorno)"

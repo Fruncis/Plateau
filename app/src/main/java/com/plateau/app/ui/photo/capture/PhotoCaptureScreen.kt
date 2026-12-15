@@ -81,6 +81,7 @@ import com.plateau.app.ui.components.PlateauSecondaryButton
 import com.plateau.app.ui.components.SegmentedPill
 import com.plateau.app.ui.components.glass
 import com.plateau.app.ui.icons.PlateauIcons
+import com.plateau.app.BuildConfig
 import com.plateau.app.ui.theme.Motion
 import com.plateau.app.ui.theme.NumberCountdown
 import com.plateau.app.ui.theme.PlateauTheme
@@ -139,6 +140,7 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
         }
     }
     LaunchedEffect(checks) { viewModel.onChecks(checks, SystemClock.elapsedRealtime()) }
+    val palmProbe by viewModel.liveChecker.palmProbe.collectAsState()
     val captured by rememberUpdatedState(onCaptured)
     LaunchedEffect(state) {
         if (state is CaptureState.Done) captured(viewModel.pose.value)
@@ -166,6 +168,7 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
         onGallery = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onRetryPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
         onDismissError = viewModel::dismissError,
+        palmProbe = palmProbe.takeIf { BuildConfig.PALM_PROBE },
         cameraPreview = {
             CameraPreview(lensFacing, imageCapture, viewModel.liveChecker, onLensUnavailable = { lensFacing = it }, modifier = Modifier.fillMaxSize())
         },
@@ -190,6 +193,7 @@ fun PhotoCaptureContent(
     onGallery: () -> Unit,
     onRetryPermission: () -> Unit,
     onDismissError: () -> Unit,
+    palmProbe: String? = null,
     cameraPreview: @Composable BoxScope.() -> Unit = {},
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -201,6 +205,7 @@ fun PhotoCaptureContent(
             // anteprima a tutto schermo: i controlli ci stanno sopra, così ti vedi mentre li sistemi
             Viewfinder(
                 countdown = (state as? CaptureState.Countdown)?.n,
+                palmSeen = shutterMode == ShutterMode.PALM,
                 showCamera = permission == CameraPermission.Granted,
                 onCancelCountdown = onCancelCountdown,
                 cameraPreview = cameraPreview,
@@ -213,6 +218,12 @@ fun PhotoCaptureContent(
                 if (permission == CameraPermission.Granted) {
                     CircleIconButton(PlateauIcons.CameraSwitch, contentDescription = switchLabel, onClick = { if (!busy) onSwitchCamera() })
                 }
+            }
+            if (palmProbe != null) {
+                Text(
+                    palmProbe, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs).glass(MaterialTheme.shapes.medium).padding(Spacing.sm),
+                )
             }
             when (permission) {
                 CameraPermission.Denied -> {
@@ -262,7 +273,7 @@ fun PhotoCaptureContent(
 }
 
 @Composable
-private fun Viewfinder(countdown: Int?, showCamera: Boolean, onCancelCountdown: () -> Unit, cameraPreview: @Composable BoxScope.() -> Unit) {
+private fun Viewfinder(countdown: Int?, palmSeen: Boolean, showCamera: Boolean, onCancelCountdown: () -> Unit, cameraPreview: @Composable BoxScope.() -> Unit) {
     // durante il conto un tocco ovunque sull'anteprima lo annulla
     val cancel = if (countdown != null) {
         Modifier.clickable(onClickLabel = "Annulla il conto alla rovescia", onClick = onCancelCountdown)
@@ -276,12 +287,25 @@ private fun Viewfinder(countdown: Int?, showCamera: Boolean, onCancelCountdown: 
             modifier = Modifier.fillMaxHeight(OutlineHeightFraction).aspectRatio(OutlineAspect),
         )
         if (countdown != null) {
-            Text(
-                countdown.toString(),
-                style = NumberCountdown,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.glass(MaterialTheme.shapes.extraLarge).padding(horizontal = Spacing.xxxl),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                // modo "Con la mano": il conto è partito perché il palmo è stato visto
+                if (palmSeen) {
+                    Row(
+                        Modifier.glass(MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        Icon(PlateauIcons.Hand, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Size.icon))
+                        Text("Palmo visto", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                Text(
+                    countdown.toString(),
+                    style = NumberCountdown,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.glass(MaterialTheme.shapes.extraLarge).padding(horizontal = Spacing.xxxl),
+                )
+            }
         }
     }
 }

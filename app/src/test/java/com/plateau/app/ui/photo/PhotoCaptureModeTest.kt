@@ -53,10 +53,12 @@ class PhotoCaptureModeTest {
     private val ok = listOf(CaptureCheck("light", "Luce", CheckStatus.OK, ""), CaptureCheck("framing", "Corpo", CheckStatus.OK, ""))
     private val fail = listOf(CaptureCheck("light", "Luce", CheckStatus.FAIL, ""), CaptureCheck("framing", "Corpo", CheckStatus.OK, ""))
 
+    private val palmEvents = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()) }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn palmEvents }
         vm = PhotoCaptureViewModel(
             ApplicationProvider.getApplicationContext(), mock<BodyPhotoRepository>(), checker, SavedStateHandle(), store, beeper,
         )
@@ -81,7 +83,7 @@ class PhotoCaptureModeTest {
             onBlocking { analyze(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.anyOrNull()) } doReturn null
         }
         val repo = BodyPhotoRepository(context, db, analyzer)
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()) }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow() }
         val replacing = PhotoCaptureViewModel(
             context, repo, checker, SavedStateHandle(mapOf(PhotoCaptureViewModel.ARG_REPLACE to "s1")), store, beeper,
         )
@@ -179,7 +181,7 @@ class PhotoCaptureModeTest {
     fun modeIsRemembered() = runTest(dispatcher) {
         // il file DataStore su Windows a volte non si rinomina in tempo: qui conta che il ViewModel chieda il salvataggio
         val spyStore = mock<ShutterModeStore> { on { mode } doReturn kotlinx.coroutines.flow.flowOf(ShutterMode.MANUAL) }
-        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()) }
+        val checker = mock<LiveBodyChecker> { on { checks } doReturn MutableStateFlow(emptyList()); on { palm } doReturn kotlinx.coroutines.flow.MutableSharedFlow() }
         val remembering = PhotoCaptureViewModel(
             ApplicationProvider.getApplicationContext(), mock<BodyPhotoRepository>(), checker, SavedStateHandle(), spyStore, beeper,
         )
@@ -187,6 +189,14 @@ class PhotoCaptureModeTest {
         remembering.selectMode(ShutterMode.PALM)
         advanceUntilIdle()
         org.mockito.kotlin.verifyBlocking(spyStore, org.mockito.Mockito.timeout(5_000)) { set(ShutterMode.PALM) }
+    }
+
+    @Test
+    fun palmSeenByCameraStartsCountdown() = runTest(dispatcher) {
+        mode(ShutterMode.PALM)
+        palmEvents.tryEmit(Unit)
+        runCurrent()
+        assertEquals(CaptureState.Countdown(5), vm.state.value)
     }
 
     @Test

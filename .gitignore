@@ -46,4 +46,4 @@ out/
 
 # Test reports
 **/test-results/
-**/coverage/
+**/coverage/build-prova/

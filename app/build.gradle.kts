@@ -18,6 +18,8 @@ android {
         versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
             .standardOutput.asText.get().trim().toInt()
         versionName = providers.gradleProperty("versionName").getOrElse("1.0")
+        // -PpalmProbe=true: build di prova che scrive sulla fotocamera se vede il palmo (mai nelle release pubblicate)
+        buildConfigField("boolean", "PALM_PROBE", providers.gradleProperty("palmProbe").getOrElse("false"))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -26,6 +28,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -148,6 +151,7 @@ dependencies {
 
     // CameraX
     implementation("androidx.camera:camera-core:$camerax_version")
+    implementation("com.google.mediapipe:tasks-vision:1.0.0") // dalla 1.1 include LiteRT-LM (+77 MB) che qui non serve
     implementation("androidx.camera:camera-camera2:$camerax_version")
     implementation("androidx.camera:camera-lifecycle:$camerax_version")
     implementation("androidx.camera:camera-view:$camerax_version")

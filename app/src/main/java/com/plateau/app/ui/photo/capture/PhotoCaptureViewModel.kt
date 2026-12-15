@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import android.os.SystemClock
+import kotlinx.coroutines.flow.combine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.body.LiveBodyChecker
@@ -106,6 +108,12 @@ class PhotoCaptureViewModel @Inject constructor(
             val saved = runCatching { modeStore.mode.first() }.getOrNull() ?: return@launch
             if (!modeChosen) _shutterMode.value = saved
         }
+        // il palmo si cerca solo quando serve: modo "Con la mano" e nessuno scatto in corso
+        viewModelScope.launch {
+            combine(_shutterMode, _state) { m, s -> m == ShutterMode.PALM && s is CaptureState.Idle }
+                .collect { liveChecker.palmEnabled = it }
+        }
+        viewModelScope.launch { liveChecker.palm.collect { onPalm(SystemClock.elapsedRealtime()) } }
     }
 
     fun selectPose(pose: CapturePose) {

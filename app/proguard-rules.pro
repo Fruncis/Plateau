@@ -40,3 +40,11 @@
 # ML Kit (posa e segmentazione) carica i componenti per riflessione: R8 li toglierebbe
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_** { *; }
+
+# MediaPipe (palmo): JNI e protobuf letti per riflessione
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+# Flogger (log di MediaPipe) cerca il chiamante nello stack: senza i nomi originali va in crash all'avvio del grafo
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**

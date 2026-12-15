@@ -154,7 +154,9 @@ fun PhotoCaptureScreen(viewModel: PhotoCaptureViewModel, onBack: () -> Unit, onC
     // Durante l'analisi il tasto indietro non fa nulla: si esce a salvataggio finito.
     BackHandler(enabled = state is CaptureState.Analyzing) {}
 
+    val palmStarted by viewModel.palmStarted.collectAsState()
     PhotoCaptureContent(
+        palmStarted = palmStarted,
         pose = pose,
         checks = checks,
         state = state,
@@ -200,6 +202,7 @@ fun PhotoCaptureContent(
     onRetryPermission: () -> Unit,
     onDismissError: () -> Unit,
     palmProbe: String? = null,
+    palmStarted: Boolean = false,
     cameraPreview: @Composable BoxScope.() -> Unit = {},
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -211,7 +214,7 @@ fun PhotoCaptureContent(
             // anteprima a tutto schermo: i controlli ci stanno sopra, così ti vedi mentre li sistemi
             Viewfinder(
                 countdown = (state as? CaptureState.Countdown)?.n,
-                palmSeen = shutterMode == ShutterMode.PALM,
+                palmSeen = palmStarted,
                 showCamera = permission == CameraPermission.Granted,
                 onCancelCountdown = onCancelCountdown,
                 cameraPreview = cameraPreview,

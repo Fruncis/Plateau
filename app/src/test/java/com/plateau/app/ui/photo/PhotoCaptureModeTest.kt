@@ -150,12 +150,17 @@ class PhotoCaptureModeTest {
     }
 
     @Test
-    fun palmIgnoredOutsidePalmMode() = runTest(dispatcher) {
+    fun palmStartsCountdownInEveryMode() = runTest(dispatcher) {
+        // Manuale
         vm.onPalm(0)
+        runCurrent()
+        assertEquals(CaptureState.Countdown(5), vm.state.value)
+        vm.cancelCountdown()
+        // Tutto a posto, anche con il conto in pausa
         mode(ShutterMode.WHEN_READY)
         vm.onPalm(10)
         runCurrent()
-        assertEquals(CaptureState.Idle, vm.state.value)
+        assertEquals(CaptureState.Countdown(5), vm.state.value)
     }
 
     @Test

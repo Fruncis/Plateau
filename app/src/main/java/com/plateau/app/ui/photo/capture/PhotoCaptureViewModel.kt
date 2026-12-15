@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import android.os.SystemClock
-import kotlinx.coroutines.flow.combine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.body.LiveBodyChecker
@@ -75,6 +74,10 @@ class PhotoCaptureViewModel @Inject constructor(
     private val _shutterMode = MutableStateFlow(ShutterMode.MANUAL)
     val shutterMode: StateFlow<ShutterMode> = _shutterMode.asStateFlow()
 
+    private val _palmStarted = MutableStateFlow(false)
+    /** true se il conto in corso è partito dal palmo aperto ("Palmo visto"). */
+    val palmStarted: StateFlow<Boolean> = _palmStarted.asStateFlow()
+
     /** Da quando (ms) i controlli sono tutti OK di fila; null se ora non lo sono. */
     private var allOkSince: Long? = null
     private var modeChosen = false
@@ -108,10 +111,9 @@ class PhotoCaptureViewModel @Inject constructor(
             val saved = runCatching { modeStore.mode.first() }.getOrNull() ?: return@launch
             if (!modeChosen) _shutterMode.value = saved
         }
-        // il palmo si cerca solo quando serve: modo "Con la mano" e nessuno scatto in corso
+        // il palmo aperto fa partire il conto in ogni modo: si cerca quando nessuno scatto è in corso
         viewModelScope.launch {
-            combine(_shutterMode, _state) { m, s -> m == ShutterMode.PALM && s is CaptureState.Idle }
-                .collect { liveChecker.palmEnabled = it }
+            _state.collect { s -> liveChecker.palmEnabled = s is CaptureState.Idle || s is CaptureState.Paused }
         }
         viewModelScope.launch { liveChecker.palm.collect { onPalm(SystemClock.elapsedRealtime()) } }
         // riconoscitore guasto: si torna a Manuale (senza salvarlo) e lo si dice
@@ -172,11 +174,13 @@ class PhotoCaptureViewModel @Inject constructor(
         if (nowMs - since >= READY_MS && (s is CaptureState.Idle || s is CaptureState.Paused)) startCountdown()
     }
 
-    /** Palmo aperto visto dalla fotocamera: parte il conto, solo nel modo "Con la mano". */
+    /** Palmo aperto visto dalla fotocamera: parte il conto, in ogni modo (anche con il conto in pausa). */
     @Suppress("UNUSED_PARAMETER")
     fun onPalm(nowMs: Long) {
-        if (_shutterMode.value != ShutterMode.PALM || _state.value !is CaptureState.Idle) return
-        startCountdown()
+        val s = _state.value
+        if (s !is CaptureState.Idle && s !is CaptureState.Paused) return
+        allOkSince = null
+        startCountdown(byPalm = true)
     }
 
     /** Ferma il conto (tocco sull'anteprima, cambio di posa o di fotocamera) e torna in attesa. */
@@ -191,8 +195,9 @@ class PhotoCaptureViewModel @Inject constructor(
         _state.value = next
     }
 
-    private fun startCountdown() {
+    private fun startCountdown(byPalm: Boolean = false) {
         if (!inFlight.compareAndSet(false, true)) return
+        _palmStarted.value = byPalm
         countdownJob = viewModelScope.launch {
             for (n in TIMER_SECONDS downTo 1) {
                 _state.value = CaptureState.Countdown(n)

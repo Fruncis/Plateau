@@ -75,4 +75,12 @@ class WheelPickerTest {
         compose.waitForIdle()
         assertEquals(5, got)
     }
+
+    @Test
+    fun birthYearOutsideRangeIsReportedAsShown() {
+        var got = -1
+        compose.setContent { PlateauTheme { BirthYearWheel(2014, 1930..2012, 2026, { got = it }) } }
+        compose.waitForIdle()
+        assertEquals(2012, got)
+    }
 }

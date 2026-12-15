@@ -254,7 +254,8 @@ fun PhotoCaptureContent(
                             PlateauButton(
                                 "Scatta",
                                 onClick = onShoot,
-                                enabled = !busy && permission == CameraPermission.Granted,
+                                // durante il conto resta attivo: scatta subito
+                                enabled = (!busy || state is CaptureState.Countdown) && permission == CameraPermission.Granted,
                                 icon = PlateauIcons.Camera,
                                 modifier = Modifier.weight(1f),
                             )

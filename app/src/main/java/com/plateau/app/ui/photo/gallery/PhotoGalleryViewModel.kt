@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.plateau.app.data.repository.BodyPhotoRepository
 import com.plateau.app.data.repository.PhotoReport
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,7 +42,15 @@ class PhotoGalleryViewModel @Inject constructor(
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     fun delete(photoId: String) {
-        viewModelScope.launch { repository.deletePhoto(photoId) }
+        viewModelScope.launch {
+            try {
+                repository.deletePhoto(photoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = DELETE_FAILED
+            }
+        }
     }
 
     fun replaceFromGallery(photoId: String, uri: Uri) {
@@ -64,4 +73,8 @@ class PhotoGalleryViewModel @Inject constructor(
     }
 
     fun dismissError() { _error.value = null }
+
+    companion object {
+        const val DELETE_FAILED = "Non sono riuscito a eliminare la foto. Riprova."
+    }
 }

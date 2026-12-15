@@ -10,8 +10,6 @@ import androidx.compose.runtime.setValue
 import com.plateau.app.ui.components.BirthYearWheel
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.glass
-import com.plateau.app.ui.photo.BIRTH_YEAR_MIN
-import com.plateau.app.ui.photo.MIN_AGE_YEARS
 import java.util.Calendar
 import com.plateau.app.ui.components.LocalWorkoutBarInset
 import androidx.compose.ui.unit.dp
@@ -210,7 +208,7 @@ private fun YearField(value: String, onValue: (String) -> Unit, modifier: Modifi
     if (open) {
         var year by remember { mutableIntStateOf(value.toIntOrNull() ?: (currentYear - 30)) }
         FilterSheet(title = "Anno di nascita", onDismiss = { open = false }, fullHeight = true) {
-            BirthYearWheel(year, BIRTH_YEAR_MIN..(currentYear - MIN_AGE_YEARS), currentYear, { year = it }, Modifier.align(Alignment.CenterHorizontally))
+            BirthYearWheel(year, (currentYear - ProfileValidator.MAX_AGE)..(currentYear - ProfileValidator.MIN_AGE), currentYear, { year = it }, Modifier.align(Alignment.CenterHorizontally))
             Text("Parte dal tuo anno; se manca, da 30 anni fa.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PlateauButton("Fatto", onClick = { onValue(year.toString()); open = false }, modifier = Modifier.fillMaxWidth())
         }

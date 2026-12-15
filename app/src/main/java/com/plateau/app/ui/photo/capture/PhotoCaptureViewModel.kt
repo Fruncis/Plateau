@@ -146,6 +146,8 @@ class PhotoCaptureViewModel @Inject constructor(
     /** Ogni nuovo esito dei controlli dal vivo, con l'ora del fotogramma ([nowMs], orologio monotono). */
     fun onChecks(checks: List<CaptureCheck>, nowMs: Long) {
         if (_shutterMode.value != ShutterMode.WHEN_READY) return
+        // orario e posa non si sistemano stando davanti al telefono: contano luce, ombre, esposizione, inquadratura, distanza
+        val checks = checks.filter { it.id !in NOT_FOR_READY }
         val allOk = checks.isNotEmpty() && checks.all { it.status == CheckStatus.OK }
         if (!allOk) {
             allOkSince = null
@@ -268,6 +270,7 @@ class PhotoCaptureViewModel @Inject constructor(
     companion object {
         const val ARG_POSE = "pose"
         const val ARG_REPLACE = "replace"
+        private val NOT_FOR_READY = setOf("time", "pose")
         const val DEFAULT_GOAL = "BULK"
         const val TIMER_SECONDS = 5
         /** Tutto a posto per almeno 1 s di fila prima di far partire il conto. */

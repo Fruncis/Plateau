@@ -200,6 +200,17 @@ class PhotoCaptureModeTest {
     }
 
     @Test
+    fun whenReadyIgnoresTimeOfDayAndPose() = runTest(dispatcher) {
+        mode(ShutterMode.WHEN_READY)
+        // ora diversa dall'ultima foto: non si sistema stando davanti al telefono
+        val offHours = ok + CaptureCheck("time", "Orario", CheckStatus.FAIL, "") + CaptureCheck("pose", "Posa", CheckStatus.WARN, "")
+        vm.onChecks(offHours, 0)
+        vm.onChecks(offHours, 1_000)
+        runCurrent()
+        assertEquals(CaptureState.Countdown(5), vm.state.value)
+    }
+
+    @Test
     fun beeperTicksFiveTimesThenShutter() = runTest(dispatcher) {
         mode(ShutterMode.PALM)
         vm.onPalm(0)

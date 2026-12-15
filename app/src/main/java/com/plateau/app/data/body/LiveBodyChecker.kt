@@ -73,10 +73,12 @@ class LiveBodyChecker @Inject constructor(private val palmDetector: PalmDetector
 
     /** Cerca il palmo aperto (modo "Con la mano", in attesa). Spento: nessun costo. */
     @Volatile var palmEnabled: Boolean = false
-        set(value) { field = value; if (!value) palmVote.reset() }
+        // il voto vive sul thread dell'analisi: qui si chiede solo di azzerarlo, lo fa checkPalm
+        set(value) { field = value; if (!value) palmResetPending = true }
 
     private val palmVote = PalmVote()
     @Volatile private var palmBroken = false
+    @Volatile private var palmResetPending = false
     private var lastPalm = 0L
     private val _palm = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** Un evento ogni volta che il palmo è visto in 3 degli ultimi 5 controlli. */
@@ -149,6 +151,10 @@ class LiveBodyChecker @Inject constructor(private val palmDetector: PalmDetector
             palmBroken = true
             if (BuildConfig.PALM_PROBE) _palmProbe.value = "Palmo: errore ${e.javaClass.simpleName}"
             return
+        }
+        if (palmResetPending) {
+            palmResetPending = false
+            palmVote.reset()
         }
         if (palmEnabled && palmVote.add(result.open)) {
             palmVote.reset()

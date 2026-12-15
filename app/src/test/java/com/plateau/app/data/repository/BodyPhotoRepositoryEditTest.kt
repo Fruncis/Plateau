@@ -44,6 +44,8 @@ class BodyPhotoRepositoryEditTest {
     /** Ogni chiamata all'analisi: il riferimento ricevuto (hourOfDay = data della foto di riferimento). */
     private val references = mutableListOf<CaptureConditions?>()
     private var analyzerReturnsNull = false
+    /** Dalla chiamata numero N in poi l'analisi lancia un'eccezione (0 = mai). */
+    private var throwFromCall = 0
     private val dir get() = File(context.filesDir, "body_photos")
 
     @Before
@@ -52,6 +54,7 @@ class BodyPhotoRepositoryEditTest {
         val analyzer = mock<BodyImageAnalyzer> {
             onBlocking { analyze(any(), any(), any(), anyOrNull()) } doAnswer { inv ->
                 references += inv.getArgument<CaptureConditions?>(3)
+                if (throwFromCall in 1..references.size) throw IllegalStateException("analisi rotta")
                 if (analyzerReturnsNull) null else result(hour = 99)
             }
         }
@@ -107,6 +110,15 @@ class BodyPhotoRepositoryEditTest {
         assertEquals("front", now.pose)
         assertNotEquals(old.filePath, now.filePath)
         assertTrue(File(now.filePath).exists())
+        assertFalse(File(old.filePath).exists())
+    }
+
+    @Test
+    fun replaceSucceedsWhenNextReanalysisThrows() = runBlocking {
+        val old = seed()[1]
+        throwFromCall = 2 // la foto sostituita si analizza, la successiva no
+        val r = repo.replacePhoto("p2", bitmap())
+        assertTrue(r.isSuccess)
         assertFalse(File(old.filePath).exists())
     }
 

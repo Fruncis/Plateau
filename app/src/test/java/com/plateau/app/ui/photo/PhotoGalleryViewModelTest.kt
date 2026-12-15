@@ -23,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
@@ -66,6 +67,18 @@ class PhotoGalleryViewModelTest {
         vm.delete("b")
         val left = withTimeout(5_000) { vm.groups.first { g -> g.flatMap { it.second }.size == 1 } }
         assertEquals("a", left.single().second.single().photo.id)
+    }
+
+    @Test
+    fun deleteFailureShowsErrorInsteadOfCrashing() = runBlocking {
+        val broken = mock<BodyPhotoRepository> {
+            on { observeReports() } doReturn kotlinx.coroutines.flow.flowOf(emptyList())
+            onBlocking { deletePhoto(any()) } doAnswer { throw IllegalStateException("disco pieno") }
+        }
+        val failing = PhotoGalleryViewModel(broken, mock())
+        failing.delete("a")
+        val message = withTimeout(5_000) { failing.error.first { it != null } }
+        assertEquals(PhotoGalleryViewModel.DELETE_FAILED, message)
     }
 
     @Test

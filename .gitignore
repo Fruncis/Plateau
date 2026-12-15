@@ -46,4 +46,7 @@ out/
 
 # Test reports
 **/test-results/
-**/coverage/build-prova/
+**/coverage/
+
+# Build di prova (mai nel repo)
+build-prova/

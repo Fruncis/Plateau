@@ -132,7 +132,8 @@ class BodyPhotoRepository @Inject constructor(
                 file?.let { f -> runCatching { withContext(Dispatchers.IO) { f.delete() } } }
                 return@withContext Result.failure(IllegalStateException(SAVE_FAILED, e))
             }
-            photoDao.getNextByPose(old.pose, old.date)?.let { reanalyze(it) }
+            // la foto è già sostituita: se la successiva non si rianalizza resta la sua analisi vecchia
+            runCatching { photoDao.getNextByPose(old.pose, old.date)?.let { reanalyze(it) } }
             // il file vecchio può già mancare: delete() allora torna false e va bene così
             withContext(Dispatchers.IO) { File(old.filePath).delete() }
             Result.success(PhotoReport(updated, result))
@@ -143,9 +144,12 @@ class BodyPhotoRepository @Inject constructor(
         val photo = photoDao.getById(photoId) ?: return
         // prima la riga (l'analisi va via in cascata), poi il file: mai una riga che punta a un file sparito
         photoDao.deleteById(photoId)
-        withContext(Dispatchers.IO) { File(photo.filePath).delete() }
-        // la successiva della stessa posa perde il suo riferimento: si confronta con la nuova precedente
-        photoDao.getNextByPose(photo.pose, photo.date)?.let { reanalyze(it) }
+        // uscire dalla schermata non lascia la foto sul disco né la successiva con il confronto sbagliato
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { File(photo.filePath).delete() }
+            // la successiva della stessa posa perde il suo riferimento: si confronta con la nuova precedente
+            runCatching { photoDao.getNextByPose(photo.pose, photo.date)?.let { reanalyze(it) } }
+        }
     }
 
     /** Rifà l'analisi di una foto già salvata. Se il file non si legge o l'analisi fallisce, resta quella vecchia. */

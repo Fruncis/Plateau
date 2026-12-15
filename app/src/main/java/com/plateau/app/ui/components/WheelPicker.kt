@@ -175,6 +175,9 @@ fun TimeWheels(minuteOfDay: Int, onChange: (Int) -> Unit, modifier: Modifier = M
 fun BirthYearWheel(year: Int?, range: IntRange, currentYear: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     val years = remember(range) { range.toList() }
     val shown = years[nearestIndex(years, year ?: (currentYear - 30))]
+    val report by rememberUpdatedState(onChange)
+    // un anno mancante o fuori intervallo diventa quello mostrato: niente valore nascosto diverso da quello visto
+    LaunchedEffect(year, shown) { if (year != shown) report(shown) }
     WheelPicker(years, shown, onChange, label = "Anno di nascita", modifier = modifier, width = Size.wheelRow * 3)
 }
 

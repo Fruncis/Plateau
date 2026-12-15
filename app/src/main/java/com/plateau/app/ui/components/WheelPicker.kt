@@ -89,6 +89,7 @@ fun WheelPicker(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val pick by rememberUpdatedState(onSelected)
+    val current by rememberUpdatedState(values[selectedIndex])
 
     // con il margine di 2 righe sopra, la riga al centro è la prima visibile (o la successiva, oltre metà riga)
     val centered by remember {
@@ -97,7 +98,7 @@ fun WheelPicker(
     LaunchedEffect(state) {
         snapshotFlow { centered }.distinctUntilChanged().collect { i ->
             val v = values[i.mod(size)]
-            if (v != values[selectedIndex]) {
+            if (v != current) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 pick(v)
             }

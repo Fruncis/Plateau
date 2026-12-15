@@ -192,7 +192,7 @@ private fun ReminderTimeSheet(title: String, minute: Int, rejectedMessage: Strin
     var value by remember { mutableIntStateOf(minute / 60 * 60 + (0..55 step 5).toList().let { it[nearestIndex(it, minute % 60)] }) }
     var rejected by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    FilterSheet(title = title, onDismiss = onDismiss) {
+    FilterSheet(title = title, onDismiss = onDismiss, fullHeight = true) {
         TimeWheels(value, { value = it; rejected = false }, Modifier.align(Alignment.CenterHorizontally))
         Text("Scorri le rotelle. I minuti vanno di 5 in 5.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         if (rejected) Text(rejectedMessage, style = MaterialTheme.typography.bodySmall, color = c.error)

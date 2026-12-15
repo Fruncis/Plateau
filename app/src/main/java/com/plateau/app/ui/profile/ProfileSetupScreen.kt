@@ -193,19 +193,23 @@ private fun YearField(value: String, onValue: (String) -> Unit, modifier: Modifi
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text("Anno di nascita", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value.ifEmpty { "–" },
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (value.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().heightIn(min = Size.minTouch).glass(MaterialTheme.shapes.medium)
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = Size.minTouch).glass(MaterialTheme.shapes.medium)
                 .clickable(onClickLabel = "Scegli l'anno di nascita") { open = true }
                 .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        )
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                value.ifEmpty { "–" },
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (value.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
     if (open) {
         var year by remember { mutableIntStateOf(value.toIntOrNull() ?: (currentYear - 30)) }
-        FilterSheet(title = "Anno di nascita", onDismiss = { open = false }) {
+        FilterSheet(title = "Anno di nascita", onDismiss = { open = false }, fullHeight = true) {
             BirthYearWheel(year, BIRTH_YEAR_MIN..(currentYear - MIN_AGE_YEARS), currentYear, { year = it }, Modifier.align(Alignment.CenterHorizontally))
             Text("Parte dal tuo anno; se manca, da 30 anni fa.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PlateauButton("Fatto", onClick = { onValue(year.toString()); open = false }, modifier = Modifier.fillMaxWidth())

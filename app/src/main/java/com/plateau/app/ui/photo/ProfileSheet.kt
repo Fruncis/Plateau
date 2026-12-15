@@ -40,7 +40,7 @@ fun ProfileSheet(
     onSave: (heightCm: Double, weightKg: Double, birthYear: Int, sexMale: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    FilterSheet(title = "I tuoi dati", onDismiss = onDismiss) {
+    FilterSheet(title = "I tuoi dati", onDismiss = onDismiss, fullHeight = true) {
         ProfileSheetContent(profile, currentYear, saveError, onSave)
     }
 }

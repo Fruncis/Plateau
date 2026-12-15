@@ -157,12 +157,17 @@ fun ValueStepper(
     }
 }
 
-/** Pannello filtri che sale dal basso (Scopri, Progressi). Sfondo scurito, raggio 32 dp. */
+/**
+ * Pannello filtri che sale dal basso (Scopri, Progressi). Sfondo scurito, raggio 32 dp.
+ * [fullHeight]: si apre già alla sua altezza piena, così un trascinamento verso l'alto va al contenuto
+ * (le rotelle) invece di allargare il pannello.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun FilterSheet(title: String, onDismiss: () -> Unit, fullHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight),
         shape = MaterialTheme.shapes.extraLarge,
         // Fondo dello sfondo (non bianco pieno): il vetro dei campi e dei bottoni resta visibile
         containerColor = MaterialTheme.colorScheme.background,

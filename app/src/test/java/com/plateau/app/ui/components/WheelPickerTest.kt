@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.plateau.app.ui.theme.PlateauTheme
 import com.plateau.app.ui.theme.Size
@@ -55,5 +56,23 @@ class WheelPickerTest {
         }
         compose.waitForIdle()
         assertEquals(6, got)
+    }
+
+    @Test
+    fun swipeBackReturnsToStart() {
+        var got = -1
+        compose.setContent {
+            PlateauTheme {
+                var sel by remember { mutableIntStateOf(5) }
+                WheelPicker((0..9).toList(), sel, onSelected = { got = it; sel = it }, label = "Ore")
+            }
+        }
+        val row = with(compose.density) { Size.wheelRow.toPx() }
+        compose.onNodeWithContentDescription("Ore").performTouchInput { swipeUp(startY = centerY, endY = centerY - row, durationMillis = 800) }
+        compose.waitForIdle()
+        assertEquals(6, got)
+        compose.onNodeWithContentDescription("Ore").performTouchInput { swipeDown(startY = centerY, endY = centerY + row, durationMillis = 800) }
+        compose.waitForIdle()
+        assertEquals(5, got)
     }
 }

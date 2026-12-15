@@ -66,16 +66,13 @@ class PhotoViewModel @Inject constructor(
     private val _kcal = MutableStateFlow<KcalAdvice?>(null)
     val kcal: StateFlow<KcalAdvice?> = _kcal
 
-    init { refreshKcal() }
+    // l'obiettivo si sceglie nel Profilo: a ogni cambio le calorie si ricalcolano (la prima emissione fa il calcolo iniziale)
+    init { viewModelScope.launch { goalRepository.observeCurrent().collect { refreshKcal() } } }
 
     private fun refreshKcal() {
         viewModelScope.launch {
             _kcal.value = try { kcalAdvice.advice() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         }
-    }
-
-    fun selectGoal(goal: GoalType) {
-        viewModelScope.launch { goalRepository.set(goal); _kcal.value = kcalAdvice.advice() }
     }
 
     fun selectPose(pose: CapturePose) {

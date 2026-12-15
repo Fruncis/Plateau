@@ -247,13 +247,7 @@ fun AppNavHost(
                 )
             }
             composable(Destination.Progress.route) {
-                val goalVm = hiltViewModel<GoalViewModel>()
-                val goal by goalVm.goal.collectAsState()
-                ProgressScreen(
-                    viewModel = hiltViewModel<ProgressViewModel>(),
-                    goal = goal,
-                    onGoal = goalVm::select,
-                )
+                ProgressScreen(viewModel = hiltViewModel<ProgressViewModel>())
             }
             composable(Destination.Photo.route) { entry ->
                 val photoViewModel = hiltViewModel<PhotoViewModel>()

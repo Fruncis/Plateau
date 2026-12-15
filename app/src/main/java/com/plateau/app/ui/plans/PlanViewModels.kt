@@ -89,9 +89,12 @@ fun defaultWeekdays(count: Int): List<Int> = when (count) {
 }
 
 @HiltViewModel
-class NewPlanViewModel @Inject constructor(private val repository: PlanRepository) : ViewModel() {
-    /** Crea la scheda e ritorna il suo id a [onCreated] (per aprire subito Modifica scheda). */
-    fun create(name: String, goal: String, days: List<Pair<String, Int?>>, activate: Boolean, onCreated: (String) -> Unit) {
-        viewModelScope.launch { onCreated(repository.createPlan(name, goal, days, activate)) }
+class NewPlanViewModel @Inject constructor(
+    private val repository: PlanRepository,
+    private val goalRepository: com.plateau.app.data.repository.GoalRepository,
+) : ViewModel() {
+    /** Crea la scheda con l'obiettivo del Profilo e ritorna il suo id a [onCreated] (per aprire subito Modifica scheda). */
+    fun create(name: String, days: List<Pair<String, Int?>>, activate: Boolean, onCreated: (String) -> Unit) {
+        viewModelScope.launch { onCreated(repository.createPlan(name, goalRepository.currentOnce().name, days, activate)) }
     }
 }

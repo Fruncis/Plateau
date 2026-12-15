@@ -91,7 +91,6 @@ import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.GlowMood
-import com.plateau.app.ui.components.GoalToggle
 import com.plateau.app.ui.components.MiniBar
 import com.plateau.app.ui.components.OrbIcon
 import com.plateau.app.ui.components.PlateauButton
@@ -150,7 +149,6 @@ internal data class PhotoActions(
     val onEditProfile: () -> Unit = {},
     val onDeletePhoto: (String) -> Unit = {},
     val onCompareWith: (String) -> Unit = {},
-    val onGoal: (GoalType) -> Unit = {},
     val onTrainMuscle: (String) -> Unit = {},
     val onOpenGallery: () -> Unit = {},
     val onReplacePhoto: (String) -> Unit = {},
@@ -193,7 +191,6 @@ fun PhotoScreen(
             onEditProfile = { saveError = null; showProfile = true },
             onDeletePhoto = viewModel::deletePhoto,
             onCompareWith = viewModel::compareWith,
-            onGoal = viewModel::selectGoal,
             onTrainMuscle = onOpenDiscover,
             onOpenGallery = onOpenGallery,
             onReplacePhoto = onReplacePhoto,
@@ -651,7 +648,6 @@ private fun BodyCard(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?, act
             }
         }
         SectionLabel("Calorie per l'obiettivo", Modifier.padding(top = Spacing.xs))
-        GoalToggle(goal, actions.onGoal)
         KcalCard(kcal, onEditProfile = actions.onEditProfile)
     }
 }

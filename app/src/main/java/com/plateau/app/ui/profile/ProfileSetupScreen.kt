@@ -47,6 +47,8 @@ import com.plateau.app.ui.components.ChoiceTile
 import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.GlassCard
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.plateau.app.ui.progress.GoalViewModel
+import com.plateau.app.ui.components.GoalToggle
 import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.LevelTiles
@@ -89,6 +91,7 @@ private fun ProfileSetupContent(state: ProfileSetupUiState, vm: ProfileSetupView
         override fun save() = vm.save()
     },
     onBack,
+    goal = { GoalSection(hiltViewModel()) },
     reminders = { RemindersSection(hiltViewModel()) },
     asTab = asTab,
 )
@@ -99,6 +102,7 @@ internal fun ProfileSetupBody(
     actions: ProfileActions,
     onBack: (() -> Unit)? = null,
     asTab: Boolean = false,
+    goal: (@Composable () -> Unit)? = null,
     reminders: (@Composable () -> Unit)? = null,
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -156,6 +160,7 @@ internal fun ProfileSetupBody(
                         }
                     }
                 }
+                if (goal != null) item { goal() }
                 if (reminders != null) item { reminders() }
             }
             PlateauButton(
@@ -164,6 +169,21 @@ internal fun ProfileSetupBody(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
             )
         }
+    }
+}
+
+/** Volume o Definizione: si sceglie solo qui e vale per calorie, Progressi e nuove schede. Si salva al tocco. */
+@Composable
+private fun GoalSection(viewModel: GoalViewModel) {
+    val goal by viewModel.goal.collectAsState()
+    GlassCard(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        CardTitle("Obiettivo", OrbTone.Ember)
+        GoalToggle(goal, viewModel::select)
+        Text(
+            "Vale per le calorie, i Progressi e le nuove schede.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

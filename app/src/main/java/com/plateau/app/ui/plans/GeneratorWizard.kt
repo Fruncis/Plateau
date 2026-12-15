@@ -53,7 +53,6 @@ import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.GlowMood
-import com.plateau.app.ui.components.GoalToggle
 import com.plateau.app.ui.components.LevelTiles
 import com.plateau.app.ui.components.MultiChoiceChips
 import com.plateau.app.ui.components.PlateauButton
@@ -103,7 +102,6 @@ fun GeneratorWizard(viewModel: GeneratorViewModel, onDone: () -> Unit) {
             onToggleMuscle = viewModel::toggleMuscle,
             onLevel = viewModel::setLevel,
             onToggleEquipment = viewModel::toggleEquipment,
-            onGoal = viewModel::setGoal,
             onSave = viewModel::save,
             onAddEquipment = viewModel::addEquipmentAndRegenerate,
             onRemoveMuscle = viewModel::removeMuscleAndRegenerate,
@@ -120,7 +118,6 @@ internal data class GeneratorActions(
     val onToggleMuscle: (String) -> Unit = {},
     val onLevel: (Int) -> Unit = {},
     val onToggleEquipment: (String) -> Unit = {},
-    val onGoal: (GoalType) -> Unit = {},
     val onSave: (Boolean) -> Unit = {},
     val onAddEquipment: (String) -> Unit = {},
     val onRemoveMuscle: (String) -> Unit = {},
@@ -185,12 +182,6 @@ internal fun GeneratorContent(s: GeneratorUiState, a: GeneratorActions) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            }
-                        }
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                SectionLabel("Obiettivo")
-                                GoalToggle(s.goal, a.onGoal)
                             }
                         }
                     }

@@ -161,7 +161,7 @@ private fun PlansContent(
     }
     if (showNew) {
         FilterSheet(title = "Nuova scheda", onDismiss = { showNew = false }) {
-            NewPlanOption(PlateauIcons.Plan, "Vuota", "Nome, obiettivo e giorni: gli esercizi li aggiungi dopo.") { showNew = false; newPlan.onEmpty() }
+            NewPlanOption(PlateauIcons.Plan, "Vuota", "Nome e giorni: gli esercizi li aggiungi dopo.") { showNew = false; newPlan.onEmpty() }
             NewPlanOption(PlateauIcons.Lift, "Con gli esercizi", "Componi giorni ed esercizi in una volta, con il controllo dei volumi.") { showNew = false; newPlan.onCompose() }
             NewPlanOption(PlateauIcons.Bolt, "Generata per te", "Rispondi a poche domande: livello, giorni, attrezzi.") { showNew = false; newPlan.onGenerate() }
             NewPlanOption(PlateauIcons.Filter, "Importata", "Da un file o da un testo incollato, poi la rivedi.") { showNew = false; newPlan.onImport() }

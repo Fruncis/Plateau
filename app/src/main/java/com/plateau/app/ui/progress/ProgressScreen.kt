@@ -41,7 +41,6 @@ import com.plateau.app.ui.components.CircleIconButton
 import com.plateau.app.ui.components.EmptyState
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassCard
-import com.plateau.app.ui.components.GoalToggle
 import com.plateau.app.domain.model.GoalType
 import com.plateau.app.ui.components.GlowBackdrop
 import com.plateau.app.ui.components.GlowMood
@@ -73,9 +72,9 @@ import kotlin.math.roundToInt
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
 @Composable
-fun ProgressScreen(viewModel: ProgressViewModel, goal: GoalType? = null, onGoal: (GoalType) -> Unit = {}) {
+fun ProgressScreen(viewModel: ProgressViewModel) {
     val state by viewModel.uiState.collectAsState()
-    ProgressContent(state, onExerciseSelected = viewModel::onExerciseSelected, goal = goal, onGoal = onGoal)
+    ProgressContent(state, onExerciseSelected = viewModel::onExerciseSelected)
 }
 
 @Composable
@@ -84,7 +83,6 @@ internal fun ProgressContent(
     onExerciseSelected: (String) -> Unit,
     now: Long = System.currentTimeMillis(),
     goal: GoalType? = null,
-    onGoal: (GoalType) -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -105,7 +103,6 @@ internal fun ProgressContent(
                 }
             }
             // Obiettivo (volume o definizione): cambia i consigli di kcal e la lettura del report foto
-            if (goal != null) item { GoalToggle(goal, onGoal) }
             if (selected == null) {
                 item { EmptyState("Ancora niente da misurare", "Registra le prime serie in una sessione: qui vedrai e1RM, volume e record.", Modifier.padding(vertical = Spacing.lg)) }
             } else {

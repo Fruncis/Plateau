@@ -57,7 +57,7 @@ import com.plateau.app.ui.theme.Spacing
 fun NewPlanScreen(viewModel: NewPlanViewModel, onBack: () -> Unit, onCreated: (String) -> Unit, onImport: (String) -> Unit) {
     NewPlanContent(
         onBack = onBack,
-        onCreate = { name, goal, days, activate -> viewModel.create(name, goal, days, activate, onCreated) },
+        onCreate = { name, days, activate -> viewModel.create(name, days, activate, onCreated) },
         onImport = onImport,
     )
 }
@@ -74,11 +74,10 @@ private fun draftDays(template: PlanTemplate, count: Int): List<DraftDay> {
 @Composable
 private fun NewPlanContent(
     onBack: () -> Unit,
-    onCreate: (name: String, goal: String, days: List<Pair<String, Int?>>, activate: Boolean) -> Unit,
+    onCreate: (name: String, days: List<Pair<String, Int?>>, activate: Boolean) -> Unit,
     onImport: (String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var goal by rememberSaveable { mutableIntStateOf(0) }
     var template by rememberSaveable { mutableStateOf(PlanTemplate.PushPullLegs) }
     var count by rememberSaveable { mutableIntStateOf(PlanTemplate.PushPullLegs.defaultDays) }
     var activate by rememberSaveable { mutableStateOf(true) }
@@ -103,12 +102,6 @@ private fun NewPlanContent(
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         SectionLabel("Nome")
                         GlassTextField(name, { name = it }, placeholder = template.label)
-                    }
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        SectionLabel("Obiettivo")
-                        SegmentedPill(Goals.map { it.second }, goal, onSelect = { goal = it })
                     }
                 }
                 item {
@@ -166,7 +159,7 @@ private fun NewPlanContent(
                 "Crea scheda",
                 onClick = {
                     val planName = name.ifBlank { template.label }
-                    onCreate(planName, Goals[goal].first, days.map { it.label.ifBlank { "Giorno" } to it.weekday }, activate)
+                    onCreate(planName, days.map { it.label.ifBlank { "Giorno" } to it.weekday }, activate)
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
             )
@@ -194,8 +187,8 @@ private fun ImportSheet(onDismiss: () -> Unit, onImport: (String) -> Unit) {
 
 @Preview(name = "Nuova scheda · chiaro", widthDp = 380, heightDp = 1400)
 @Composable
-private fun NewPlanPreview() = PlateauTheme(darkTheme = false) { NewPlanContent({}, { _, _, _, _ -> }, {}) }
+private fun NewPlanPreview() = PlateauTheme(darkTheme = false) { NewPlanContent({}, { _, _, _ -> }, {}) }
 
 @Preview(name = "Nuova scheda · scuro", widthDp = 380, heightDp = 1400)
 @Composable
-private fun NewPlanDarkPreview() = PlateauTheme(darkTheme = true) { NewPlanContent({}, { _, _, _, _ -> }, {}) }
+private fun NewPlanDarkPreview() = PlateauTheme(darkTheme = true) { NewPlanContent({}, { _, _, _ -> }, {}) }

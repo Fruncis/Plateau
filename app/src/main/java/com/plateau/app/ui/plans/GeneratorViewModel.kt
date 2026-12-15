@@ -97,10 +97,6 @@ class GeneratorViewModel @Inject constructor(
     fun toggleMuscle(id: String) = _uiState.update { s -> s.copy(muscleIds = if (id in s.muscleIds) s.muscleIds - id else s.muscleIds + id, error = null) }
     fun setLevel(level: Int) = _uiState.update { it.copy(level = level, error = null) }
     fun toggleEquipment(id: String) = _uiState.update { s -> s.copy(equipment = if (id in s.equipment) s.equipment - id else s.equipment + id, error = null) }
-    fun setGoal(goal: GoalType) {
-        _uiState.update { it.copy(goal = goal) }
-        viewModelScope.launch { goalRepository.set(goal) }
-    }
 
     /** Errore del passo corrente; null se valido. */
     fun validate(state: GeneratorUiState = _uiState.value): String? = when (state.step) {

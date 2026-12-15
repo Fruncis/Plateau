@@ -1,5 +1,18 @@
 package com.plateau.app.ui.profile
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.plateau.app.ui.components.BirthYearWheel
+import com.plateau.app.ui.components.FilterSheet
+import com.plateau.app.ui.components.glass
+import com.plateau.app.ui.photo.BIRTH_YEAR_MIN
+import com.plateau.app.ui.photo.MIN_AGE_YEARS
+import java.util.Calendar
 import com.plateau.app.ui.components.LocalWorkoutBarInset
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
@@ -124,7 +137,7 @@ internal fun ProfileSetupBody(
                             InlineError(state, ProfileError.SEX_MISSING)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            LabeledField("Anno di nascita", state.birthYear, actions::onBirthYear, KeyboardType.Number, Modifier.weight(1f), error = errorOf(state, ProfileError.BIRTH_YEAR_OUT_OF_RANGE))
+                            YearField(state.birthYear, actions::onBirthYear, Modifier.weight(1f), error = errorOf(state, ProfileError.BIRTH_YEAR_OUT_OF_RANGE))
                             LabeledField("Altezza, cm", state.heightCm, actions::onHeight, KeyboardType.Decimal, Modifier.weight(1f), error = errorOf(state, ProfileError.HEIGHT_OUT_OF_RANGE))
                         }
                         LabeledField("Peso attuale, kg · facoltativo", state.weightKg, actions::onWeight, KeyboardType.Decimal, Modifier.fillMaxWidth(), error = errorOf(state, ProfileError.WEIGHT_OUT_OF_RANGE), last = true)
@@ -170,6 +183,33 @@ private fun LabeledField(label: String, value: String, onValue: (String) -> Unit
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GlassTextField(value, onValue, placeholder = "–", keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next))
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** Anno di nascita: si tocca e si sceglie sulla rotella, niente tastiera. */
+@Composable
+private fun YearField(value: String, onValue: (String) -> Unit, modifier: Modifier, error: String?) {
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text("Anno di nascita", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value.ifEmpty { "–" },
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (value.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().heightIn(min = Size.minTouch).glass(MaterialTheme.shapes.medium)
+                .clickable(onClickLabel = "Scegli l'anno di nascita") { open = true }
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        )
+        if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    if (open) {
+        var year by remember { mutableIntStateOf(value.toIntOrNull() ?: (currentYear - 30)) }
+        FilterSheet(title = "Anno di nascita", onDismiss = { open = false }) {
+            BirthYearWheel(year, BIRTH_YEAR_MIN..(currentYear - MIN_AGE_YEARS), currentYear, { year = it }, Modifier.align(Alignment.CenterHorizontally))
+            Text("Parte dal tuo anno; se manca, da 30 anni fa.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PlateauButton("Fatto", onClick = { onValue(year.toString()); open = false }, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

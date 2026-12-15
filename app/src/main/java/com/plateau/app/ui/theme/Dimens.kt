@@ -76,6 +76,7 @@ object Size {
     val regionTile = 76.dp        // riquadro di una regione nella griglia Muscoli
     val checkChip = 48.dp    // icona di un controllo sopra l'anteprima
     val statusBadge = 18.dp  // segno di stato (spunta, rombo, croce) sull'icona del controllo
+    val wheelRow = 52.dp     // una riga della rotella tipo sveglia (5 visibili)
     val tooltipWidth = 240.dp // larghezza massima del fumetto di un controllo
 }
 

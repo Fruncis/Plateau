@@ -13,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.plateau.app.domain.body.BodyProfile
+import com.plateau.app.ui.components.BirthYearWheel
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.GlassTextField
 import com.plateau.app.ui.components.PlateauButton
@@ -53,12 +55,12 @@ internal fun ProfileSheetContent(
 ) {
     var height by rememberSaveable { mutableStateOf(profile?.heightCm?.it().orEmpty()) }
     var weight by rememberSaveable { mutableStateOf(profile?.weightKg?.it().orEmpty()) }
-    var birthYear by rememberSaveable { mutableStateOf(profile?.birthYear?.toString().orEmpty()) }
+    // la rotella parte dall'anno salvato o da 30 anni fa: quello che mostra è già un valore valido
+    var birthYear by rememberSaveable { mutableStateOf((profile?.birthYear ?: (currentYear - 30)).toString()) }
     var male by rememberSaveable { mutableStateOf(profile?.sexMale ?: true) }
     // l'errore di un campo compare solo dopo che lo si è toccato, o dopo aver premuto Salva
     var heightTouched by rememberSaveable { mutableStateOf(false) }
     var weightTouched by rememberSaveable { mutableStateOf(false) }
-    var yearTouched by rememberSaveable { mutableStateOf(false) }
     // vero appena l'utente cambia un campo (sesso compreso): da lì in poi il profilo che arriva non sovrascrive nulla
     var edited by rememberSaveable { mutableStateOf(false) }
 
@@ -77,7 +79,14 @@ internal fun ProfileSheetContent(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Field("Altezza (cm)", height, { height = it; heightTouched = true; edited = true }, "180", KeyboardType.Number, input.heightError.takeIf { heightTouched })
         Field("Peso (kg)", weight, { weight = it; weightTouched = true; edited = true }, "72,5", KeyboardType.Decimal, input.weightError.takeIf { weightTouched })
-        Field("Anno di nascita", birthYear, { birthYear = it; yearTouched = true; edited = true }, "1995", KeyboardType.Number, input.birthYearError.takeIf { yearTouched })
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SectionLabel("Anno di nascita")
+            BirthYearWheel(
+                birthYear.toIntOrNull(), BIRTH_YEAR_MIN..(currentYear - MIN_AGE_YEARS), currentYear,
+                onChange = { birthYear = it.toString(); edited = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SectionLabel("Sesso")
             SegmentedPill(SexLabels, if (male) 0 else 1, onSelect = { male = it == 0; edited = true })

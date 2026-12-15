@@ -20,12 +20,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +37,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.plateau.app.domain.model.ReminderSettings
 import com.plateau.app.ui.components.FilterSheet
+import com.plateau.app.ui.components.TimeWheels
+import com.plateau.app.ui.components.nearestIndex
 import com.plateau.app.ui.components.GlassCard
 import com.plateau.app.ui.components.OrbTone
 import com.plateau.app.ui.components.PlateauButton
@@ -188,25 +188,17 @@ private fun NoticeLine(text: String, action: String? = null, onAction: () -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderTimeSheet(title: String, minute: Int, rejectedMessage: String, onPick: (Int) -> Boolean, onDismiss: () -> Unit) {
-    val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = true)
+    // minuti a passi di 5: si parte dal più vicino a quello salvato
+    var value by remember { mutableIntStateOf(minute / 60 * 60 + (0..55 step 5).toList().let { it[nearestIndex(it, minute % 60)] }) }
     var rejected by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     FilterSheet(title = title, onDismiss = onDismiss) {
-        // campo ore:minuti compatto (24 h): il foglio resta basso e "Fatto" sempre visibile
-        TimeInput(
-            picker,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            colors = TimePickerDefaults.colors(
-                timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.16f),
-                timeSelectorSelectedContentColor = c.primary,
-                timeSelectorUnselectedContainerColor = c.surfaceVariant,
-                timeSelectorUnselectedContentColor = c.onSurface,
-            ),
-        )
+        TimeWheels(value, { value = it; rejected = false }, Modifier.align(Alignment.CenterHorizontally))
+        Text("Scorri le rotelle. I minuti vanno di 5 in 5.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         if (rejected) Text(rejectedMessage, style = MaterialTheme.typography.bodySmall, color = c.error)
         PlateauButton(
             "Fatto",
-            onClick = { if (onPick(picker.hour * 60 + picker.minute)) onDismiss() else rejected = true },
+            onClick = { if (onPick(value)) onDismiss() else rejected = true },
             modifier = Modifier.fillMaxWidth(),
         )
     }

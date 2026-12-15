@@ -55,4 +55,7 @@ val NumberSmall = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.S
 val NumberMedium = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum")
 val NumberDisplay = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp, fontFeatureSettings = "tnum")
 /** Conto alla rovescia sulla fotocamera: leggibile a 2–3 metri. */
+/** Valore al centro della rotella tipo sveglia. */
+val NumberWheel = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 40.sp, fontFeatureSettings = "tnum")
+
 val NumberCountdown = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 160.sp, lineHeight = 160.sp, fontFeatureSettings = "tnum")

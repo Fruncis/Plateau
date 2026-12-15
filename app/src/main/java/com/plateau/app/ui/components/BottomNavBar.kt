@@ -195,6 +195,9 @@ private fun NavItem(destination: Destination, selected: Boolean, reduced: Boolea
         if (selected && !reduced) {
             t.snapTo(0f)
             t.animateTo(1f, tween(durationMillis = 560, easing = Motion.Easing.standard))
+        } else {
+            // tab lasciata a metà animazione (cambi veloci): l'icona torna dritta invece di restare girata
+            t.snapTo(1f)
         }
     }
     val interaction = remember { MutableInteractionSource() }

@@ -2,7 +2,7 @@ package com.plateau.app.ui.progress
 
 import androidx.compose.runtime.mutableIntStateOf
 import com.plateau.app.domain.service.vsAverage
-import com.plateau.app.ui.components.LocalWorkoutBarInset
+import com.plateau.app.ui.components.tabBarInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,7 +94,7 @@ internal fun ProgressContent(
     GlowBackdrop(mood = GlowMood.Evening) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = tabBarInset() + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {

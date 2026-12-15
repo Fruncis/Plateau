@@ -1,6 +1,6 @@
 package com.plateau.app.ui.home
 
-import com.plateau.app.ui.components.LocalWorkoutBarInset
+import com.plateau.app.ui.components.tabBarInset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import android.Manifest
@@ -170,7 +170,7 @@ private fun HomeContent(
     GlowBackdrop {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
+            contentPadding = PaddingValues(top = top + Spacing.sm, bottom = tabBarInset() + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {

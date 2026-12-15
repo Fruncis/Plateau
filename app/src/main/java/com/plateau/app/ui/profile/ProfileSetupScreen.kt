@@ -11,7 +11,7 @@ import com.plateau.app.ui.components.BirthYearWheel
 import com.plateau.app.ui.components.FilterSheet
 import com.plateau.app.ui.components.glass
 import java.util.Calendar
-import com.plateau.app.ui.components.LocalWorkoutBarInset
+import com.plateau.app.ui.components.tabBarInset
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +106,7 @@ internal fun ProfileSetupBody(
     val ember = MaterialTheme.colorScheme.primary
     GlowBackdrop {
         // come tab, "Salva" resta sopra la tab bar (e sopra la barra dell'allenamento, se c'è)
-        val tabInset = if (asTab) Size.tabBarHeight + LocalWorkoutBarInset.current else 0.dp
+        val tabInset = if (asTab) tabBarInset() else 0.dp
         Column(Modifier.fillMaxSize().padding(top = top + Spacing.sm, bottom = maxOf(bottom + Spacing.lg, tabInset))) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),

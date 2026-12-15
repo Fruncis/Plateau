@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -431,8 +435,9 @@ fun AppNavHost(
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
                 // Velo sotto la tab bar: il contenuto che scorre sfuma invece di passare dietro le icone
-                TabBarScrim(Modifier.fillMaxWidth().height(Size.tabBarHeight + Spacing.xxxl))
-                Column {
+                TabBarScrim(Modifier.fillMaxWidth().height(Size.tabBarHeight + Spacing.xxxl + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
+                // sopra i tasti di sistema: con i 3 tasti la barra finiva sotto
+                Column(Modifier.navigationBarsPadding()) {
                     // Seduta aperta in sottofondo: la barra riporta alla Sessione
                     active?.let { a ->
                         val item = a.items.getOrNull(a.exerciseIndex)

@@ -1,6 +1,6 @@
 package com.plateau.app.ui.plans
 
-import com.plateau.app.ui.components.LocalWorkoutBarInset
+import com.plateau.app.ui.components.tabBarInset
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import com.plateau.app.ui.components.Chevron
@@ -106,7 +106,7 @@ private fun PlansContent(
     GlowBackdrop(mood = GlowMood.Day) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.lg),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = tabBarInset() + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {

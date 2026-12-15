@@ -1,6 +1,6 @@
 package com.plateau.app.ui.photo
 
-import com.plateau.app.ui.components.LocalWorkoutBarInset
+import com.plateau.app.ui.components.tabBarInset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -214,7 +214,7 @@ internal fun PhotoContent(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?
     GlowBackdrop(mood = GlowMood.Studio) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Size.buttonHeight + Spacing.xxl),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = top + Spacing.sm, bottom = tabBarInset() + Size.buttonHeight + Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item {
@@ -254,12 +254,12 @@ internal fun PhotoContent(state: PhotoUiState, goal: GoalType, kcal: KcalAdvice?
             }
         }
         // Velo dietro il bottone fisso: il contenuto sfuma sotto il bottone invece di esserne tagliato
-        TabBarScrim(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Size.tabBarHeight + LocalWorkoutBarInset.current + Size.buttonHeight + Spacing.xxl))
+        TabBarScrim(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(tabBarInset() + Size.buttonHeight + Spacing.xxl))
         PlateauButton(
             text = "Scatta foto guidata",
             icon = PlateauIcons.Camera,
             onClick = actions.onTakePhoto,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Size.tabBarHeight + LocalWorkoutBarInset.current + Spacing.xs),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = tabBarInset() + Spacing.xs),
         )
     }
 

@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +33,11 @@ import java.time.Instant
 
 /** Spazio in più in fondo alle schermate con la tab bar quando la barra "Allenamento in corso" è visibile. */
 val LocalWorkoutBarInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/** Spazio da lasciare in fondo alle schede: tab bar, barra dell'allenamento e tasti di sistema (alti con i 3 tasti). */
+@Composable
+fun tabBarInset(): androidx.compose.ui.unit.Dp = Size.tabBarHeight + LocalWorkoutBarInset.current +
+    androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 /**
  * Barra "Allenamento in corso" sopra la tab bar: orb del muscolo, giorno ed esercizio, a destra il recupero che

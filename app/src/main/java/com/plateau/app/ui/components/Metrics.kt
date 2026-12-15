@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.core.animateFloat
@@ -192,23 +195,12 @@ private fun Modifier.skeletonShine(base: Color, shine: Color, t: Float) = drawBe
     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, shine, Color.Transparent), startX = x, endX = x + w))
 }
 
-/** Grafica degli stati vuoti: l'altopiano al tratto con il masso fermo in cima, poi titolo e testo. */
+/** Grafica degli stati vuoti: il logo (masso in cima all'altopiano), poi titolo e testo. */
 @Composable
 fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
-    val line = MaterialTheme.colorScheme.onSurfaceVariant
-    val orbColors = OrbTone.Ember.colors()
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Canvas(Modifier.size(Size.emptyArt)) {
-            val s = size.minDimension / 120f
-            val plateau = Path().apply { moveTo(10f * s, 100f * s); lineTo(40f * s, 62f * s); lineTo(84f * s, 62f * s); lineTo(112f * s, 100f * s) }
-            drawPath(plateau, line, style = Stroke(width = 2.5f * s, join = StrokeJoin.Round))
-            drawLine(line.copy(alpha = 0.4f), Offset(4f * s, 104f * s), Offset(116f * s, 104f * s), strokeWidth = 2f * s)
-            drawOval(line.copy(alpha = 0.25f), Offset(54f * s, 59f * s), androidx.compose.ui.geometry.Size(28f * s, 5f * s))
-            drawCircle(
-                Brush.radialGradient(0f to orbColors[0], 0.3f to orbColors[1], 0.75f to orbColors[2], 1f to orbColors[3], center = Offset(62f * s, 36f * s), radius = 28f * s),
-                radius = 20f * s, center = Offset(68f * s, 41f * s),
-            )
-        }
+        // lo stesso logo del Profilo: altopiano pieno nel colore opposto allo sfondo
+        PlateauMark(Modifier.size(Size.emptyArt))
         Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
@@ -223,11 +215,38 @@ data class MuscleSlot(val muscleId: String, val name: String, val sets: Int)
 @Composable
 fun MuscleCarousel(slots: List<MuscleSlot>, modifier: Modifier = Modifier) {
     if (slots.isEmpty()) return
-    val main = slots.first()
-    val left = slots.getOrNull(1)
-    val right = slots.getOrNull(2)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        if (left != null) SmallPill(left) else Box(Modifier.width(Size.carouselSmallWidth))
+    val n = slots.size
+    // muscolo al centro; toccando un laterale scorre al centro (giro ad anello)
+    var center by androidx.compose.runtime.saveable.rememberSaveable(slots) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val reduced = rememberReducedMotion()
+    AnimatedContent(
+        targetState = center.coerceIn(0, n - 1),
+        transitionSpec = {
+            if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            else {
+                // tocco a destra: la fila scorre verso sinistra; tocco a sinistra: verso destra
+                val forward = n >= 3 && (targetState - initialState + n) % n == 1
+                val dir = if (forward) 1 else -1
+                (androidx.compose.animation.slideInHorizontally(tween(Motion.Duration.medium)) { it / 3 * dir } + fadeIn(tween(Motion.Duration.medium))) togetherWith
+                    (androidx.compose.animation.slideOutHorizontally(tween(Motion.Duration.medium)) { -it / 3 * dir } + fadeOut(tween(Motion.Duration.medium)))
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "muscleCarousel",
+    ) { c ->
+        MuscleCarouselRow(
+            main = slots[c],
+            left = if (n >= 3) slots[(c - 1 + n) % n] else if (n == 2) slots[1 - c] else null,
+            right = if (n >= 3) slots[(c + 1) % n] else null,
+            onSelect = { slot -> center = slots.indexOf(slot) },
+        )
+    }
+}
+
+@Composable
+private fun MuscleCarouselRow(main: MuscleSlot, left: MuscleSlot?, right: MuscleSlot?, onSelect: (MuscleSlot) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        if (left != null) SmallPill(left) { onSelect(left) } else Box(Modifier.width(Size.carouselSmallWidth))
         val (icon, tone) = muscleIcon(main.muscleId)
         Column(
             Modifier
@@ -241,15 +260,17 @@ fun MuscleCarousel(slots: List<MuscleSlot>, modifier: Modifier = Modifier) {
             Text(main.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Text("${main.sets} SERIE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (right != null) SmallPill(right) else Box(Modifier.width(Size.carouselSmallWidth))
+        if (right != null) SmallPill(right) { onSelect(right) } else Box(Modifier.width(Size.carouselSmallWidth))
     }
 }
 
 @Composable
-private fun SmallPill(slot: MuscleSlot) {
+private fun SmallPill(slot: MuscleSlot, onClick: () -> Unit) {
     val (icon, tone) = muscleIcon(slot.muscleId)
     Box(
-        Modifier.size(Size.carouselSmallWidth, Size.carouselSmallHeight).alpha(0.85f).glass(PillShape),
+        Modifier.size(Size.carouselSmallWidth, Size.carouselSmallHeight).alpha(0.85f).glass(PillShape)
+            .clip(PillShape)
+            .clickable(onClickLabel = "Mostra ${slot.name}", role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { OrbIcon(icon, tone = tone, contentDescription = "${slot.name}, ${slot.sets} serie") }
 }

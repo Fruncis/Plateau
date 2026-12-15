@@ -10,6 +10,7 @@ import com.plateau.app.data.local.entity.BodyMetric
 import com.plateau.app.data.local.entity.BodyPhoto
 import com.plateau.app.data.local.entity.PhotoAnalysis
 import com.plateau.app.data.local.entity.UserProfile
+import android.util.Log
 import com.plateau.app.domain.body.BodyAnalysisResult
 import com.plateau.app.domain.body.BodyProfile
 import com.plateau.app.domain.body.CaptureConditions
@@ -149,6 +150,24 @@ class BodyPhotoRepository @Inject constructor(
             withContext(Dispatchers.IO) { File(photo.filePath).delete() }
             // la successiva della stessa posa perde il suo riferimento: si confronta con la nuova precedente
             runCatching { photoDao.getNextByPose(photo.pose, photo.date)?.let { reanalyze(it) } }
+        }
+    }
+
+    /**
+     * Rifà le analisi salvate con una versione precedente dell'analisi, dalla foto più vecchia: così ognuna si
+     * confronta con la precedente già aggiornata. Una foto che non si rianalizza tiene l'analisi vecchia.
+     */
+    suspend fun reanalyzeOutdated() {
+        for (photo in photoDao.getAllOnce().asReversed()) {
+            val version = analysisDao.getByPhotoId(photo.id)?.modelVersion ?: continue
+            if (version == BodyAnalysisResult.MODEL_VERSION) continue
+            try {
+                reanalyze(photo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("BodyPhotoRepository", "Rianalisi non riuscita", e)
+            }
         }
     }
 

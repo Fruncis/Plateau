@@ -36,7 +36,7 @@ class BodyAnalysisTest {
         assertEquals(45, abs.development!!.reliability)
         assertEquals(60, r.regions.first { it.region == BodyRegion.SHOULDERS }.development!!.reliability)
         assertTrue(r.regions.all { it.development != null })
-        assertEquals("plateau-body-1", r.modelVersion)
+        assertEquals(BodyAnalysisResult.MODEL_VERSION, r.modelVersion)
         assertTrue(r.overallReliability in 5..95)
     }
 

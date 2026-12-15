@@ -101,6 +101,19 @@ class BodyPhotoRepositoryEditTest {
     }
 
     @Test
+    fun outdatedAnalysesAreRedoneOnceFromTheOldest() = runBlocking {
+        seed() // analisi salvate con "plateau-body-1"
+        repo.reanalyzeOutdated()
+        assertEquals(3, references.size)
+        assertNull(references.first()) // la più vecchia non ha riferimento
+        listOf("p1", "p2", "p3").forEach {
+            assertEquals(BodyAnalysisResult.MODEL_VERSION, db.photoAnalysisDao().getByPhotoId(it)?.modelVersion)
+        }
+        repo.reanalyzeOutdated()
+        assertEquals(3, references.size) // già aggiornate: nessuna nuova analisi
+    }
+
+    @Test
     fun replaceKeepsDateAndPoseAndChangesFile() = runBlocking {
         val old = seed()[1]
         val r = repo.replacePhoto("p2", bitmap())

@@ -51,8 +51,13 @@ import kotlinx.serialization.Serializable
     val conditions: CaptureConditions,
     val checks: List<CaptureCheck>,
     val overallReliability: Int, // media arrotondata delle affidabilità presenti (sviluppi non misurati esclusi)
-    val modelVersion: String = "plateau-body-1",
-)
+    val modelVersion: String = MODEL_VERSION,
+) {
+    companion object {
+        /** Da cambiare quando l'analisi cambia: all'avvio le foto analizzate con un'altra versione si rianalizzano. */
+        const val MODEL_VERSION = "plateau-body-2"
+    }
+}
 
 @Serializable data class Composition(
     val bodyFatPercent: Estimate, val ffmi: Estimate, val normalizedFfmi: Estimate, val method: String,

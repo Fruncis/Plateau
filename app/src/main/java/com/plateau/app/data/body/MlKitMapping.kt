@@ -3,12 +3,10 @@ package com.plateau.app.data.body
 import android.graphics.Bitmap
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseLandmark
-import com.plateau.app.domain.body.BodyMask
 import com.plateau.app.domain.body.Landmark
 import com.plateau.app.domain.body.LumaImage
 import com.plateau.app.domain.body.Point
 import com.plateau.app.domain.body.PoseLandmarks
-import java.nio.ByteBuffer
 
 internal val landmarkMap: Map<Landmark, Int> = mapOf(
     Landmark.NOSE to PoseLandmark.NOSE,
@@ -44,18 +42,4 @@ internal fun Bitmap.toLumaImage(): LumaImage {
     val pixels = IntArray(width * height)
     getPixels(pixels, 0, width, 0, 0, width, height)
     return argbToLuma(pixels, width, height)
-}
-
-/** Buffer di confidenze float (riga per riga) di maskWidth x maskHeight, riportato a width x height per nearest neighbour. */
-internal fun maskFromBuffer(buffer: ByteBuffer, maskWidth: Int, maskHeight: Int, width: Int, height: Int): BodyMask {
-    val floats = buffer.duplicate().order(buffer.order()).rewind().let { (it as ByteBuffer).asFloatBuffer() }
-    val values = FloatArray(width * height)
-    for (y in 0 until height) {
-        val sy = (y * maskHeight / height).coerceIn(0, maskHeight - 1)
-        for (x in 0 until width) {
-            val sx = (x * maskWidth / width).coerceIn(0, maskWidth - 1)
-            values[y * width + x] = floats.get(sy * maskWidth + sx)
-        }
-    }
-    return BodyMask(width, height, values)
 }

@@ -40,13 +40,24 @@ class BodyAnalysisTest {
         assertTrue(r.overallReliability in 5..95)
     }
 
-    @Test fun lumaConTramaDaDefinizione() {
-        val s = TestSilhouette.build()
+    private fun checker(block: Int): LumaImage {
         val w = TestSilhouette.W
-        val checker = LumaImage(w, TestSilhouette.H, FloatArray(s.luma.luma.size) { i -> if ((i % w + i / w) % 2 == 0) 0.4f else 0.6f })
-        val r = BodyAnalysis.analyze(CapturePose.FRONT, s.pose, s.mask, checker, 9, null)!!
+        return LumaImage(w, TestSilhouette.H, FloatArray(w * TestSilhouette.H) { i -> if ((i % w / block + i / w / block) % 2 == 0) 0.2f else 0.8f })
+    }
+
+    @Test fun lumaConTramaDaDefinizione() {
+        // trama marcata a scala dei muscoli (blocchi di 6 px su un torso di 115)
+        val s = TestSilhouette.build()
+        val r = BodyAnalysis.analyze(CapturePose.FRONT, s.pose, s.mask, checker(6), 9, null)!!
         assertTrue(r.regions.all { it.definition.value > 0.0 })
         assertEquals("Molto alta", r.separationGrade)
+    }
+
+    @Test fun ilRumoreDeiPixelNonEDefinizione() {
+        // scacchiera a pixel singoli = rumore del sensore: nessuna definizione
+        val s = TestSilhouette.build()
+        val r = BodyAnalysis.analyze(CapturePose.FRONT, s.pose, s.mask, checker(1), 9, null)!!
+        assertEquals(0.0, r.separation.value, 1.0)
     }
 
     @Test fun nessunaDefinizioneDalBordoDelCorpo() {

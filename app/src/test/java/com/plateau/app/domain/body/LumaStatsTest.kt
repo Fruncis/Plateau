@@ -86,4 +86,21 @@ class LumaStatsTest {
     fun lumaFuoriDaiBordi() {
         LumaImage(2, 2, FloatArray(4))[2, 0]
     }
+
+    @Test fun aCelleGrandiIlRumoreDiPixelSparisce() {
+        val r = java.util.Random(3)
+        val noise = img(128, 128) { _, _ -> 0.5f + (r.nextGaussian() * 0.05).toFloat() }
+        val fine = LumaStats.laplacianVariance(noise, full(128, 128), fullMask(128, 128))
+        val coarse = LumaStats.laplacianVariance(noise, full(128, 128), fullMask(128, 128), cell = 8)
+        assertTrue("fine $fine coarse $coarse", coarse < fine * 0.05f)
+    }
+
+    @Test fun stessaTramaAScalaDiversaStessoValore() {
+        // scacchiera a blocchi di 16 px misurata con celle da 4, e la stessa a metà scala con celle da 2
+        val big = img(128, 128) { x, y -> if ((x / 16 + y / 16) % 2 == 0) 0.3f else 0.7f }
+        val small = img(64, 64) { x, y -> if ((x / 8 + y / 8) % 2 == 0) 0.3f else 0.7f }
+        val a = LumaStats.laplacianVariance(big, full(128, 128), fullMask(128, 128), cell = 4)
+        val b = LumaStats.laplacianVariance(small, full(64, 64), fullMask(64, 64), cell = 2)
+        assertEquals(a, b, a * 0.05f)
+    }
 }

@@ -16,18 +16,21 @@ object BodyMeasurer {
         val shoulderRow: Int, val chestRow: Int, val waistRow: Int, val hipRow: Int, val top: Int, val bottom: Int,
     )
 
-    private class Side(val shoulder: Landmark, val elbow: Landmark, val hip: Landmark, val knee: Landmark, val ankle: Landmark)
+    private class Side(
+        val shoulder: Landmark, val elbow: Landmark, val wrist: Landmark, val hip: Landmark, val knee: Landmark, val ankle: Landmark,
+    )
 
     // Ordine fisso: sinistra, poi destra (lati della persona)
     private val sides = listOf(
-        Side(Landmark.LEFT_SHOULDER, Landmark.LEFT_ELBOW, Landmark.LEFT_HIP, Landmark.LEFT_KNEE, Landmark.LEFT_ANKLE),
-        Side(Landmark.RIGHT_SHOULDER, Landmark.RIGHT_ELBOW, Landmark.RIGHT_HIP, Landmark.RIGHT_KNEE, Landmark.RIGHT_ANKLE),
+        Side(Landmark.LEFT_SHOULDER, Landmark.LEFT_ELBOW, Landmark.LEFT_WRIST, Landmark.LEFT_HIP, Landmark.LEFT_KNEE, Landmark.LEFT_ANKLE),
+        Side(Landmark.RIGHT_SHOULDER, Landmark.RIGHT_ELBOW, Landmark.RIGHT_WRIST, Landmark.RIGHT_HIP, Landmark.RIGHT_KNEE, Landmark.RIGHT_ANKLE),
     )
 
     fun measure(pose: PoseLandmarks, mask: BodyMask): Measurements? {
         val f = frame(pose, mask) ?: return null
-        fun torso(row: Int) = MaskGeometry.widthAt(mask, row, f.centerX).toDouble()
-        val shoulder = torso(f.shoulderRow)
+        fun torso(row: Int) = torsoRun(pose, mask, row, f.centerX, f.t)?.let { it.last - it.first + 1 }?.toDouble() ?: 0.0
+        // le spalle comprendono i deltoidi, cioè l'attacco del braccio: lì non si taglia
+        val shoulder = MaskGeometry.widthAt(mask, f.shoulderRow, f.centerX).toDouble()
         val hip = torso(f.hipRow)
         return Measurements(
             bodyHeightPx = (f.bottom - f.top + 1).toDouble(),
@@ -80,7 +83,7 @@ object BodyMeasurer {
         if (t <= 0) return null
         val cx = (((ls.x + rs.x) / 2.0 + (lh.x + rh.x) / 2.0) / 2.0).roundToInt()
         fun row(y: Double) = y.roundToInt()
-        fun width(y: Int) = MaskGeometry.widthAt(mask, y, cx)
+        fun width(y: Int) = torsoRun(pose, mask, y, cx, t)?.let { it.last - it.first + 1 } ?: 0
         val waistRows = row(yS + C.WAIST_ROW_FROM * t)..row(yS + C.WAIST_ROW_TO * t)
         val hipRows = row(yH - C.HIP_ROW_ABOVE * t)..row(yH + C.HIP_ROW_BELOW * t)
         return Frame(
@@ -91,6 +94,41 @@ object BodyMeasurer {
             hipRow = hipRows.maxByOrNull { width(it) } ?: hipRows.first,
             top = top, bottom = bottom,
         )
+    }
+
+    /**
+     * Run del busto alla riga [y]: quello che contiene [cx], tagliato dove un braccio attaccato al corpo lo allarga
+     * (il run arriva alla linea del braccio, vedi [armX]). Il taglio sta mezzo braccio verso l'interno da quella linea.
+     */
+    internal fun torsoRun(pose: PoseLandmarks, mask: BodyMask, y: Int, cx: Int, t: Double): IntRange? {
+        val run = MaskGeometry.runAt(mask, y, cx) ?: return null
+        var first = run.first
+        var last = run.last
+        for (s in sides) {
+            val ax = armX(pose, s, y.toDouble(), t) ?: continue
+            val half = C.ARM_HALF_OF_TORSO * t
+            // si taglia solo se il run arriva al braccio, cioè se il braccio è attaccato al busto
+            if (ax < cx && run.first <= ax) first = max(first, min(cx, (ax + half).roundToInt()))
+            else if (ax >= cx && run.last >= ax) last = min(last, max(cx, (ax - half).roundToInt()))
+        }
+        return first..last
+    }
+
+    /**
+     * x del braccio alla quota [y]: lungo spalla–gomito e, sotto il gomito, la verticale del gomito solo se
+     * l'avambraccio pende (polso sotto il gomito). Mani sui fianchi o braccia piegate: sotto il gomito non si taglia.
+     */
+    private fun armX(pose: PoseLandmarks, s: Side, y: Double, t: Double): Double? {
+        // braccio dietro o davanti al busto: la sua linea non dice dove finisce il busto
+        if (listOf(s.shoulder, s.elbow).any { (pose.visibility[it] ?: 0f) < C.ARM_MIN_VISIBILITY }) return null
+        val a = pose[s.shoulder] ?: return null
+        val e = pose[s.elbow] ?: return null
+        if (y >= min(a.y, e.y) && y <= max(a.y, e.y)) {
+            return if (e.y == a.y) (a.x + e.x) / 2.0 else a.x + (y - a.y) / (e.y - a.y) * (e.x - a.x)
+        }
+        val w = pose[s.wrist] ?: return null
+        val hanging = w.y > e.y && abs(w.x - e.x) <= C.FOREARM_HANGING_OF_TORSO * t
+        return if (hanging && y > e.y && y <= w.y) e.x.toDouble() else null
     }
 
     /** Punto medio spalla–gomito per lato (sx, dx), se i landmark esistono. */
@@ -115,9 +153,9 @@ object BodyMeasurer {
     /** Simmetria 0..100 per voce; le voci per lato compaiono solo se misurate su entrambi i lati. */
     internal fun symmetryItems(pose: PoseLandmarks, mask: BodyMask, m: Measurements, f: Frame): Map<String, Double> {
         val items = linkedMapOf<String, Double>()
-        fun halves(row: Int) = MaskGeometry.halfWidths(mask, row, f.centerX).let { ratio(it.first.toDouble(), it.second.toDouble()) }
-        halves(f.shoulderRow)?.let { items["Spalle"] = it }
-        halves(f.waistRow)?.let { items["Vita"] = it }
+        fun halves(run: IntRange?) = run?.let { ratio((f.centerX - it.first).toDouble(), (it.last - f.centerX).toDouble()) }
+        halves(MaskGeometry.runAt(mask, f.shoulderRow, f.centerX))?.let { items["Spalle"] = it }
+        halves(torsoRun(pose, mask, f.waistRow, f.centerX, f.t))?.let { items["Vita"] = it }
         pair(m.armWidthsPx)?.let { items["Braccia"] = it }
         pair(m.thighWidthsPx)?.let { items["Cosce"] = it }
         pair(m.calfWidthsPx)?.let { items["Polpacci"] = it }

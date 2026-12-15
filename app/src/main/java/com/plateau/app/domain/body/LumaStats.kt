@@ -54,22 +54,40 @@ object LumaStats {
     }
 
     /**
-     * Varianza del laplaciano a 4 vicini sui pixel interni del rettangolo: misura la nitidezza.
-     * Con [mask] conta solo i pixel con centro e 4 vicini nel corpo, così il bordo corpo/sfondo non pesa.
+     * Varianza del laplaciano a 4 vicini: misura la trama. Con [cell] > 1 si calcola sulla media di blocchi
+     * [cell]x[cell] (dentro il rettangolo): così conta la trama a quella scala e non il rumore dei singoli pixel.
+     * Con [mask] un blocco vale se almeno 3/4 dei pixel sono corpo, e conta solo con centro e 4 vicini validi,
+     * così il bordo corpo/sfondo non pesa.
      */
-    fun laplacianVariance(img: LumaImage, rect: PixelRect, mask: BodyMask? = null): Float {
+    fun laplacianVariance(img: LumaImage, rect: PixelRect, mask: BodyMask? = null, cell: Int = 1): Float {
         val r = rect.clampTo(img.width, img.height)
+        if (r.isEmpty || cell < 1) return 0f
+        val gw = (r.right - r.left + 1) / cell
+        val gh = (r.bottom - r.top + 1) / cell
+        if (gw < 3 || gh < 3) return 0f
+        val grid = FloatArray(gw * gh)
+        val valid = BooleanArray(gw * gh)
+        for (gy in 0 until gh) for (gx in 0 until gw) {
+            var sum = 0.0
+            var body = 0
+            for (y in r.top + gy * cell until r.top + (gy + 1) * cell) for (x in r.left + gx * cell until r.left + (gx + 1) * cell) {
+                if (mask != null && !mask.isBody(x, y)) continue
+                sum += img[x, y]
+                body++
+            }
+            valid[gy * gw + gx] = body * 4 >= cell * cell * 3
+            if (body > 0) grid[gy * gw + gx] = (sum / body).toFloat()
+        }
         var sum = 0.0
         var sumSq = 0.0
         var n = 0
-        for (y in max(r.top, 1)..min(r.bottom, img.height - 2)) {
-            for (x in max(r.left, 1)..min(r.right, img.width - 2)) {
-                if (mask != null && !isInterior(mask, x, y)) continue
-                val l = img[x - 1, y] + img[x + 1, y] + img[x, y - 1] + img[x, y + 1] - 4 * img[x, y]
-                sum += l
-                sumSq += l.toDouble() * l
-                n++
-            }
+        for (gy in 1 until gh - 1) for (gx in 1 until gw - 1) {
+            val i = gy * gw + gx
+            if (!valid[i] || !valid[i - 1] || !valid[i + 1] || !valid[i - gw] || !valid[i + gw]) continue
+            val l = grid[i - 1] + grid[i + 1] + grid[i - gw] + grid[i + gw] - 4 * grid[i]
+            sum += l
+            sumSq += l.toDouble() * l
+            n++
         }
         if (n < 2) return 0f
         val mean = sum / n
@@ -81,6 +99,4 @@ object LumaStats {
         return true
     }
 
-    private fun isInterior(mask: BodyMask, x: Int, y: Int): Boolean =
-        mask.isBody(x, y) && mask.isBody(x - 1, y) && mask.isBody(x + 1, y) && mask.isBody(x, y - 1) && mask.isBody(x, y + 1)
 }

@@ -21,6 +21,22 @@ class BodyMeasurerTest {
         assertEquals(listOf(25.0, 25.0), m.calfWidthsPx)
     }
 
+    @Test fun bracciaAttaccateNonAllarganoIlPetto() {
+        val s = TestSilhouette.build(armsTouchChest = true)
+        val m = BodyMeasurer.measure(s.pose, s.mask)!!
+        // senza taglio il petto prenderebbe anche le braccia: 121 px invece di 81
+        assertTrue("petto ${m.chestWidthPx}", m.chestWidthPx <= 90.0)
+        assertEquals(51.0, m.waistWidthPx, 0.0)
+    }
+
+    @Test fun braccioNascostoNonTagliaIlBusto() {
+        // gomito dietro il busto (visibilità bassa): la sua linea non dice dove finisce il busto
+        val s = TestSilhouette.build(armsTouchChest = true)
+        val vis = s.pose.visibility + (Landmark.LEFT_ELBOW to 0.1f) + (Landmark.RIGHT_ELBOW to 0.1f)
+        val m = BodyMeasurer.measure(PoseLandmarks(s.pose.points, vis), s.mask)!!
+        assertEquals(121.0, m.chestWidthPx, 0.0)
+    }
+
     @Test fun bracciaPerLato() {
         val s = TestSilhouette.build(leftArmExtra = 5)
         val m = BodyMeasurer.measure(s.pose, s.mask)!!

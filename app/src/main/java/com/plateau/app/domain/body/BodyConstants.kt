@@ -15,6 +15,11 @@ object BodyConstants {
     // Arto "non misurato" se il suo run è più largo di questa frazione (arto attaccato al corpo o all'altro arto)
     const val ARM_MAX_OF_SHOULDER = 0.40 // TARABILE (larghezza braccio / larghezza spalle)
     const val THIGH_MAX_OF_HIP = 0.75 // TARABILE (larghezza coscia / larghezza anche)
+    // Mezzo braccio, in frazione del torso: dove si taglia il busto quando un braccio ci è attaccato
+    const val ARM_HALF_OF_TORSO = 0.08 // TARABILE
+    // Avambraccio "che pende" se il polso si scosta dalla verticale del gomito al massimo di questa frazione del torso
+    const val FOREARM_HANGING_OF_TORSO = 0.15 // TARABILE
+    const val ARM_MIN_VISIBILITY = 0.5f // TARABILE (sotto, il braccio è nascosto e non si usa per tagliare il busto)
 
     // Sviluppo: rapporto mappato linearmente in 0..100
     const val SHOULDER_DEV_LOW = 1.20 // TARABILE
@@ -26,10 +31,11 @@ object BodyConstants {
     const val LEG_DEV_LOW = 0.45 // TARABILE
     const val LEG_DEV_HIGH = 0.62 // TARABILE
 
-    // Definizione: varianza del laplaciano normalizzata
+    // Definizione: varianza del laplaciano normalizzata, su celle di t / TEXTURE_TORSO_CELLS
+    const val TEXTURE_TORSO_CELLS = 60.0 // TARABILE
     const val DEFINITION_EPS = 0.0001 // TARABILE
-    const val DEFINITION_LOW = 0.002 // TARABILE
-    const val DEFINITION_HIGH = 0.020 // TARABILE
+    const val DEFINITION_LOW = 0.02 // TARABILE (tarata su 2 foto: busto in canottiera ~0.015, culturista ~0.5)
+    const val DEFINITION_HIGH = 0.30 // TARABILE
 
     // Rettangoli delle regioni, in frazioni del torso
     const val SHOULDER_BOX = 0.25 // TARABILE

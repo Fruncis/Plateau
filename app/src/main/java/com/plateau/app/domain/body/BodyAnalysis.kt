@@ -91,7 +91,7 @@ object BodyAnalysis {
             xs.min().roundToInt(), (f.yShoulder + C.CHEST_BOX_TOP * t).roundToInt(),
             xs.max().roundToInt(), (f.yShoulder + C.CHEST_BOX_BOTTOM * t).roundToInt(),
         )
-        val absRect = MaskGeometry.runAt(mask, f.waistRow, f.centerX)?.let { run ->
+        val absRect = BodyMeasurer.torsoRun(pose, mask, f.waistRow, f.centerX, f.t)?.let { run ->
             val margin = (1 - C.ABS_BOX_WIDTH) / 2 * (run.last - run.first + 1)
             PixelRect(
                 (run.first + margin).roundToInt(), (f.yShoulder + C.ABS_BOX_TOP * t).roundToInt(),
@@ -106,7 +106,7 @@ object BodyAnalysis {
             BodyRegion.LEGS to boxes(BodyMeasurer.thighPoints(pose, f), C.LEG_BOX),
         )
         return BodyRegion.entries.associateWith { r ->
-            rects.getValue(r).map { definition(luma, mask, it) }.averageOrNull() ?: 0.0
+            rects.getValue(r).map { definition(luma, mask, it, t) }.averageOrNull() ?: 0.0
         }
     }
 
@@ -116,8 +116,10 @@ object BodyAnalysis {
         return Point((p.x + inward).toFloat(), (p.y + C.SHOULDER_BOX_DOWN * f.t).toFloat())
     }
 
-    private fun definition(luma: LumaImage, mask: BodyMask, rect: PixelRect): Double {
-        val lap = LumaStats.laplacianVariance(luma, rect, mask).toDouble()
+    /** Trama alla scala del corpo (celle di t / TEXTURE_TORSO_CELLS): non cambia con la distanza né col rumore dei pixel. */
+    internal fun definition(luma: LumaImage, mask: BodyMask, rect: PixelRect, t: Double): Double {
+        val cell = (t / C.TEXTURE_TORSO_CELLS).roundToInt().coerceAtLeast(1)
+        val lap = LumaStats.laplacianVariance(luma, rect, mask, cell).toDouble()
         val mean = LumaStats.mean(luma, rect, mask).toDouble()
         val texture = lap / (mean * mean + C.DEFINITION_EPS)
         return score(texture, C.DEFINITION_LOW, C.DEFINITION_HIGH) ?: 0.0
